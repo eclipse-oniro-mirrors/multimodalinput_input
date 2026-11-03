@@ -1809,6 +1809,14 @@ bool KeySubscriberHandler::HandleCallEnded(std::shared_ptr<KeyEvent> keyEvent)
         MMI_HILOGE("This key event no need to CallEnded");
         return false;
     }
+    // A new power key down starts a new press cycle. If callEndKeyUp_ was left set by a
+    // previous press whose up event never reached HandleCallEnded (consumed by
+    // KeyCommandHandler repeat-key logic), it can never be consumed legitimately anymore
+    // and would wrongly swallow the up event of this press, so clear it here.
+    if (callEndKeyUp_) {
+        MMI_HILOGI("Reset callEndKeyUp_ on a new power key down");
+        callEndKeyUp_ = false;
+    }
     if (DISPLAY_MONITOR->GetScreenStatus() != EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_ON) {
         MMI_HILOGI("The current screen is not on, so not allow end call");
         return false;

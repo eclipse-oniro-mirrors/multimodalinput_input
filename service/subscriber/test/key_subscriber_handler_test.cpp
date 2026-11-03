@@ -3389,6 +3389,220 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_HandleCallEnded002, 
     ret = handler.HandleCallEnded(keyEvent);
     ASSERT_FALSE(ret);
 }
+
+/**
+ * @tc.name: KeySubscriberHandlerTest_ResetCallEndKeyUpFlag001
+ * @tc.desc: Test callEndKeyUp_ is reset on power key down when call state is DISCONNECTED and screen is on
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ResetCallEndKeyUpFlag001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    KeySubscriberHandler handler;
+    auto keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    bool ret = true;
+
+    // Stale flag left by a previous hang-up press whose up event never reached HandleCallEnded
+    handler.callBehaviorState_ = true;
+    handler.callEndKeyUp_ = true;
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_POWER);
+    DISPLAY_MONITOR->SetScreenStatus(EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_ON);
+    DEVICE_MONITOR->callState_ = StateType::CALL_STATUS_DISCONNECTED;
+    ret = handler.HandleCallEnded(keyEvent);
+    // The down event is not consumed and is delivered normally
+    ASSERT_FALSE(ret);
+    // The stale flag is cleared, so the up event of this press will not be swallowed
+    EXPECT_FALSE(handler.callEndKeyUp_);
+}
+
+/**
+ * @tc.name: KeySubscriberHandlerTest_ResetCallEndKeyUpFlag002
+ * @tc.desc: Test callEndKeyUp_ is reset on power key down even when screen is off
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ResetCallEndKeyUpFlag002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    KeySubscriberHandler handler;
+    auto keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    bool ret = true;
+
+    handler.callBehaviorState_ = true;
+    handler.callEndKeyUp_ = true;
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_POWER);
+    DISPLAY_MONITOR->SetScreenStatus(EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_OFF);
+    DEVICE_MONITOR->callState_ = StateType::CALL_STATUS_DISCONNECTED;
+    ret = handler.HandleCallEnded(keyEvent);
+    ASSERT_FALSE(ret);
+    // The stale flag must be cleared before the screen-status early return
+    EXPECT_FALSE(handler.callEndKeyUp_);
+
+    // After the reset, a following power key up is no longer consumed by the stale flag
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
+    ret = handler.HandleCallEnded(keyEvent);
+    ASSERT_FALSE(ret);
+    EXPECT_FALSE(handler.callEndKeyUp_);
+}
+
+/**
+ * @tc.name: KeySubscriberHandlerTest_ResetCallEndKeyUpFlag003
+ * @tc.desc: Test callEndKeyUp_ is reset on power key down when call state is IDLE or DISCONNECTING
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ResetCallEndKeyUpFlag003, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    KeySubscriberHandler handler;
+    auto keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    bool ret = true;
+
+    handler.callBehaviorState_ = true;
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_POWER);
+    DISPLAY_MONITOR->SetScreenStatus(EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_ON);
+
+    handler.callEndKeyUp_ = true;
+    DEVICE_MONITOR->callState_ = StateType::CALL_STATUS_IDLE;
+    ret = handler.HandleCallEnded(keyEvent);
+    ASSERT_FALSE(ret);
+    EXPECT_FALSE(handler.callEndKeyUp_);
+
+    handler.callEndKeyUp_ = true;
+    DEVICE_MONITOR->callState_ = StateType::CALL_STATUS_DISCONNECTING;
+    ret = handler.HandleCallEnded(keyEvent);
+    ASSERT_FALSE(ret);
+    EXPECT_FALSE(handler.callEndKeyUp_);
+}
+
+/**
+ * @tc.name: KeySubscriberHandlerTest_ResetCallEndKeyUpFlag004
+ * @tc.desc: Test hang-up flow keeps setting callEndKeyUp_ when call state is ACTIVE
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ResetCallEndKeyUpFlag004, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    KeySubscriberHandler handler;
+    auto keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    bool ret = false;
+
+    handler.callBehaviorState_ = true;
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_POWER);
+    DISPLAY_MONITOR->SetScreenStatus(EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_ON);
+
+    // ACTIVE: the down event hangs up the call and is consumed,
+    // and the hang-up branch sets the flag again after the stale-flag reset
+    handler.callEndKeyUp_ = true;
+    DEVICE_MONITOR->callState_ = StateType::CALL_STATUS_ACTIVE;
+    ret = handler.HandleCallEnded(keyEvent);
+    ASSERT_TRUE(ret);
+    EXPECT_TRUE(handler.callEndKeyUp_);
+    EXPECT_TRUE(handler.needSkipPowerKeyUp_);
+
+    // INCOMING: the down event rejects the call and is consumed,
+    // and the reject branch sets the flag again after the stale-flag reset
+    handler.callEndKeyUp_ = true;
+    DEVICE_MONITOR->callState_ = StateType::CALL_STATUS_INCOMING;
+    ret = handler.HandleCallEnded(keyEvent);
+    ASSERT_TRUE(ret);
+    EXPECT_TRUE(handler.callEndKeyUp_);
+    EXPECT_TRUE(handler.needSkipPowerKeyUp_);
+}
+
+/**
+ * @tc.name: KeySubscriberHandlerTest_ResetCallEndKeyUpFlag005
+ * @tc.desc: Test the full lifecycle: hang-up sets the flag, its up event consumes it,
+ *           and a stale flag of a suppressed up event is cleared on the next power key down
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ResetCallEndKeyUpFlag005, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    KeySubscriberHandler handler;
+    auto keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    bool ret = false;
+
+    handler.callBehaviorState_ = true;
+    DISPLAY_MONITOR->SetScreenStatus(EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_ON);
+
+    // Step 1: during a call, power key down hangs up the call and sets the flag
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_POWER);
+    DEVICE_MONITOR->callState_ = StateType::CALL_STATUS_ACTIVE;
+    ret = handler.HandleCallEnded(keyEvent);
+    ASSERT_TRUE(ret);
+    EXPECT_TRUE(handler.callEndKeyUp_);
+
+    // Step 2: the up event of the hang-up press is consumed and resets the flag
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
+    ret = handler.HandleCallEnded(keyEvent);
+    ASSERT_TRUE(ret);
+    EXPECT_FALSE(handler.callEndKeyUp_);
+
+    // Step 3: simulate the deterministic scenario where the compensating up event is
+    // suppressed, leaving the flag stale
+    handler.callEndKeyUp_ = true;
+
+    // Step 4: after the call ends, the next power key down clears the stale flag and passes through
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    DEVICE_MONITOR->callState_ = StateType::CALL_STATUS_DISCONNECTED;
+    ret = handler.HandleCallEnded(keyEvent);
+    ASSERT_FALSE(ret);
+    EXPECT_FALSE(handler.callEndKeyUp_);
+
+    // Step 5: the up event of this press is no longer swallowed, so it reaches HandleKeyUp
+    // and the long-press timer of the power manager is cancelled
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
+    ret = handler.HandleCallEnded(keyEvent);
+    ASSERT_FALSE(ret);
+    EXPECT_FALSE(handler.callEndKeyUp_);
+}
+
+/**
+ * @tc.name: KeySubscriberHandlerTest_ResetCallEndKeyUpFlag006
+ * @tc.desc: Test callEndKeyUp_ is not reset by non-power-key or non-down events
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ResetCallEndKeyUpFlag006, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    KeySubscriberHandler handler;
+    auto keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    bool ret = true;
+
+    handler.callBehaviorState_ = true;
+    handler.callEndKeyUp_ = true;
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_VOLUME_DOWN);
+    DISPLAY_MONITOR->SetScreenStatus(EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_ON);
+    DEVICE_MONITOR->callState_ = StateType::CALL_STATUS_DISCONNECTED;
+    ret = handler.HandleCallEnded(keyEvent);
+    // A non-power-key down event neither consumes the event nor clears the flag
+    ASSERT_FALSE(ret);
+    EXPECT_TRUE(handler.callEndKeyUp_);
+
+    // A cancel event does not clear the flag either
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_POWER);
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_CANCEL);
+    ret = handler.HandleCallEnded(keyEvent);
+    ASSERT_FALSE(ret);
+    EXPECT_TRUE(handler.callEndKeyUp_);
+}
 #endif // OHOS_BUILD_ENABLE_CALL_MANAGER
 
 /**
