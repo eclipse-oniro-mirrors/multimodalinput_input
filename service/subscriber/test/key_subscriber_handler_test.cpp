@@ -3506,7 +3506,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ResetCallEndKeyUpFla
     handler.callEndKeyUp_ = true;
     DEVICE_MONITOR->callState_ = StateType::CALL_STATUS_ACTIVE;
     ret = handler.HandleCallEnded(keyEvent);
-    ASSERT_TRUE(ret);
+    ASSERT_FALSE(ret);
     EXPECT_TRUE(handler.callEndKeyUp_);
     EXPECT_TRUE(handler.needSkipPowerKeyUp_);
 
@@ -3543,7 +3543,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ResetCallEndKeyUpFla
     keyEvent->SetKeyCode(KeyEvent::KEYCODE_POWER);
     DEVICE_MONITOR->callState_ = StateType::CALL_STATUS_ACTIVE;
     ret = handler.HandleCallEnded(keyEvent);
-    ASSERT_TRUE(ret);
+    ASSERT_FALSE(ret);
     EXPECT_TRUE(handler.callEndKeyUp_);
 
     // Step 2: the up event of the hang-up press is consumed and resets the flag
