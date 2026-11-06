@@ -500,6 +500,39 @@ HWTEST_F(PermissionHelperTest, PermissionHelperTest_CheckMouseCursor001, TestSiz
 }
 
 /**
+ * @tc.name: PermissionHelperTest_CheckCursorStyle001
+ * @tc.desc: Test CheckCursorStyle
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(PermissionHelperTest, PermissionHelperTest_CheckCursorStyle001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    uint32_t tokenId = 1;
+    auto tokenType = OHOS::Security::AccessToken::TOKEN_HAP;
+    bool result1 = PER_HELPER->CheckCursorStyle();
+    EXPECT_TRUE(result1);
+
+    tokenId = 2;
+    tokenType = OHOS::Security::AccessToken::AccessTokenKit::GetTokenTypeFlag(tokenId);
+    tokenType = OHOS::Security::AccessToken::TOKEN_NATIVE;
+    bool result2 = PER_HELPER->CheckCursorStyle();
+    EXPECT_TRUE(result2);
+
+    tokenId = 3;
+    tokenType = OHOS::Security::AccessToken::AccessTokenKit::GetTokenTypeFlag(tokenId);
+    tokenType = OHOS::Security::AccessToken::TOKEN_SHELL;
+    bool result3 = PER_HELPER->CheckCursorStyle();
+    EXPECT_TRUE(result3);
+
+    tokenId = 4;
+    tokenType = OHOS::Security::AccessToken::AccessTokenKit::GetTokenTypeFlag(tokenId);
+    tokenType = OHOS::Security::AccessToken::TOKEN_INVALID;
+    bool result4 = PER_HELPER->CheckCursorStyle();
+    EXPECT_TRUE(result4);
+}
+
+/**
  * @tc.name: PermissionHelperTest_CheckInputEventFilter001
  * @tc.desc: Test CheckInputEventFilter
  * @tc.type: FUNC

@@ -36,6 +36,7 @@ namespace {
     const std::string INFRAREDEMITTER_PERMISSION_CODE = "ohos.permission.MANAGE_INPUT_INFRARED_EMITTER";
     const std::string CONTROL_DISPATCHING_PERMISSION_CODE = "ohos.permission.INPUT_CONTROL_DISPATCHING";
     const std::string MOUSE_CURSOR_PERMISSION_CODE = "ohos.permission.MANAGE_MOUSE_CURSOR";
+    const std::string CURSOR_STYLE_PERMISSION_CODE = "ohos.permission.MANAGE_CURSOR_STYLE";
     const std::string FILTER_PERMISSION_CODE = "ohos.permission.FILTER_INPUT_EVENT";
     const std::string DEVICE_CONTROLLER_PERMISSION_CODE = "ohos.permission.INPUT_DEVICE_CONTROLLER";
     const std::string KEYBOARD_CONTROLLER_PERMISSION_CODE = "ohos.permission.INPUT_KEYBOARD_CONTROLLER";
@@ -246,6 +247,12 @@ bool PermissionHelper::CheckMouseCursor()
 {
     CALL_DEBUG_ENTER;
     return CheckHapPermission(MOUSE_CURSOR_PERMISSION_CODE);
+}
+
+bool PermissionHelper::CheckCursorStyle()
+{
+    CALL_DEBUG_ENTER;
+    return CheckHapPermission(CURSOR_STYLE_PERMISSION_CODE);
 }
 
 bool PermissionHelper::CheckInputEventFilter()

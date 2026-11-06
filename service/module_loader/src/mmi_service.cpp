@@ -5770,8 +5770,8 @@ ErrCode MMIService::SetGlobalPriorityCursor(const CustomCursorParcel& curParcel)
         MMI_HILOGE("Verify system APP failed");
         return ERROR_NOT_SYSAPI;
     }
-    if (!PER_HELPER->CheckMouseCursor()) {
-        MMI_HILOGE("Mouse cursor permission check failed");
+    if (!PER_HELPER->CheckCursorStyle()) {
+        MMI_HILOGE("Cursor style permission check failed");
         return ERROR_NO_PERMISSION;
     }
     if (!IsRunning()) {
@@ -5808,8 +5808,8 @@ ErrCode MMIService::UnsetGlobalPriorityCursor()
         MMI_HILOGE("Verify system APP failed");
         return ERROR_NOT_SYSAPI;
     }
-    if (!PER_HELPER->CheckMouseCursor()) {
-        MMI_HILOGE("Mouse cursor permission check failed");
+    if (!PER_HELPER->CheckCursorStyle()) {
+        MMI_HILOGE("Cursor style permission check failed");
         return ERROR_NO_PERMISSION;
     }
     if (!IsRunning()) {

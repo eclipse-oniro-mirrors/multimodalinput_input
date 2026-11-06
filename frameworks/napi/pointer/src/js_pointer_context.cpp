@@ -2019,6 +2019,45 @@ napi_value JsPointerContext::GetMouseScrollDirection(napi_env env, napi_callback
     return jsPointerMgr->GetMouseScrollDirection(env);
 }
 
+napi_value JsPointerContext::SetGlobalPriorityCursor(napi_env env, napi_callback_info info)
+{
+    CALL_DEBUG_ENTER;
+    MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.setGlobalPriorityCursor.Call", true);
+    size_t argc = 1;
+    napi_value argv[1] = { 0 };
+    CHKRP(napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr), GET_CB_INFO);
+    if (argc == 0) {
+        MMI_HILOGE("At least 1 parameter is required");
+        THROWERR_API9(env, COMMON_PARAMETER_ERROR, "customCursor", "CustomCursor");
+        MMI_HISTOGRAM_ERROR("InputKit.pointer.setGlobalPriorityCursor.Error", COMMON_PARAMETER_ERROR);
+        return nullptr;
+    }
+    JsPointerContext *jsPointer = JsPointerContext::GetInstance(env);
+    CHKPP(jsPointer);
+    auto jsPointerMgr = jsPointer->GetJsPointerMgr();
+    CHKPP(jsPointerMgr);
+    CustomCursor cursor;
+    if (!GetCustomCursorInfo(env, argv[0], cursor)) {
+        MMI_HISTOGRAM_ERROR("InputKit.pointer.setGlobalPriorityCursor.Error", COMMON_PARAMETER_ERROR);
+        return nullptr;
+    }
+    napi_value result = jsPointerMgr->SetGlobalPriorityCursor(env, cursor);
+    delete static_cast<MessageParcel*>(cursor.pixelMap);
+    cursor.pixelMap = nullptr;
+    return result;
+}
+
+napi_value JsPointerContext::UnsetGlobalPriorityCursor(napi_env env, napi_callback_info info)
+{
+    CALL_DEBUG_ENTER;
+    MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.unsetGlobalPriorityCursor.Call", true);
+    JsPointerContext *jsPointer = JsPointerContext::GetInstance(env);
+    CHKPP(jsPointer);
+    auto jsPointerMgr = jsPointer->GetJsPointerMgr();
+    CHKPP(jsPointerMgr);
+    return jsPointerMgr->UnsetGlobalPriorityCursor(env);
+}
+
 napi_value JsPointerContext::Export(napi_env env, napi_value exports)
 {
     CALL_DEBUG_ENTER;
@@ -2084,6 +2123,8 @@ napi_value JsPointerContext::Export(napi_env env, napi_value exports)
         DECLARE_NAPI_STATIC_FUNCTION("getTouchpadScrollRows", GetTouchpadScrollRows),
         DECLARE_NAPI_STATIC_FUNCTION("setMouseScrollDirection", SetMouseScrollDirection),
         DECLARE_NAPI_STATIC_FUNCTION("getMouseScrollDirection", GetMouseScrollDirection),
+        DECLARE_NAPI_STATIC_FUNCTION("setGlobalPriorityCursor", SetGlobalPriorityCursor),
+        DECLARE_NAPI_STATIC_FUNCTION("unsetGlobalPriorityCursor", UnsetGlobalPriorityCursor),
     };
     CHKRP(napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc), DEFINE_PROPERTIES);
     if (CreatePointerStyle(env, exports) == nullptr) {
