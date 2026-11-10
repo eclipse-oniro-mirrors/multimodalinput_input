@@ -695,7 +695,7 @@ void PointerDrawingManager::DrawMovePointer(uint64_t rsId, int32_t physicalX, in
     }
 }
 
-PointerStyle PointerDrawingManager::PrepareDrawStyle(uint64_t rsId, int32_t physicalX, int32_t physicalY,
+PointerStyle PointerDrawingManager::PrepareDrawStyle(uint64_t rsId, int32_t& physicalX, int32_t& physicalY,
     Direction direction, PointerStyle drawStyle)
 {
     if (hasGlobalPriorityCursor_.load() && CursorDrawingInformation::GetInstance().IsPointerVisible()) {
