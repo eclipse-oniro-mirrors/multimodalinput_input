@@ -4392,7 +4392,7 @@ int32_t PointerDrawingManager::UnsetGlobalPriorityCursor(int32_t pid)
     }
     if (globalPriorityCursor_.pid != pid) {
         MMI_HILOGE("Global priority cursor is not set by this caller, pid:%{private}d", pid);
-        return ERROR_NO_PERMISSION;
+        return ERROR_GLOBAL_PRIORITY_CURSOR_NOT_SETTER;
     }
     globalPriorityCursor_ = {};
     hasGlobalPriorityCursor_.store(false);
