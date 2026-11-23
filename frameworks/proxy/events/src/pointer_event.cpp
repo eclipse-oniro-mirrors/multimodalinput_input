@@ -1974,5 +1974,11 @@ bool PointerEvent::HasTouchpadRawExt() const
     return hasTouchpadRawExt_;
 }
 
+void PointerEvent::ClearTouchpadRawExt()
+{
+    touchpadRawExt_ = TouchpadRawExt();
+    hasTouchpadRawExt_ = false;
+}
+
 } // namespace MMI
 } // namespace OHOS

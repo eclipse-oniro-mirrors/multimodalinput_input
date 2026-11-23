@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 #include <cstdio>
+#include <linux/input.h>
+
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -326,6 +328,143 @@ HWTEST_F(TouchPadTransformProcessorMockTest, TouchPadTransformProcessorMock_SetT
 
     int32_t ret = processor.SetTouchPadSwipeData(&event, action);
     EXPECT_EQ(ret, RET_ERR);
+}
+
+/**
+ * @tc.name: TouchPadTransformProcessorMock_FillPinchRawExt_01
+ * @tc.desc: Two-finger pinch raw extension is filled with mm coordinates and the touchpad size
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TouchPadTransformProcessorMockTest, TouchPadTransformProcessorMock_FillPinchRawExt_01, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    int32_t deviceId = 2;
+    TouchPadTransformProcessor processor(deviceId);
+    processor.pointerEvent_ = PointerEvent::Create();
+    ASSERT_TRUE(processor.pointerEvent_ != nullptr);
+
+    libinput_event_gesture gestureevent {};
+    libinput_event event {};
+    struct libinput_device deviceObj {};
+    NiceMock<LibinputInterfaceMock> libinputMock;
+    EXPECT_CALL(libinputMock, GetDevice).WillRepeatedly(Return(&deviceObj));
+    EXPECT_CALL(libinputMock, DeviceGetSize).WillRepeatedly(
+        DoAll(SetArgPointee<1>(120.0), SetArgPointee<2>(80.0), Return(0)));
+    // The MT axes report resolution 40 units/mm; raw coords convert to mm
+    EXPECT_CALL(libinputMock, DeviceGetAxisMin).WillRepeatedly(Return(0));
+    EXPECT_CALL(libinputMock, DeviceGetAxisResolution).WillRepeatedly(Return(40));
+    EXPECT_CALL(libinputMock, GestureEventGetDevCoordsX).WillRepeatedly(
+        Invoke([](struct libinput_event_gesture *, uint32_t idx) { return (idx == 0) ? 800 : 1600; }));
+    EXPECT_CALL(libinputMock, GestureEventGetDevCoordsY).WillRepeatedly(
+        Invoke([](struct libinput_event_gesture *, uint32_t idx) { return (idx == 0) ? 400 : 800; }));
+
+    processor.FillPinchRawExt(&event, &gestureevent, 2);
+    EXPECT_TRUE(processor.pointerEvent_->HasTouchpadRawExt());
+    const auto &ext = processor.pointerEvent_->GetTouchpadRawExt();
+    EXPECT_EQ(ext.GetDeviceWidth(), 120.0);
+    EXPECT_EQ(ext.GetDeviceHeight(), 80.0);
+    EXPECT_EQ(ext.GetSeatSlot(), -1);
+    ASSERT_EQ(ext.GetRawPoints().size(), 2u);
+    EXPECT_EQ(ext.GetRawPoints()[0].GetX(), 20.0);
+    EXPECT_EQ(ext.GetRawPoints()[0].GetY(), 10.0);
+    EXPECT_EQ(ext.GetRawPoints()[1].GetX(), 40.0);
+    EXPECT_EQ(ext.GetRawPoints()[1].GetY(), 20.0);
+}
+
+/**
+ * @tc.name: TouchPadTransformProcessorMock_FillPinchRawExt_02
+ * @tc.desc: Missing MT axes fall back to the plain axes; size failure reports zero size
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TouchPadTransformProcessorMockTest, TouchPadTransformProcessorMock_FillPinchRawExt_02, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    int32_t deviceId = 2;
+    TouchPadTransformProcessor processor(deviceId);
+    processor.pointerEvent_ = PointerEvent::Create();
+    ASSERT_TRUE(processor.pointerEvent_ != nullptr);
+
+    libinput_event_gesture gestureevent {};
+    libinput_event event {};
+    struct libinput_device deviceObj {};
+    NiceMock<LibinputInterfaceMock> libinputMock;
+    EXPECT_CALL(libinputMock, GetDevice).WillRepeatedly(Return(&deviceObj));
+    EXPECT_CALL(libinputMock, DeviceGetSize).WillRepeatedly(Return(-1));
+    EXPECT_CALL(libinputMock, DeviceGetAxisMin).WillRepeatedly(
+        Invoke([](struct libinput_device *, int32_t code) {
+            return (code == ABS_MT_POSITION_X || code == ABS_MT_POSITION_Y) ? -1 : 0;
+        }));
+    EXPECT_CALL(libinputMock, DeviceGetAxisResolution).WillRepeatedly(Return(40));
+    EXPECT_CALL(libinputMock, GestureEventGetDevCoordsX).WillRepeatedly(Return(800));
+    EXPECT_CALL(libinputMock, GestureEventGetDevCoordsY).WillRepeatedly(Return(400));
+
+    processor.FillPinchRawExt(&event, &gestureevent, 1);
+    EXPECT_TRUE(processor.pointerEvent_->HasTouchpadRawExt());
+    const auto &ext = processor.pointerEvent_->GetTouchpadRawExt();
+    EXPECT_EQ(ext.GetDeviceWidth(), 0.0);
+    EXPECT_EQ(ext.GetDeviceHeight(), 0.0);
+    ASSERT_EQ(ext.GetRawPoints().size(), 1u);
+    EXPECT_EQ(ext.GetRawPoints()[0].GetX(), 20.0);
+    EXPECT_EQ(ext.GetRawPoints()[0].GetY(), 10.0);
+}
+
+/**
+ * @tc.name: TouchPadTransformProcessorMock_FillPinchRawExt_03
+ * @tc.desc: Non-positive axis resolution zeroes the coordinate and keeps the event dispatchable
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TouchPadTransformProcessorMockTest, TouchPadTransformProcessorMock_FillPinchRawExt_03, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    int32_t deviceId = 2;
+    TouchPadTransformProcessor processor(deviceId);
+    processor.pointerEvent_ = PointerEvent::Create();
+    ASSERT_TRUE(processor.pointerEvent_ != nullptr);
+
+    libinput_event_gesture gestureevent {};
+    libinput_event event {};
+    struct libinput_device deviceObj {};
+    NiceMock<LibinputInterfaceMock> libinputMock;
+    EXPECT_CALL(libinputMock, GetDevice).WillRepeatedly(Return(&deviceObj));
+    EXPECT_CALL(libinputMock, DeviceGetSize).WillRepeatedly(
+        DoAll(SetArgPointee<1>(120.0), SetArgPointee<2>(80.0), Return(0)));
+    EXPECT_CALL(libinputMock, DeviceGetAxisMin).WillRepeatedly(Return(0));
+    EXPECT_CALL(libinputMock, DeviceGetAxisResolution).WillRepeatedly(Return(0));
+    EXPECT_CALL(libinputMock, GestureEventGetDevCoordsX).WillRepeatedly(Return(800));
+    EXPECT_CALL(libinputMock, GestureEventGetDevCoordsY).WillRepeatedly(Return(400));
+
+    processor.FillPinchRawExt(&event, &gestureevent, 2);
+    EXPECT_TRUE(processor.pointerEvent_->HasTouchpadRawExt());
+    const auto &ext = processor.pointerEvent_->GetTouchpadRawExt();
+    ASSERT_EQ(ext.GetRawPoints().size(), 2u);
+    EXPECT_EQ(ext.GetRawPoints()[0].GetX(), 0.0);
+    EXPECT_EQ(ext.GetRawPoints()[0].GetY(), 0.0);
+}
+
+/**
+ * @tc.name: TouchPadTransformProcessorMock_FillPinchRawExt_04
+ * @tc.desc: Missing device skips the fill without marking the extension
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TouchPadTransformProcessorMockTest, TouchPadTransformProcessorMock_FillPinchRawExt_04, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    int32_t deviceId = 2;
+    TouchPadTransformProcessor processor(deviceId);
+    processor.pointerEvent_ = PointerEvent::Create();
+    ASSERT_TRUE(processor.pointerEvent_ != nullptr);
+
+    libinput_event_gesture gestureevent {};
+    libinput_event event {};
+    NiceMock<LibinputInterfaceMock> libinputMock;
+    EXPECT_CALL(libinputMock, GetDevice).WillRepeatedly(Return(nullptr));
+
+    processor.FillPinchRawExt(&event, &gestureevent, 2);
+    EXPECT_FALSE(processor.pointerEvent_->HasTouchpadRawExt());
 }
 
 } // namespace MMI

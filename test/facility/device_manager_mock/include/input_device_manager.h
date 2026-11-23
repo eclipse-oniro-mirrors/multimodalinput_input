@@ -67,6 +67,7 @@ public:
     MOCK_METHOD(bool, IsPointerDevice, (struct libinput_device*), (const));
     MOCK_METHOD(bool, IsTouchDevice, (struct libinput_device*), (const));
     MOCK_METHOD(bool, IsTouchPadDevice, (struct libinput_device*), (const));
+    MOCK_METHOD(bool, IsTouchpadDevice, (int32_t), (const));
     MOCK_METHOD(void, OnInputDeviceAdded, (struct libinput_device*));
     MOCK_METHOD(void, OnInputDeviceRemoved, (struct libinput_device*));
     MOCK_METHOD(void, SetIsDeviceReportEvent, (int32_t, bool));
