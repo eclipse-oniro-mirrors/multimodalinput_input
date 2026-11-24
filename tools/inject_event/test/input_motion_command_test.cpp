@@ -307,7 +307,7 @@ HWTEST_F(InputMotionCommandTest, InvalidParameter_NegativeScreenId, TestSize.Lev
     char** argv = const_cast<char**>(injectArgvs);
     StderrRedirect redirect;
     EXPECT_EQ(InputMotionCommand::Handle(6, argv), 1);
-    EXPECT_NE(redirect.Content().find("invalid displayId"), std::string::npos);
+    EXPECT_NE(redirect.Content().find("invalid screenId"), std::string::npos);
 }
 
 /**
