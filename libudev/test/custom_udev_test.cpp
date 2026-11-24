@@ -2250,8 +2250,11 @@ HWTEST_F(CustomUdevTest, TestNewFromDevnumAllInvalidTypes, TestSize.Level1)
     ASSERT_NE(udev, nullptr);
     auto devnum = testDevice_.GetDevNum();
 
-    // Test all ASCII characters except 'b' and 'c'
-    for (char c = 0; c < 128; c++) {
+    // Test all ASCII characters except 'b' and 'c'.
+    // Count with int and narrow on use: where char is signed (x86 host builds),
+    // 'c < 128' is always true and the counter wraps at 127, hanging the loop.
+    for (int i = 0; i < 128; i++) {
+        char c = static_cast<char>(i);
         if (c != 'b' && c != 'c') {
             errno = 0;
             auto* result = udev_device_new_from_devnum(udev, c, devnum);
