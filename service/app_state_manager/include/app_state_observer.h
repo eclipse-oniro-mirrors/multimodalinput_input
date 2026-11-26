@@ -16,10 +16,13 @@
 #ifndef OHOS_APP_STATE_OBSERVER_H
 #define OHOS_APP_STATE_OBSERVER_H
 
+#include <mutex>
+
 #include "singleton.h"
 
 #include "app_mgr_interface.h"
 #include "application_state_observer_stub.h"
+#include "iremote_object.h"
 #include "iservice_registry.h"
 #include "mmi_log.h"
 #include "system_ability_definition.h"
@@ -38,16 +41,28 @@ private:
     int32_t GetForegroundApplicationInfo(std::vector<AppExecFwk::AppStateData> &list);
 };
 
+class AppStateObserverDeathRecipient : public IRemoteObject::DeathRecipient {
+public:
+    AppStateObserverDeathRecipient() = default;
+    ~AppStateObserverDeathRecipient() override = default;
+    void OnRemoteDied(const wptr<IRemoteObject> &remote) override;
+};
+
 class AppObserverManager final {
     DECLARE_DELAYED_SINGLETON(AppObserverManager);
 public:
     DISALLOW_COPY_AND_MOVE(AppObserverManager);
     void InitAppStateObserver();
+    void EnsureAppStateObserver();
+    void OnAppMgrDied();
     void SetForegroundAppData(const std::vector<AppExecFwk::AppStateData> &list);
     std::vector<AppExecFwk::AppStateData> GetForegroundAppData();
 private:
     bool hasInit_ { false };
     std::vector<AppExecFwk::AppStateData> foregroundAppData_ {};
+    sptr<IRemoteObject> appMgrObject_ = nullptr;
+    sptr<AppStateObserverDeathRecipient> appMgrDeathRecipient_ = nullptr;
+    std::mutex observerMutex_;
 };
 
 #define APP_OBSERVER_MGR ::OHOS::DelayedSingleton<AppObserverManager>::GetInstance()

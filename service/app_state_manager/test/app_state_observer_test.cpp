@@ -569,5 +569,43 @@ HWTEST_F(ApplicationStateObserverTest, AppObserverManagerTest_SetForegroundAppDa
     EXPECT_TRUE(result[0].isSplitScreenMode);
     EXPECT_EQ(result[0].renderPids.size(), 3);
 }
+
+/**
+ * @tc.name: AppObserverManagerTest_OnAppMgrDied_001
+ * @tc.desc: Verify OnAppMgrDied resets hasInit_ and clears the frozen foreground cache
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ApplicationStateObserverTest, AppObserverManagerTest_OnAppMgrDied_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    std::vector<AppExecFwk::AppStateData> inputList;
+    AppExecFwk::AppStateData data;
+    data.pid = 1234;
+    data.bundleName = "com.test.app";
+    inputList.push_back(data);
+    APP_OBSERVER_MGR->SetForegroundAppData(inputList);
+    APP_OBSERVER_MGR->hasInit_ = true;
+    ASSERT_NO_FATAL_FAILURE(APP_OBSERVER_MGR->OnAppMgrDied());
+    EXPECT_FALSE(APP_OBSERVER_MGR->hasInit_);
+    EXPECT_TRUE(APP_OBSERVER_MGR->GetForegroundAppData().empty());
+}
+
+/**
+ * @tc.name: AppObserverManagerTest_EnsureAppStateObserver_001
+ * @tc.desc: Verify EnsureAppStateObserver skips re-register when initialized and retries when reset
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ApplicationStateObserverTest, AppObserverManagerTest_EnsureAppStateObserver_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    APP_OBSERVER_MGR->hasInit_ = true;
+    ASSERT_NO_FATAL_FAILURE(APP_OBSERVER_MGR->EnsureAppStateObserver());
+    EXPECT_TRUE(APP_OBSERVER_MGR->hasInit_);
+    APP_OBSERVER_MGR->hasInit_ = false;
+    ASSERT_NO_FATAL_FAILURE(APP_OBSERVER_MGR->EnsureAppStateObserver());
+    EXPECT_FALSE(APP_OBSERVER_MGR->hasInit_);
+}
 } // namespace MMI
 } // namespace OHOS
