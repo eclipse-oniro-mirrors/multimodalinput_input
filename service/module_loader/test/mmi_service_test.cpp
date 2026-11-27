@@ -5455,23 +5455,24 @@ HWTEST_F(MMIServerTest, MMIService_CheckSetDisplayBindParam_002, TestSize.Level1
 }
 
 /**
- * @tc.name: SetDisplayBind_ParamErr_003
- * @tc.desc: SetDisplayBind with a non-existent device returns the parameter
- *           error code from the entry check (pass-through)
+ * @tc.name: SetDisplayBind_NoPermission_003
+ * @tc.desc: SetDisplayBind with a non-existent device and no permission returns
+ *           the permission error first (permission check precedes parameter check)
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(MMIServerTest, SetDisplayBind_ParamErr_003, TestSize.Level1)
+HWTEST_F(MMIServerTest, SetDisplayBind_NoPermission_003, TestSize.Level1)
 {
     CALL_TEST_DEBUG;
     MMIService mmiService;
     int32_t deviceId = 99;
     int32_t displayId = 2;
     std::string msg = "test";
-    // The entry parameter check rejects the unknown device before the permission
-    // check, and the semantic error code is passed through to the caller.
+    // The permission check runs first, so an unauthorized caller gets 201
+    // (ERROR_NO_PERMISSION) even with an invalid device id, keeping the
+    // legacy "no permission" contract (see SUB_Input_Inject_No_Permiss_2800).
     int32_t ret = mmiService.SetDisplayBind(deviceId, displayId, msg);
-    EXPECT_EQ(ret, ERR_BIND_DEVICE_NOT_EXIST);
+    EXPECT_EQ(ret, ERROR_NO_PERMISSION);
 }
 
 /**
