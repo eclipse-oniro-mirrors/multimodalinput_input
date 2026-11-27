@@ -397,7 +397,8 @@ private:
     void RegisterForRenderService(int32_t systemAbilityId);
     void RegisterForDisplayManagerService(int32_t systemAbilityId);
 #endif // OHOS_BUILD_ENABLE_POINTER && OHOS_BUILD_ENABLE_POINTER_DRAWING
-    int32_t CheckSetDisplayBindPermission(int32_t deviceId);
+    int32_t CheckSetDisplayBindParam(int32_t deviceId);
+    int32_t CheckSetDisplayBindPermission();
     int32_t CheckBindToDisplayParam(int32_t deviceId);
 
     std::atomic<ServiceRunningState> state_ = ServiceRunningState::STATE_NOT_START;
