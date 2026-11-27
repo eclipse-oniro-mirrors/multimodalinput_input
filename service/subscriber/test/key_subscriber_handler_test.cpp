@@ -2920,7 +2920,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_HandleCallEnded003, 
     KeySubscriberHandler handler;
     auto keyEvent = KeyEvent::Create();
     bool ret = false;
-    handler.callBahaviorState_ = false;
+    handler.callBehaviorState_ = false;
     ret = handler.HandleCallEnded(keyEvent);
     ASSERT_FALSE(ret);
 }
@@ -2937,7 +2937,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_HandleCallEnded004, 
     KeySubscriberHandler handler;
     auto keyEvent = KeyEvent::Create();
     bool ret = false;
-    handler.callBahaviorState_ = true;
+    handler.callBehaviorState_ = true;
     handler.callEndKeyUp_ = false;
     ret = handler.HandleCallEnded(keyEvent);
     ASSERT_FALSE(ret);
@@ -2955,7 +2955,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_HandleCallEnded005, 
     KeySubscriberHandler handler;
     auto keyEvent = KeyEvent::Create();
     bool ret = false;
-    handler.callBahaviorState_ = true;
+    handler.callBehaviorState_ = true;
     handler.callEndKeyUp_ = true;
     keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
     keyEvent->SetKeyCode(KeyEvent::KEYCODE_POWER);
@@ -2975,7 +2975,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_HandleCallEnded006, 
     KeySubscriberHandler handler;
     auto keyEvent = KeyEvent::Create();
     bool ret = false;
-    handler.callBahaviorState_ = true;
+    handler.callBehaviorState_ = true;
     handler.callEndKeyUp_ = true;
     keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
     keyEvent->SetKeyCode(KeyEvent::KEYCODE_CAMERA);
@@ -2995,7 +2995,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_HandleCallEnded007, 
     KeySubscriberHandler handler;
     auto keyEvent = KeyEvent::Create();
     bool ret = false;
-    handler.callBahaviorState_ = true;
+    handler.callBehaviorState_ = true;
     handler.callEndKeyUp_ = false;
     keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
     keyEvent->SetKeyCode(KeyEvent::KEYCODE_POWER);
@@ -3016,7 +3016,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_HandleCallEnded008, 
     KeySubscriberHandler handler;
     auto keyEvent = KeyEvent::Create();
     bool ret = false;
-    handler.callBahaviorState_ = true;
+    handler.callBehaviorState_ = true;
     handler.callEndKeyUp_ = false;
     keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
     keyEvent->SetKeyCode(KeyEvent::KEYCODE_POWER);
@@ -3039,10 +3039,10 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_HandleCallEnded, Tes
     KeySubscriberHandler handler;
     auto keyEvent = KeyEvent::Create();
     bool ret = false;
-    handler.callBahaviorState_ = false;
+    handler.callBehaviorState_ = false;
     ret = handler.HandleCallEnded(keyEvent);
     ASSERT_FALSE(ret);
-    handler.callBahaviorState_ = true;
+    handler.callBehaviorState_ = true;
     keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_CANCEL);
     keyEvent->SetKeyCode(KeyEvent::KEYCODE_CAMERA);
     ret = handler.HandleCallEnded(keyEvent);
@@ -3329,10 +3329,10 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_HandleCallEnded001, 
     KeySubscriberHandler handler;
     auto keyEvent = KeyEvent::Create();
     bool ret = false;
-    handler.callBahaviorState_ = false;
+    handler.callBehaviorState_ = false;
     ret = handler.HandleCallEnded(keyEvent);
     ASSERT_FALSE(ret);
-    handler.callBahaviorState_ = true;
+    handler.callBehaviorState_ = true;
     keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
     keyEvent->SetKeyCode(KeyEvent::KEYCODE_CUSTOM1);
     ret = handler.HandleCallEnded(keyEvent);

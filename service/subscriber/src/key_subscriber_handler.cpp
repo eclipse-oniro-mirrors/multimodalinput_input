@@ -1795,7 +1795,7 @@ bool KeySubscriberHandler::HandleCallEnded(std::shared_ptr<KeyEvent> keyEvent)
 {
     CALL_DEBUG_ENTER;
     CHKPF(keyEvent);
-    if (!callBahaviorState_) {
+    if (!callBehaviorState_) {
         MMI_HILOGD("CallBehaviorState is false");
         return false;
     }
@@ -1915,7 +1915,7 @@ void KeySubscriberHandler::InitDataShareListener()
             return;
         }
         MMI_HILOGE("Get incall_power_button_behavior state success:%{public}d", statusValue);
-        callBahaviorState_ = statusValue;
+        callBehaviorState_ = statusValue;
     };
 
     func(CALL_BEHAVIOR_KEY);
