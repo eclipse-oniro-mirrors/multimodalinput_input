@@ -5206,7 +5206,7 @@ HWTEST_F(MMIServerTest, MMIServiceTest_CheckSetDisplayBindPermission_001, TestSi
     uint32_t tokenId = 1;
 
     MMIService service;
-    int32_t ret = service.CheckSetDisplayBindPermission(1);
+    int32_t ret = service.CheckSetDisplayBindPermission();
     EXPECT_NE(ret, RET_OK);
 }
 
@@ -5224,7 +5224,7 @@ HWTEST_F(MMIServerTest, MMIServiceTest_CheckSetDisplayBindPermission_002, TestSi
     bool hasPermission = true;
 
     MMIService service;
-    int32_t ret = service.CheckSetDisplayBindPermission(1);
+    int32_t ret = service.CheckSetDisplayBindPermission();
     EXPECT_NE(ret, RET_OK);
 }
 
@@ -5242,7 +5242,7 @@ HWTEST_F(MMIServerTest, MMIServiceTest_CheckSetDisplayBindPermission_003, TestSi
     bool hasPermission = true;
 
     MMIService service;
-    int32_t ret = service.CheckSetDisplayBindPermission(1);
+    int32_t ret = service.CheckSetDisplayBindPermission();
     EXPECT_NE(ret, RET_OK);
 }
 
@@ -5291,8 +5291,7 @@ HWTEST_F(MMIServerTest, MMIService_CheckSetDisplayBindPermission_SystemApp_001, 
 {
     CALL_TEST_DEBUG;
     MMIService mmiService;
-    int32_t deviceId = 1;
-    int32_t ret = mmiService.CheckSetDisplayBindPermission(deviceId);
+    int32_t ret = mmiService.CheckSetDisplayBindPermission();
     EXPECT_NE(ret, RET_OK);
 }
 
@@ -5306,8 +5305,7 @@ HWTEST_F(MMIServerTest, MMIService_CheckSetDisplayBindPermission_NonSystemApp_00
 {
     CALL_TEST_DEBUG;
     MMIService mmiService;
-    int32_t deviceId = 1;
-    int32_t ret = mmiService.CheckSetDisplayBindPermission(deviceId);
+    int32_t ret = mmiService.CheckSetDisplayBindPermission();
     EXPECT_NE(ret, RET_OK);
 }
 
@@ -5425,6 +5423,55 @@ HWTEST_F(MMIServerTest, MMIService_CheckBindToDisplayParam_001, TestSize.Level1)
     // Device 99 does not exist (INPUT_DEV_MGR has no devices in the test), so the device-not-found
     // branch is taken.
     EXPECT_EQ(mmiService.CheckBindToDisplayParam(99), ERR_BIND_DEVICE_NOT_EXIST);
+}
+
+/**
+* @tc.name: MMIService_CheckSetDisplayBindParam_001
+* @tc.desc: CheckSetDisplayBindParam with a non-existent device, expect ERR_BIND_DEVICE_NOT_EXIST
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(MMIServerTest, MMIService_CheckSetDisplayBindParam_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    MMIService mmiService;
+    // Device 99 does not exist (INPUT_DEV_MGR has no devices in the test), so the
+    // device-not-found branch is taken before the stylus/connection-type checks.
+    EXPECT_EQ(mmiService.CheckSetDisplayBindParam(99), ERR_BIND_DEVICE_NOT_EXIST);
+}
+
+/**
+* @tc.name: MMIService_CheckSetDisplayBindParam_002
+* @tc.desc: CheckSetDisplayBindParam with a negative device id, expect ERR_BIND_DEVICE_NOT_EXIST
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(MMIServerTest, MMIService_CheckSetDisplayBindParam_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    MMIService mmiService;
+    // A negative device id is never registered, GetInputDevice returns nullptr.
+    EXPECT_EQ(mmiService.CheckSetDisplayBindParam(-1), ERR_BIND_DEVICE_NOT_EXIST);
+}
+
+/**
+ * @tc.name: SetDisplayBind_ParamErr_003
+ * @tc.desc: SetDisplayBind with a non-existent device returns the parameter
+ *           error code from the entry check (pass-through)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(MMIServerTest, SetDisplayBind_ParamErr_003, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    MMIService mmiService;
+    int32_t deviceId = 99;
+    int32_t displayId = 2;
+    std::string msg = "test";
+    // The entry parameter check rejects the unknown device before the permission
+    // check, and the semantic error code is passed through to the caller.
+    int32_t ret = mmiService.SetDisplayBind(deviceId, displayId, msg);
+    EXPECT_EQ(ret, ERR_BIND_DEVICE_NOT_EXIST);
 }
 
 /**
