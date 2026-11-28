@@ -3357,7 +3357,7 @@ int32_t MMIService::CheckSetDisplayBindPermission()
 ErrCode MMIService::SetDisplayBind(int32_t deviceId, int32_t displayId, std::string &msg)
 {
     CALL_DEBUG_ENTER;
-    if (!CheckSetDisplayBindPermission()) {
+    if (CheckSetDisplayBindPermission() != RET_OK) {
         MMI_HILOGE("Failed to verify the interface permission");
         return ERROR_NO_PERMISSION;
     }
