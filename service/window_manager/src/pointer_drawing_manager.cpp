@@ -2954,6 +2954,10 @@ void PointerDrawingManager::UpdatePointerDevice(bool hasPointerDevice, bool isPo
         CursorDrawingInformation::GetInstance().DeletePointerVisible(getpid());
     }
     DrawManager();
+    auto sp = GetScreenPointer(displayId_);
+    if ((sp != nullptr) && (sp->SetInvisible())) {
+        MMI_HILOGI("Successfully updated the buffer.");
+    }
     // This scope ensures that the reference count held by surfaceNodePtr is' 0 'before notifying the RS process Flush.
     {
         auto surfaceNodePtr = GetSurfaceNode();
