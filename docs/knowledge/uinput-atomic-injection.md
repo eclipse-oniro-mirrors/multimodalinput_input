@@ -13,12 +13,12 @@
 - 路径三件：数据 `/data/local/tmp/uinput_motion_state`、锁 `/data/local/tmp/uinput_motion_state.lock`、临时 `/data/local/tmp/uinput_motion_state.tmp`；mode 0666。
 - 格式：每行 `fingerId screenId x y isDown downTime` 六字段；读取时 downTime 缺省 0（旧五字段文件前向兼容）。
 - 锁是独立文件，数据文件用"写临时文件+rename 原子替换"，避免半行损坏；reset 对损坏数据文件容错清空。
-- 互斥用 `flock(LOCK_EX|LOCK_NB)`：EWOULDBLOCK 与其他 errno 输出不同提示；锁为 advisory，进程退出内核自动释放。
+- 互斥用 `flock(LOCK_EX|LOCK_NB)`：EWOULDBLOCK 与其余 errno 输出不同提示；锁为 advisory，进程退出内核自动释放。
 
 ## 注入链路语义（易错点）
 
 - 顺序固定"先落盘意向，后注入，受理失败回滚"（`RollbackState`/`RollbackMoveState`/`RollbackUpState`）。反转顺序会在 kill 窗口产生服务端无法清理的幽灵手指。
-- pointerId 原值保持：事件携带 `EVENT_FLAG_RAW_POINTER_ID`，代理层 `InputManagerImpl::HandleSimulateInputEvent` 对带标志的触屏事件跳过 +10000 偏移；其他注入调用方（-T/NAPI/CAPI）行为不变。uinput 走 shell（TOKEN_SHELL）注入，服务端 `FixTargetWindowId` 本就命中不偏移的 shell 分支。
+- pointerId 原值保持：事件携带 `EVENT_FLAG_RAW_POINTER_ID`，代理层 `InputManagerImpl::HandleSimulateInputEvent` 对带标志的触屏事件跳过 +10000 偏移；其余注入调用方（-T/NAPI/CAPI）行为不变。uinput 走 shell（TOKEN_SHELL）注入，服务端 `FixTargetWindowId` 本就命中不偏移的 shell 分支。
 - 事件字段语义对齐 controller：pointerItem 带 pressed/downTime（原始按下时刻）/originPointerId=fingerId/toolType=FINGER/displayXPos/deviceId=-2；事件带 actionTime，同屏首指 DOWN 补 actionStartTime。
 - 仲裁身份：deviceId 复用 `VIRTUAL_TOUCH_DEVICE_ID(-2)`，与 controller 共享身份进入 TouchArbitrationManager（真实与虚拟触屏同屏冲突按后来者优先，旧来源逐指 CANCEL）；受 `OHOS_BUILD_ENABLE_TOUCH_ARBITRATION` 宏与 `input_touch_source_arbitration_enable` 特性门控。
 - 服务端分发链路对注入事件不改坐标（SIMULATE 标志跳过越屏钳制；display transform、单手模式改写在常规板型均不生效）。应用侧观测到坐标差异时，先区分 windowX 与 displayX 语义再定位。
