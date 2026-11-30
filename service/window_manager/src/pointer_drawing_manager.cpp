@@ -2427,6 +2427,7 @@ int32_t PointerDrawingManager::UpdateCursorProperty(CursorPixelMap curPixelMap,
         "focusX:%{private}d, focuxY:%{private}d, xAxis:%{public}f, yAxis:%{public}f, userIconHotSpotX_:%{private}d,"
         "userIconHotSpotY_:%{private}d", cursorWidth_, cursorHeight_, imageInfo.size.width, imageInfo.size.height,
         newFocusX, newFocusY, xAxis, yAxis, userIconHotSpotX_, userIconHotSpotY_);
+    CursorDrawingInformation::GetInstance().ReapplyGlobalPriorityCursorIfActive();
     return RET_OK;
 }
 
@@ -2455,6 +2456,9 @@ int32_t PointerDrawingManager::SetMouseHotSpot(int32_t pid, int32_t windowId, in
     if (pointerStyle.id != MOUSE_ICON::DEVELOPER_DEFINED_ICON) {
         MMI_HILOGE("Get pointer style failed, pid %{public}d, pointerStyle %{public}d", pid, pointerStyle.id);
         return RET_ERR;
+    }
+    if (CursorDrawingInformation::GetInstance().SaveHotSpotToBackupIfGpcActive(hotSpotX, hotSpotY)) {
+        return RET_OK;
     }
     userIconHotSpotX_ = hotSpotX;
     userIconHotSpotY_ = hotSpotY;
@@ -3051,6 +3055,9 @@ void PointerDrawingManager::DrawManager()
     if (hasDisplay_ && hasPointerDevice_ && (surfaceNodePtr == nullptr)) {
         PointerStyle pointerStyle;
         WIN_MGR->GetPointerStyle(pid_, windowId_, pointerStyle);
+        if (hasGlobalPriorityCursor_.load() && CursorDrawingInformation::GetInstance().IsPointerVisible()) {
+            pointerStyle.id = MOUSE_ICON::DEVELOPER_DEFINED_ICON;
+        }
         MMI_HILOGI("Pid_:%{public}d, windowId_:%{public}d, pointerStyle.id:%{public}d", pid_,
             windowId_, pointerStyle.id);
         Direction direction = GetDisplayDirection(&displayInfo_);
@@ -3233,9 +3240,10 @@ int32_t PointerDrawingManager::ClearWindowPointerStyle(int32_t pid, int32_t wind
 void PointerDrawingManager::DrawPointerStyle(const PointerStyle& pointerStyle)
 {
     CALL_DEBUG_ENTER;
+    PointerStyle drawStyle = pointerStyle;
     if (hasGlobalPriorityCursor_.load() && CursorDrawingInformation::GetInstance().IsPointerVisible()) {
-        DrawGlobalPriorityCursor();
-        return;
+        // The global priority cursor has the highest priority while it is active.
+        drawStyle.id = MOUSE_ICON::DEVELOPER_DEFINED_ICON;
     }
     bool simulate = WIN_MGR->IsMouseSimulate();
     if (hasDisplay_ && (hasPointerDevice_ || simulate)) {
@@ -3253,14 +3261,14 @@ void PointerDrawingManager::DrawPointerStyle(const PointerStyle& pointerStyle)
         if (lastPhysicalX_ == -1 || lastPhysicalY_ == -1) {
             if (displayInfo_.validWidth > 0 && displayInfo_.validHeight > 0) {
                 DrawPointer(displayInfo_.rsId, displayInfo_.validWidth / CALCULATE_MIDDLE,
-                    displayInfo_.validHeight / CALCULATE_MIDDLE, pointerStyle, direction);
-                MMI_HILOGD("Draw pointer style, screen center position, mouseStyle:%{public}d", pointerStyle.id);
+                    displayInfo_.validHeight / CALCULATE_MIDDLE, drawStyle, direction);
+                MMI_HILOGD("Draw pointer style, screen center position, mouseStyle:%{public}d", drawStyle.id);
             }
             return;
         }
 
-        DrawPointer(displayInfo_.rsId, lastPhysicalX_, lastPhysicalY_, pointerStyle, direction);
-        MMI_HILOGD("Draw pointer style, mouseStyle:%{public}d", pointerStyle.id);
+        DrawPointer(displayInfo_.rsId, lastPhysicalX_, lastPhysicalY_, drawStyle, direction);
+        MMI_HILOGD("Draw pointer style, mouseStyle:%{public}d", drawStyle.id);
     }
 }
 
@@ -4323,6 +4331,7 @@ int32_t PointerDrawingManager::SetCustomCursor(int32_t pid, int32_t windowId, Cu
         MMI_HILOGE("UpdateCursorProperty is failed");
         return ret;
     }
+    CursorDrawingInformation::GetInstance().ReapplyGlobalPriorityCursorIfActive();
     CursorDrawingInformation::GetInstance().SetMouseIconUpdate(true);
     PointerStyle style;
     style.id = MOUSE_ICON::DEVELOPER_DEFINED_ICON;
@@ -4371,15 +4380,16 @@ int32_t PointerDrawingManager::SetGlobalPriorityCursor(const CustomCursor &curso
 {
     CALL_DEBUG_ENTER;
     CHKPR(cursor.pixelMap, RET_ERR);
+    CursorDrawingInformation::GetInstance().BackupCustomCursorState(hasGlobalPriorityCursor_.load());
     int32_t ret = UpdateCursorProperty(cursor);
     if (ret != RET_OK) {
         MMI_HILOGE("UpdateCursorProperty is failed");
         return ret;
     }
+    CursorDrawingInformation::GetInstance().SaveGlobalPriorityCursorInfo();
     globalPriorityCursor_.cursor = cursor;
     globalPriorityCursor_.pid = pid;
     hasGlobalPriorityCursor_.store(true);
-    globalPriorityCursor_.persisted = true;
     if (GlobalPriorityCursorPersistence::Save(globalPriorityCursor_) != RET_OK) {
         MMI_HILOGE("Persist global priority cursor failed, pid:%{private}d", pid);
     }
@@ -4400,10 +4410,15 @@ int32_t PointerDrawingManager::UnsetGlobalPriorityCursor(int32_t pid)
     }
     globalPriorityCursor_ = {};
     hasGlobalPriorityCursor_.store(false);
+    CursorDrawingInformation::GetInstance().ClearGlobalPriorityCursorInfo();
     if (GlobalPriorityCursorPersistence::Remove() != RET_OK) {
         MMI_HILOGE("Remove persisted global priority cursor failed");
     }
-    PointerStyle style = lastMouseStyle_;
+    CursorDrawingInformation::CustomCursorProp prop;
+    CursorDrawingInformation::GetInstance().RestoreCustomCursorState(prop);
+    RestoreCustomCursorProperty(prop.width, prop.height, prop.focusX, prop.focusY, prop.hotSpotX, prop.hotSpotY);
+    PointerStyle style;
+    WIN_MGR->GetPointerStyle(pid_, windowId_, style);
     DrawPointerStyle(style);
     MMI_HILOGD("Unset global priority cursor, pid:%{private}d", pid);
     return RET_OK;
@@ -4442,28 +4457,8 @@ int32_t PointerDrawingManager::RestoreOnServiceStart()
         GlobalPriorityCursorPersistence::Remove();
         return ret;
     }
+    CursorDrawingInformation::GetInstance().SaveGlobalPriorityCursorInfo();
     MMI_HILOGI("Restore global priority cursor succeeded, pid:%{public}d", globalCursor.pid);
-    return RET_OK;
-}
-
-int32_t PointerDrawingManager::DrawGlobalPriorityCursor()
-{
-    CALL_DEBUG_ENTER;
-    if (!hasDisplay_ || lastPhysicalX_ < 0 || lastPhysicalY_ < 0) {
-        MMI_HILOGD("display not ready or position invalid, skip draw global priority cursor");
-    }
-    PointerStyle style;
-    style.id = MOUSE_ICON::DEVELOPER_DEFINED_ICON;
-    Direction direction = GetDisplayDirection(&displayInfo_);
-    bool needLayerUpdate = CursorDrawingInformation::GetInstance().GetMouseIconUpdate();
-    DrawPointer(displayInfo_.rsId, lastPhysicalX_, lastPhysicalY_, style, direction);
-    if (needLayerUpdate) {
-        int32_t x = lastPhysicalX_;
-        int32_t y = lastPhysicalY_;
-        AdjustMouseFocusToSoftRenderOrigin(direction, MOUSE_ICON::DEVELOPER_DEFINED_ICON, x, y);
-        UpdateMouseLayer(x, y);
-    }
-
     return RET_OK;
 }
 

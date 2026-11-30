@@ -1263,5 +1263,83 @@ void CursorDrawingInformation::SetCustomCursorProperty(int32_t cursorWidth, int3
     customCursorHotSpotX_ = hotSpotX;
     customCursorHotSpotY_ = hotSpotY;
 }
+
+void CursorDrawingInformation::BackupCustomCursorState(bool skipIfGpcActive)
+{
+    if (skipIfGpcActive && globalPriorityActive_) {
+        return;
+    }
+    customCursorIconBackup_ = GetUserIconPixelMap();
+    backupCursorWidth_ = customCursorWidth_;
+    backupCursorHeight_ = customCursorHeight_;
+    backupFocusX_ = customCursorFocusX_;
+    backupFocusY_ = customCursorFocusY_;
+    backupHotSpotX_ = customCursorHotSpotX_;
+    backupHotSpotY_ = customCursorHotSpotY_;
+    hasCustomCursorBackup_ = true;
+}
+
+void CursorDrawingInformation::RestoreCustomCursorState(CustomCursorProp &prop)
+{
+    if (hasCustomCursorBackup_) {
+        if (customCursorIconBackup_ != nullptr) {
+            SetUserIconPixelMap(customCursorIconBackup_.get());
+        }
+        customCursorWidth_ = backupCursorWidth_;
+        customCursorHeight_ = backupCursorHeight_;
+        customCursorFocusX_ = backupFocusX_;
+        customCursorFocusY_ = backupFocusY_;
+        customCursorHotSpotX_ = backupHotSpotX_;
+        customCursorHotSpotY_ = backupHotSpotY_;
+        customCursorIconBackup_ = nullptr;
+        hasCustomCursorBackup_ = false;
+    }
+    prop = { customCursorWidth_, customCursorHeight_, customCursorFocusX_, customCursorFocusY_,
+        customCursorHotSpotX_, customCursorHotSpotY_ };
+}
+
+void CursorDrawingInformation::SaveGlobalPriorityCursorInfo()
+{
+    globalPriorityIcon_ = GetUserIconPixelMap();
+    globalPriorityFocusX_ = customCursorFocusX_;
+    globalPriorityFocusY_ = customCursorFocusY_;
+    globalPriorityActive_ = true;
+}
+
+void CursorDrawingInformation::ClearGlobalPriorityCursorInfo()
+{
+    globalPriorityIcon_ = nullptr;
+    globalPriorityActive_ = false;
+}
+
+void CursorDrawingInformation::ReapplyGlobalPriorityCursorIfActive()
+{
+    if (!globalPriorityActive_ || globalPriorityIcon_ == nullptr) {
+        return;
+    }
+    // The third-party custom cursor has just updated the shared icon slot; keep it in
+    // the backup slot and re-apply the global priority cursor, which has the highest
+    // priority and must always be displayed while it is active.
+    BackupCustomCursorState(false);
+    SetUserIconPixelMap(globalPriorityIcon_.get());
+    customCursorWidth_ = globalPriorityIcon_->GetWidth();
+    customCursorHeight_ = globalPriorityIcon_->GetHeight();
+    customCursorFocusX_ = globalPriorityFocusX_;
+    customCursorFocusY_ = globalPriorityFocusY_;
+    customCursorHotSpotX_ = globalPriorityFocusX_;
+    customCursorHotSpotY_ = globalPriorityFocusY_;
+}
+
+bool CursorDrawingInformation::SaveHotSpotToBackupIfGpcActive(int32_t hotSpotX, int32_t hotSpotY)
+{
+    if (!globalPriorityActive_) {
+        return false;
+    }
+    backupHotSpotX_ = hotSpotX;
+    backupHotSpotY_ = hotSpotY;
+    backupFocusX_ = hotSpotX;
+    backupFocusY_ = hotSpotY;
+    return true;
+}
 #endif // OHOS_BUILD_ENABLE_POINTER_DRAWING
 } // namespace OHOS

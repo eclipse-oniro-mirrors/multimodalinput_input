@@ -310,6 +310,7 @@ group("mmi_tests") {
     deps += [
       "service:InputWindowsManagerEXTest",
       "service:PointerDrawingManagerExTest",
+      "service:PointerDrawingManagerGpcTest",
       "service:PointerDrawingManagerSupTest",
       "service:PointerDrawingManagerTest",
       "service:PointerDrawingManagerHardCursorTest",

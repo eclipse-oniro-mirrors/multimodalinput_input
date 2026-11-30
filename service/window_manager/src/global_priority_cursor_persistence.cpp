@@ -105,7 +105,6 @@ int32_t GlobalPriorityCursorPersistence::LoadPixelData(std::ifstream &ifs, const
     globalCursor.cursor.focusX = fileHeader.focusX;
     globalCursor.cursor.focusY = fileHeader.focusY;
     globalCursor.pid = fileHeader.pid;
-    globalCursor.persisted = true;
     MMI_HILOGD("Load global priority cursor succeeded, pid:%{public}d", fileHeader.pid);
     return RET_OK;
 }

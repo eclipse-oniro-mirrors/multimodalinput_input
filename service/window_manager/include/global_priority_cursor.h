@@ -27,7 +27,6 @@ namespace MMI {
 struct GlobalPriorityCursor {
     CustomCursor cursor {};
     int32_t pid { -1 };
-    bool persisted { false };
 };
 } // namespace MMI
 } // namespace OHOS
