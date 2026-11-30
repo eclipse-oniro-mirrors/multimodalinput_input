@@ -1678,14 +1678,6 @@ int32_t EventNormalizeHandler::SetTouchpadRawEventEnabled(int32_t pid, bool enab
             return MMI_RAW_ERR_REPEAT_OPERATION;
         }
         rawTouchpadEnabled_.erase(it);
-        // Drop any in-flight contact state so the raw stream stops immediately and a later
-        // enable starts a clean sequence.
-        rawTouchpadPoints_.clear();
-        rawTouchpadDownedSlots_.clear();
-        rawTouchpadPaused_ = false;
-        if (rawTouchpadPointerEvent_ != nullptr) {
-            rawTouchpadPointerEvent_->Reset();
-        }
     }
     MMI_HILOGI("EnableTouchpadRawEvent: pid=%{public}d, enable=%{public}s", pid, enable ? "true" : "false");
     return RET_OK;
