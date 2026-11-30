@@ -1378,6 +1378,11 @@ bool EventNormalizeHandler::JudgeIfSwipeInward(std::shared_ptr<PointerEvent> poi
     }
     if (g_isSwipeInward == false && type == LIBINPUT_EVENT_TOUCHPAD_MOTION) {
         SwipeInwardSpeedJudge(pointerEvent);
+        if (g_isSwipeInward) {
+            // The back gesture takes over the contact, cancel the raw stream so the app sees
+            // down/move/cancel instead of a trailing up.
+            SendFreetouchRawTouchpadCancel(event, SWIPE_INWARD_FINGER_ONE);
+        }
     }
     // judge
     if (g_isSwipeInward == true) {
