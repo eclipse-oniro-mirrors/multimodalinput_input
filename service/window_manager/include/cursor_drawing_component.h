@@ -192,6 +192,24 @@ public:
     PointerStyle GetLastMouseStyle();
     void SetCustomCursorProperty(int32_t cursorWidth, int32_t cursorHeight,
         int32_t focusX, int32_t focusY, int32_t hotSpotX, int32_t hotSpotY);
+    // Saves the active third-party custom cursor state of the shared icon slot so that
+    // it can be restored after the global priority cursor is unset.
+    void BackupCustomCursorState(bool skipIfGpcActive = false);
+    struct CustomCursorProp {
+        int32_t width { 0 };
+        int32_t height { 0 };
+        int32_t focusX { 0 };
+        int32_t focusY { 0 };
+        int32_t hotSpotX { 0 };
+        int32_t hotSpotY { 0 };
+    };
+    void RestoreCustomCursorState(CustomCursorProp &prop);
+    // Keeps a service-owned copy of the global priority cursor icon and focus, which
+    // have the highest priority and must always be displayed while active.
+    void SaveGlobalPriorityCursorInfo();
+    void ClearGlobalPriorityCursorInfo();
+    void ReapplyGlobalPriorityCursorIfActive();
+    bool SaveHotSpotToBackupIfGpcActive(int32_t hotSpotX, int32_t hotSpotY);
     int32_t GetCustomCursorWidth() { return customCursorWidth_; }
     int32_t GetCustomCursorHeight() { return customCursorHeight_; }
     int32_t GetCustomCursorFocusX() { return customCursorFocusX_; }
@@ -216,6 +234,18 @@ private:
     int32_t customCursorFocusY_ { 0 };
     int32_t customCursorHotSpotX_ { 0 };
     int32_t customCursorHotSpotY_ { 0 };
+    std::shared_ptr<OHOS::Media::PixelMap> globalPriorityIcon_ { nullptr };
+    int32_t globalPriorityFocusX_ { 0 };
+    int32_t globalPriorityFocusY_ { 0 };
+    bool globalPriorityActive_ { false };
+    std::shared_ptr<OHOS::Media::PixelMap> customCursorIconBackup_ { nullptr };
+    int32_t backupCursorWidth_ { 0 };
+    int32_t backupCursorHeight_ { 0 };
+    int32_t backupFocusX_ { 0 };
+    int32_t backupFocusY_ { 0 };
+    int32_t backupHotSpotX_ { 0 };
+    int32_t backupHotSpotY_ { 0 };
+    bool hasCustomCursorBackup_ { false };
 };
 #endif // OHOS_BUILD_ENABLE_POINTER_DRAWING
 } // namespace OHOS::MMI

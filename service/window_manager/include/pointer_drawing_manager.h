@@ -236,7 +236,6 @@ private:
     bool IsCursorOnOtherForegroundUser(int32_t userId);
     int32_t UpdateCursorProperty(CursorPixelMap curPixelMap, const int32_t &focusX, const int32_t &focusY);
     int32_t UpdateCursorProperty(CustomCursor cursor);
-    int32_t DrawGlobalPriorityCursor();
     void RotateDegree(Direction direction);
     int32_t DrawMovePointer(uint64_t rsId, int32_t physicalX, int32_t physicalY,
         PointerStyle pointerStyle, Direction direction);
