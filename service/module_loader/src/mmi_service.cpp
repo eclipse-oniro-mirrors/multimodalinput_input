@@ -3317,15 +3317,29 @@ ErrCode MMIService::GetAllMmiSubscribedEvents(MmiEventMap& mmiEventMap)
     return RET_OK;
 }
 
-int32_t MMIService::CheckSetDisplayBindPermission(int32_t deviceId)
+int32_t MMIService::CheckSetDisplayBindParam(int32_t deviceId)
 {
     CALL_DEBUG_ENTER;
+    auto device = INPUT_DEV_MGR->GetInputDevice(deviceId);
+    if (device == nullptr) {
+        MMI_HILOGE("Input device does not exist, deviceId:%{public}d", deviceId);
+        return ERR_BIND_DEVICE_NOT_EXIST;
+    }
+    if (!device->HasCapability(InputDeviceCapability::INPUT_DEV_CAP_TABLET_TOOL)) {
+        MMI_HILOGE("Input device is not a stylus device, deviceId:%{public}d", deviceId);
+        return ERR_UNSUPPORTED_DEVICE;
+    }
     std::string connectType = INPUT_DEV_MGR->GetDeviceConnectionType(deviceId);
     if (connectType != "USB" && connectType != "BLUETOOTH") {
         MMI_HILOGE("Incorrect connection type [%{public}s]", connectType.c_str());
-        return RET_ERR;
+        return ERR_UNSUPPORTED_DEVICE;
     }
+    return RET_OK;
+}
 
+int32_t MMIService::CheckSetDisplayBindPermission()
+{
+    CALL_DEBUG_ENTER;
     if (!PER_HELPER->CheckInputDeviceCfg()) {
         MMI_HILOGE("Failed to verify the INPUT_DEVICE_PERMISSION_CODE permission");
         return RET_ERR;
@@ -3343,10 +3357,14 @@ int32_t MMIService::CheckSetDisplayBindPermission(int32_t deviceId)
 ErrCode MMIService::SetDisplayBind(int32_t deviceId, int32_t displayId, std::string &msg)
 {
     CALL_DEBUG_ENTER;
-    int32_t ret = CheckSetDisplayBindPermission(deviceId);
-    if (ret != RET_OK) {
+    if (CheckSetDisplayBindPermission() != RET_OK) {
         MMI_HILOGE("Failed to verify the interface permission");
         return ERROR_NO_PERMISSION;
+    }
+    int32_t ret = CheckSetDisplayBindParam(deviceId);
+    if (ret != RET_OK) {
+        MMI_HILOGE("Failed to check the display bind parameter, ret:%{public}d", ret);
+        return ret;
     }
     if (!IsRunning()) {
         MMI_HILOGE("Service is not running");
