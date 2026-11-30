@@ -149,6 +149,7 @@
    * @throws { BusinessError } 201 - Permission denied.
    * @throws { BusinessError } 202 - SystemAPI permission error.
    * @throws { BusinessError } 3800001 - Input service exception.
+   * @throws { BusinessError } 26500002 - The caller is not the process that set the global priority cursor.
    * @syscap SystemCapability.MultimodalInput.Input.Pointer
    * @systemapi hide for inner use.
    * @since 25

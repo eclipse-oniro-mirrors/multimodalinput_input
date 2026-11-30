@@ -537,6 +537,12 @@ void UnsetGlobalPriorityCursorAsync()
         MMI_HILOGE("Input service exception");
         taihe::set_business_error(INPUT_SERVICE_EXCEPTION, "Input service exception.");
         MMI_HISTOGRAM_ERROR("InputKit.pointer.unsetGlobalPriorityCursor.Error", INPUT_SERVICE_EXCEPTION);
+    } else if (errorCode == ERROR_GLOBAL_PRIORITY_CURSOR_PERMISSION_DENIED) {
+        MMI_HILOGE("Caller is not the process that set the global priority cursor");
+        taihe::set_business_error(ERROR_GLOBAL_PRIORITY_CURSOR_PERMISSION_DENIED,
+            "Only the process that set the global priority cursor can unset it.");
+        MMI_HISTOGRAM_ERROR("InputKit.pointer.unsetGlobalPriorityCursor.Error",
+            ERROR_GLOBAL_PRIORITY_CURSOR_PERMISSION_DENIED);
     } else if (errorCode != RET_OK) {
         MMI_HILOGE("UnsetGlobalPriorityCursor failed, errorCode:%{public}d", errorCode);
         taihe::set_business_error(COMMON_PARAMETER_ERROR, "Parameter error.");

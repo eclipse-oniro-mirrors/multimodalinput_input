@@ -46,6 +46,8 @@ const std::map<int32_t, NapiError> NAPI_ERRORS = {
     { INPUT_DEVICE_NOT_SUPPORTED, { INPUT_DEVICE_NOT_SUPPORTED, "Capability not supported.\n" } },
     { ERROR_WINDOW_ID_PERMISSION_DENIED, { ERROR_WINDOW_ID_PERMISSION_DENIED,
         "Invalid windowId. Possible causes: The window id does not belong to the current process.\n" } },
+    { ERROR_GLOBAL_PRIORITY_CURSOR_PERMISSION_DENIED, { ERROR_GLOBAL_PRIORITY_CURSOR_PERMISSION_DENIED,
+        "Only the process that set the global priority cursor can unset it.\n" } },
     { PRE_KEY_NOT_SUPPORTED, { PRE_KEY_NOT_SUPPORTED, "Invalid combination of keys." } },
     { INPUT_OCCUPIED_BY_SYSTEM, { INPUT_OCCUPIED_BY_SYSTEM, "The hotkey has been subscribed by system." } },
     { INPUT_OCCUPIED_BY_OTHER, { INPUT_OCCUPIED_BY_OTHER, "The hotkey has been subscribed by other one." } },
