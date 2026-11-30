@@ -47,6 +47,7 @@ public:
     bool CheckInjectPermission(uint32_t tokenId = 0);
     bool RequestFromShell();
     bool CheckMouseCursor();
+    bool CheckCursorStyle();
     bool CheckInputEventFilter();
     bool CheckAuthorize();
     bool CheckControlDevicePermission();

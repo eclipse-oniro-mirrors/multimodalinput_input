@@ -1225,6 +1225,76 @@ napi_value JsPointerManager::GetMouseScrollDirection(napi_env env)
     return promise;
 }
 
+napi_value JsPointerManager::SetGlobalPriorityCursor(napi_env env, CustomCursor cursor)
+{
+    CALL_DEBUG_ENTER;
+    sptr<AsyncContext> asyncContext = new (std::nothrow) AsyncContext(env);
+    CHKPP(asyncContext);
+    asyncContext->errorCode = InputManager::GetInstance()->SetGlobalPriorityCursor(cursor);
+    if (asyncContext->errorCode == COMMON_USE_SYSAPI_ERROR) {
+        MMI_HILOGE("Non system applications use system API");
+        MMI_HISTOGRAM_ERROR("InputKit.pointer.setGlobalPriorityCursor.Error", COMMON_USE_SYSAPI_ERROR);
+    } else if (asyncContext->errorCode == -COMMON_PERMISSION_CHECK_ERROR) {
+        MMI_HILOGE("Permission Denied");
+        MMI_HISTOGRAM_ERROR("InputKit.pointer.setGlobalPriorityCursor.Error", COMMON_PERMISSION_CHECK_ERROR);
+    } else if (asyncContext->errorCode < RET_OK) {
+        MMI_HILOGE("Input Service Exception, errorCode: %{public}d", asyncContext->errorCode);
+        MMI_HISTOGRAM_ERROR("InputKit.pointer.setGlobalPriorityCursor.Error", INPUT_SERVICE_EXCEPTION);
+    }
+    // Normalize the error code to a positive business code registered in NAPI_ERRORS,
+    // so that GetResult() in AsyncCallbackWork completion always succeeds and the
+    // promise settles (resolve/reject). Otherwise a raw negative code (e.g. -201,
+    // ERROR_NO_PERMISSION) is not found in NAPI_ERRORS and the promise never settles.
+    if (asyncContext->errorCode == -COMMON_PERMISSION_CHECK_ERROR) {
+        asyncContext->errorCode = COMMON_PERMISSION_CHECK_ERROR;
+    } else if (asyncContext->errorCode < RET_OK) {
+        asyncContext->errorCode = INPUT_SERVICE_EXCEPTION;
+    }
+    asyncContext->reserve << ReturnType::VOID;
+    napi_value promise = nullptr;
+    if (napi_create_promise(env, &asyncContext->deferred, &promise) != napi_ok) {
+        MMI_HILOGE("%{public}s failed", std::string(CREATE_PROMISE).c_str());
+        return nullptr;
+    }
+    AsyncCallbackWork(asyncContext);
+    return promise;
+}
+
+napi_value JsPointerManager::UnsetGlobalPriorityCursor(napi_env env)
+{
+    CALL_DEBUG_ENTER;
+    sptr<AsyncContext> asyncContext = new (std::nothrow) AsyncContext(env);
+    CHKPP(asyncContext);
+    asyncContext->errorCode = InputManager::GetInstance()->UnsetGlobalPriorityCursor();
+    if (asyncContext->errorCode == COMMON_USE_SYSAPI_ERROR) {
+        MMI_HILOGE("Non system applications use system API");
+        MMI_HISTOGRAM_ERROR("InputKit.pointer.unsetGlobalPriorityCursor.Error", COMMON_USE_SYSAPI_ERROR);
+    } else if (asyncContext->errorCode == -COMMON_PERMISSION_CHECK_ERROR) {
+        MMI_HILOGE("Permission Denied");
+        MMI_HISTOGRAM_ERROR("InputKit.pointer.unsetGlobalPriorityCursor.Error", COMMON_PERMISSION_CHECK_ERROR);
+    } else if (asyncContext->errorCode < RET_OK) {
+        MMI_HILOGE("Input Service Exception, errorCode: %{public}d", asyncContext->errorCode);
+        MMI_HISTOGRAM_ERROR("InputKit.pointer.unsetGlobalPriorityCursor.Error", INPUT_SERVICE_EXCEPTION);
+    }
+    // Normalize the error code to a positive business code registered in NAPI_ERRORS,
+    // so that GetResult() in AsyncCallbackWork completion always succeeds and the
+    // promise settles (resolve/reject). Otherwise a raw negative code (e.g. -201,
+    // ERROR_NO_PERMISSION) is not found in NAPI_ERRORS and the promise never settles.
+    if (asyncContext->errorCode == -COMMON_PERMISSION_CHECK_ERROR) {
+        asyncContext->errorCode = COMMON_PERMISSION_CHECK_ERROR;
+    } else if (asyncContext->errorCode < RET_OK) {
+        asyncContext->errorCode = INPUT_SERVICE_EXCEPTION;
+    }
+    asyncContext->reserve << ReturnType::VOID;
+    napi_value promise = nullptr;
+    if (napi_create_promise(env, &asyncContext->deferred, &promise) != napi_ok) {
+        MMI_HILOGE("%{public}s failed", std::string(CREATE_PROMISE).c_str());
+        return nullptr;
+    }
+    AsyncCallbackWork(asyncContext);
+    return promise;
+}
+
 napi_value JsPointerManager::SetCustomCursor(napi_env env, int32_t windowId, CustomCursor cursor,
     CursorOptions options)
 {

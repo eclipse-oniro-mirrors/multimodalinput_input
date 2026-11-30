@@ -131,6 +131,7 @@
    * @param { CustomCursor } customCursor - Custom cursor, including the pixel map image,
    * focusX (horizontal coordinate of the cursor focus), and focusY (vertical coordinate of the cursor focus).
    * @returns { Promise<void> } Promise that returns no value.
+   * @permission ohos.permission.MANAGE_CURSOR_STYLE
    * @throws { BusinessError } 201 - Permission denied.
    * @throws { BusinessError } 202 - SystemAPI permission error.
    * @throws { BusinessError } 401 - Parameter error.
@@ -146,6 +147,7 @@
    * priority cursor can unset it.
    *
    * @returns { Promise<void> } Promise that returns no value.
+   * @permission ohos.permission.MANAGE_CURSOR_STYLE
    * @throws { BusinessError } 201 - Permission denied.
    * @throws { BusinessError } 202 - SystemAPI permission error.
    * @throws { BusinessError } 3800001 - Input service exception.

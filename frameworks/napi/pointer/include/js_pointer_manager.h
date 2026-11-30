@@ -120,6 +120,8 @@ public:
     napi_value SetCustomCursor(napi_env env, int32_t windowId, CustomCursor cursor, CursorOptions options);
     napi_value SetMouseScrollDirection(napi_env env, bool state);
     napi_value GetMouseScrollDirection(napi_env env);
+    napi_value SetGlobalPriorityCursor(napi_env env, CustomCursor cursor);
+    napi_value UnsetGlobalPriorityCursor(napi_env env);
 
 private:
     napi_value SetTouchpadData(napi_env env, napi_value handle, int32_t errorCode);
