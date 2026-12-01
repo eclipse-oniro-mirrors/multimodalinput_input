@@ -558,7 +558,7 @@ HWTEST_F(KeyEventExtendedFunctionTest, TestRemoteCustomKeyExtended001, TestSize.
 
     auto keyEvent = KeyEvent::Create();
     ASSERT_NE(keyEvent, nullptr);
-    keyEvent->SetKeyCode(keyEvent::KEYCODE_REMOTE_CUSTOM);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_REMOTE_CUSTOM);
     EXPECT_TRUE(keyEvent->IsExtendedFunctionKey());
     EXPECT_FALSE(keyEvent->IsBusinessExclusiveKey());
 }
