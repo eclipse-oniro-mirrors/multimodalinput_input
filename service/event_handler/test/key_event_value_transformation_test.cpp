@@ -1062,8 +1062,6 @@ HWTEST_F(KeyEventValueTransformationTest, KeyEventValueTransformationTest_Transf
 HWTEST_F(KeyEventValueTransformationTest, KeyEventValueTransformationTest_TransferKeyValue_036, TestSize.Level1)
 {
     CALL_DEBUG_ENTER;
-    auto KeyEvent = KeyEvent::Create();
-    ASSERT_NE(KeyEvent, nullptr);
     int32_t keyValue = 701;
     KeyEventValueTransformation result = TransferKeyValue(keyValue);
     EXPECT_EQ(result.sysKeyValue, KeyEvent::KEYCODE_REMOTE_CUSTOM);
