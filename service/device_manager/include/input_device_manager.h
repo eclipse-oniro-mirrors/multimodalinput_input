@@ -142,6 +142,7 @@ public:
     bool IsPointerDevice(struct libinput_device* device) const;
     bool IsTouchDevice(struct libinput_device* device) const;
     bool IsTouchPadDevice(struct libinput_device *device) const;
+    bool IsTouchpadDevice(int32_t deviceId) const override;
     struct libinput_device* GetKeyboardDevice() const;
     void GetMultiKeyboardDevice(std::vector<struct libinput_device*> &inputDevice);
 #ifdef OHOS_BUILD_ENABLE_VKEYBOARD

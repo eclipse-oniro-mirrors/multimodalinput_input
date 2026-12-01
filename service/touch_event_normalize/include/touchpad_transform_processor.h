@@ -153,6 +153,7 @@ private:
 
     int32_t OnEventTouchPadPinchGesture(struct libinput_event *event);
     int32_t GetPinchGestureType(int32_t type, double angle);
+    void FillPinchRawExt(struct libinput_event *event, struct libinput_event_gesture *gesture, int32_t fingerCount);
 
     int32_t SetTouchPadPinchData(struct libinput_event *event, int32_t action);
     void SetTouchPadMultiTapData();

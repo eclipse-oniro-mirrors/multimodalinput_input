@@ -47,6 +47,19 @@ constexpr int32_t MAX_ROWS { 100 };
 constexpr int32_t DEFAULT_ROWS { 3 };
 constexpr int32_t MAX_N_POINTER_ITEMS { 10 };
 // std::string g_threeFingerTapKey = "touchpadThreeFingerTap";
+
+double ConvertGestureCoordToMm(struct libinput_device *device, int32_t mtAxisCode,
+    int32_t baseAxisCode, int32_t value)
+{
+    int32_t axisCode = (libinput_device_get_axis_min(device, mtAxisCode) >= 0) ? mtAxisCode : baseAxisCode;
+    int32_t minimum = libinput_device_get_axis_min(device, axisCode);
+    int32_t resolution = libinput_device_get_axis_resolution(device, axisCode);
+    if (resolution > 0) {
+        return (static_cast<double>(value) - minimum) / resolution;
+    }
+    MMI_HILOGW("Invalid axis resolution, axisCode:%{public}d", axisCode);
+    return 0.0;
+}
 } // namespace
 std::atomic_bool TouchPadTransformProcessor::dataShareReady_ = false;
 
@@ -608,12 +621,49 @@ int32_t TouchPadTransformProcessor::OnEventTouchPadPinchGesture(libinput_event *
         MMI_HILOGD("Touchpad rotate switch is false");
         return RET_ERR;
     }
+    if (fingerCount == TP_SYSTEM_PINCH_FINGER_CNT) {
+        FillPinchRawExt(event, gesture, fingerCount);
+    }
     int64_t time = static_cast<int64_t>(libinput_event_gesture_get_time(gesture));
     pointerEvent_->SetActionTime(GetSysClockTime());
     pointerEvent_->SetActionStartTime(time);
     SetPinchPointerItem(time);
     ProcessTouchPadPinchDataEvent(fingerCount, action, scale, angle);
     return RET_OK;
+}
+
+void TouchPadTransformProcessor::FillPinchRawExt(
+    struct libinput_event *event, struct libinput_event_gesture *gesture, int32_t fingerCount)
+{
+    if (event == nullptr || gesture == nullptr) {
+        MMI_HILOGE("Event or gesture is nullptr");
+        return;
+    }
+    auto device = libinput_event_get_device(event);
+    if (device == nullptr) {
+        MMI_HILOGE("Device is nullptr");
+        return;
+    }
+    double deviceWidth = 0.0;
+    double deviceHeight = 0.0;
+    if (libinput_device_get_size(device, &deviceWidth, &deviceHeight) != 0) {
+        MMI_HILOGW("Get touchpad physical size failed");
+    }
+    PointerEvent::TouchpadRawExt ext;
+    ext.SetDeviceWidth(deviceWidth);
+    ext.SetDeviceHeight(deviceHeight);
+    std::vector<PointerEvent::TouchpadRawPoint> rawPoints;
+    rawPoints.reserve(fingerCount);
+    for (int32_t idx = 0; idx < fingerCount; ++idx) {
+        PointerEvent::TouchpadRawPoint rawPoint;
+        rawPoint.SetX(ConvertGestureCoordToMm(device, ABS_MT_POSITION_X, ABS_X,
+            libinput_event_gesture_get_device_coords_x(gesture, idx)));
+        rawPoint.SetY(ConvertGestureCoordToMm(device, ABS_MT_POSITION_Y, ABS_Y,
+            libinput_event_gesture_get_device_coords_y(gesture, idx)));
+        rawPoints.push_back(rawPoint);
+    }
+    ext.SetRawPoints(rawPoints);
+    pointerEvent_->SetTouchpadRawExt(ext);
 }
 
 int32_t TouchPadTransformProcessor::GetPinchGestureType(int32_t type, double angle)

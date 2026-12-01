@@ -3478,5 +3478,23 @@ HWTEST_F(InputDeviceManagerTest, InputDeviceManagerTest_HasInputDeviceClass_Mult
     EXPECT_FALSE(inputDevice.HasInputDeviceClass(2, InputDeviceClass::GAMEPAD));
     EXPECT_FALSE(inputDevice.HasInputDeviceClass(3, InputDeviceClass::GAMEPAD));
 }
+
+/**
+ * @tc.name: InputDeviceManagerTest_IsTouchpadDevice_001
+ * @tc.desc: IsTouchpadDevice returns false for unknown or origin-less device ids
+ * @tc.type: FUNC
+ */
+HWTEST_F(InputDeviceManagerTest, InputDeviceManagerTest_IsTouchpadDevice_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    InputDeviceManager inputDevice;
+    EXPECT_FALSE(inputDevice.IsTouchpadDevice(999));
+
+    InputDeviceManager::InputDeviceInfo info;
+    info.enable = true;
+    info.inputDeviceOrigin = nullptr;
+    inputDevice.inputDevice_[1] = info;
+    EXPECT_FALSE(inputDevice.IsTouchpadDevice(1));
+}
 } // namespace MMI
 } // namespace OHOS

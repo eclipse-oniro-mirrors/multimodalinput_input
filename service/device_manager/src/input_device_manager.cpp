@@ -1151,6 +1151,16 @@ bool InputDeviceManager::IsTouchPadDevice(struct libinput_device *device) const
     // LCOV_EXCL_STOP
 }
 
+bool InputDeviceManager::IsTouchpadDevice(int32_t deviceId) const
+{
+    auto device = GetLibinputDevice(deviceId);
+    if (device == nullptr) {
+        MMI_HILOGE("Device is nullptr, deviceId:%{public}d", deviceId);
+        return false;
+    }
+    return IsTouchPadDevice(device);
+}
+
 void InputDeviceManager::Attach(std::shared_ptr<IDeviceObserver> observer)
 {
     // LCOV_EXCL_START

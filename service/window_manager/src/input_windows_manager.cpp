@@ -5464,6 +5464,11 @@ int32_t InputWindowsManager::UpdateMouseTarget(std::shared_ptr<PointerEvent> poi
         return RET_OK;
     }
 #endif // OHOS_BUILD_ENABLE_ANCO
+    // The touchpad raw extension is only consumed in anco windows; drop it when the event
+    // targets anything else.
+    if (pointerEvent->HasTouchpadRawExt()) {
+        pointerEvent->ClearTouchpadRawExt();
+    }
     if (action == PointerEvent::POINTER_ACTION_BUTTON_DOWN) {
         if (!dispatchEventFlag) {
             mouseDownInfo_ = *touchWindow;

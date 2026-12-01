@@ -2318,6 +2318,12 @@ public:
      */
     bool HasTouchpadRawExt() const;
 
+    /**
+     * @brief Clears the touchpad raw extension carried by this event.
+     * @since 26.1.0
+     */
+    void ClearTouchpadRawExt();
+
 protected:
     /**
      * @brief Constructs an input event object by using the specified input event type. Generally, this method

@@ -296,6 +296,45 @@ HWTEST_F(InputEventDataTransformationTest, PointerEventTouchpadRawExt_002, TestS
 }
 
 /**
+ * @tc.name: PointerEventTouchpadRawExt_003
+ * @tc.desc: Test clearing the touchpad raw extension; a cleared event no longer carries it
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputEventDataTransformationTest, PointerEventTouchpadRawExt_003, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    auto event = PointerEvent::Create();
+    ASSERT_NE(event, nullptr);
+    PointerEvent::TouchpadRawExt ext;
+    ext.SetDeviceWidth(3200.0);
+    ext.SetDeviceHeight(2000.0);
+    ext.SetSeatSlot(1);
+    PointerEvent::TouchpadRawPoint rawPoint;
+    rawPoint.SetX(10.5);
+    rawPoint.SetY(20.5);
+    ext.SetRawPoints({ rawPoint });
+    event->SetTouchpadRawExt(ext);
+    ASSERT_TRUE(event->HasTouchpadRawExt());
+
+    event->ClearTouchpadRawExt();
+    EXPECT_FALSE(event->HasTouchpadRawExt());
+    const auto &clearedExt = event->GetTouchpadRawExt();
+    EXPECT_EQ(clearedExt.GetDeviceWidth(), 0.0);
+    EXPECT_EQ(clearedExt.GetDeviceHeight(), 0.0);
+    EXPECT_EQ(clearedExt.GetSeatSlot(), -1);
+    EXPECT_TRUE(clearedExt.GetRawPoints().empty());
+
+    // A cleared event must not carry the extension through marshalling
+    NetPacket pkt(MmiMessageId::ON_POINTER_EVENT);
+    ASSERT_EQ(InputEventDataTransformation::Marshalling(event, pkt), RET_OK);
+    auto outEvent = PointerEvent::Create();
+    ASSERT_NE(outEvent, nullptr);
+    ASSERT_EQ(InputEventDataTransformation::Unmarshalling(pkt, outEvent), RET_OK);
+    EXPECT_FALSE(outEvent->HasTouchpadRawExt());
+}
+
+/**
  * @tc.name: PointerEventRedispatchCountRoundTrip
  * @tc.desc: redispatchCount survives a NetPacket Marshalling/Unmarshalling round-trip
  * @tc.type: FUNC
