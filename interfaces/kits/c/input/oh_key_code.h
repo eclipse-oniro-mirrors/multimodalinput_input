@@ -1740,6 +1740,11 @@ typedef enum {
      */
     KEYCODE_WRIST_TURN = 16777216,
     /**
+     * Remote control custom key
+     * @since 26.0.0
+     */
+    KEYCODE_REMOTE_CUSTOM = 16777218,
+    /**
      * Back panel double tap key
      * @since 26.0.0
      */

@@ -3319,6 +3319,13 @@ public:
     static const int32_t KEYCODE_WRIST_TURN;
 
     /**
+     * Remote control custom key
+     *
+     * @since 26.1.0
+     */
+    static const int32_t KEYCODE_REMOTE_CUSTOM;
+
+    /**
      * Back panel double tap key
      * Used for LuGu privacy mode
      * @internal
