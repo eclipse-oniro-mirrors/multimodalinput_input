@@ -191,7 +191,7 @@ private:
     int32_t lastEventDisplayId_ { -1 };
     int32_t lastEventUserId_ { -1 };
     std::atomic_bool needSkipPowerKeyUp_ { false };
-    bool callBahaviorState_ { false };
+    bool callBehaviorState_ { false };
     std::atomic_bool callEndKeyUp_ { false };
 };
 } // namespace MMI
