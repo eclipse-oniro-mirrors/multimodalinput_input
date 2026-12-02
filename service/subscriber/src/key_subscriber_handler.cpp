@@ -462,6 +462,7 @@ bool KeySubscriberHandler::IsEqualKeyOption(std::shared_ptr<KeyOption> newOption
 void KeySubscriberHandler::GetForegroundPids(std::set<int32_t> &pids)
 {
     CALL_DEBUG_ENTER;
+    APP_OBSERVER_MGR->EnsureAppStateObserver();
     std::vector<AppExecFwk::AppStateData> list = APP_OBSERVER_MGR->GetForegroundAppData();
     for (auto iter = list.begin(); iter != list.end(); iter++) {
         MMI_HILOGD("Foreground process pid:%{public}d", (*iter).pid);
@@ -1154,7 +1155,7 @@ void KeySubscriberHandler::HandleKeyDownForPressedType(const std::shared_ptr<Key
         if (!IsMatchEventUser(subscriber, lastEventUserId_)) {
             continue;
         }
-        if (isForegroundExits_ || keyCode == KeyEvent::KEYCODE_POWER ||
+        if (!isForegroundExits_ || keyCode == KeyEvent::KEYCODE_POWER ||
             foregroundPids_.find(sess->GetPid()) != foregroundPids_.end()) {
             NotifySubscriber(keyEvent, subscriber);
             handled = true;
@@ -1348,7 +1349,7 @@ void KeySubscriberHandler::ProcessAllReleasedComboActivated(
                keyCode, keyAction);
     auto sess = subscriber->sess_;
     CHKPV(sess);
-    if (isForegroundExits_ || keyCode == KeyEvent::KEYCODE_POWER ||
+    if (!isForegroundExits_ || keyCode == KeyEvent::KEYCODE_POWER ||
         foregroundPids_.find(sess->GetPid()) != foregroundPids_.end()) {
         NotifySubscriber(keyEvent, subscriber);
         handled = true;
@@ -1399,7 +1400,7 @@ bool KeySubscriberHandler::ProcessAllReleasedComboActivate(
     MMI_HILOGD("ALL_RELEASED: combo activated, dispatch finalKey DOWN KC:%{private}d", keyCode);
     auto sess = subscriber->sess_;
     CHKPF(sess);
-    if (isForegroundExits_ || keyCode == KeyEvent::KEYCODE_POWER ||
+    if (!isForegroundExits_ || keyCode == KeyEvent::KEYCODE_POWER ||
         foregroundPids_.find(sess->GetPid()) != foregroundPids_.end()) {
         NotifySubscriber(keyEvent, subscriber);
         handled = true;

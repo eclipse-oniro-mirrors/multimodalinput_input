@@ -22,6 +22,7 @@
 #include "key_subscriber_handler.h"
 #include "key_shortcut_manager.h"
 #include "trigger_event_dispatcher.h"
+#include "app_state_observer.h"
 #ifdef OHOS_BUILD_ENABLE_CALL_MANAGER
 #include "call_manager_client.h"
 #endif // OHOS_BUILD_ENABLE_CALL_MANAGER
@@ -6222,6 +6223,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_HandleKeyDownForPres
     int32_t keyCode = KeyEvent::KEYCODE_A;
     std::vector<int32_t> pressedKeys;
     handler.isForegroundExits_ = true;
+    handler.foregroundPids_.insert(UDS_PID);
     bool handled = false;
     handler.HandleKeyDownForPressedType(keyEvent, keyCode, pressedKeys, keyOption, subscribers, handled);
     EXPECT_TRUE(handled);
@@ -6257,7 +6259,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_HandleKeyDownForPres
 
 /**
  * @tc.name: KeySubscriberHandlerTest_HandleKeyDownForPressedType_005
- * @tc.desc: Test HandleKeyDownForPressedType not foreground and not power key
+ * @tc.desc: Test HandleKeyDownForPressedType stale foreground cache fails open (not power key)
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -6282,7 +6284,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_HandleKeyDownForPres
     handler.foregroundPids_.clear();
     bool handled = false;
     handler.HandleKeyDownForPressedType(keyEvent, keyCode, pressedKeys, keyOption, subscribers, handled);
-    EXPECT_FALSE(handled);
+    EXPECT_TRUE(handled);
 }
 
 /**
@@ -6652,6 +6654,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ProcessAllReleasedCo
     ASSERT_NE(sess, nullptr);
     auto subscriber = std::make_shared<OHOS::MMI::KeySubscriberHandler::Subscriber>(1, sess, keyOption);
     handler.isForegroundExits_ = true;
+    handler.foregroundPids_.insert(UDS_PID);
     bool handled = false;
     handler.ProcessAllReleasedComboActivated(keyEvent, keyOption, subscriber, handled);
     EXPECT_TRUE(handled);
@@ -6681,6 +6684,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ProcessAllReleasedCo
     keyEvent->SetKeyCode(KeyEvent::KEYCODE_A);
     keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
     handler.isForegroundExits_ = true;
+    handler.foregroundPids_.insert(UDS_PID);
     bool handled = false;
     handler.ProcessAllReleasedComboActivated(keyEvent, keyOption, subscriber, handled);
     EXPECT_TRUE(handled);
@@ -6744,6 +6748,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ProcessAllReleasedCo
     item.pressed_ = true;
     keyEvent->AddKeyItem(item);
     handler.isForegroundExits_ = true;
+    handler.foregroundPids_.insert(UDS_PID);
     bool handled = false;
     bool ret = handler.ProcessAllReleasedComboActivate(keyEvent, keyOption, subscriber, handled);
     EXPECT_TRUE(ret);
@@ -6902,6 +6907,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ProcessAllReleasedCo
     keyEvent->SetKeyCode(KeyEvent::KEYCODE_A);
     keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
     handler.isForegroundExits_ = true;
+    handler.foregroundPids_.insert(UDS_PID);
     bool handled = false;
     handler.ProcessAllReleasedComboActivated(keyEvent, keyOption, subscriber, handled);
     EXPECT_TRUE(handled);
@@ -7034,6 +7040,7 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_AllReleasedStates_Mu
     keyEvent->SetKeyCode(KeyEvent::KEYCODE_TAB);
     keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
     handler.isForegroundExits_ = true;
+    handler.foregroundPids_.insert(6817);
     bool handled = false;
     handler.ProcessAllReleasedComboActivated(keyEvent, keyOption, subscriberA, handled);
     EXPECT_TRUE(handled);
@@ -7084,6 +7091,8 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_HandleKeyForAllRelea
     keyEvent->SetKeyCode(KeyEvent::KEYCODE_TAB);
     keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
     handler.isForegroundExits_ = true;
+    handler.foregroundPids_.insert(6817);
+    handler.foregroundPids_.insert(13174);
     bool handled = false;
     bool ret = handler.HandleKeyForAllReleased(keyEvent, keyOption, subscribers, handled);
     EXPECT_TRUE(ret);
@@ -7137,6 +7146,184 @@ HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ResetAllReleasedStat
     // nullptr must not crash the %{public}d log dereference inside ResetAllReleasedState
     handler.ResetAllReleasedState(nullptr);
     EXPECT_TRUE(handler.allReleasedStates_.empty());
+}
+
+/**
+ * @tc.name: KeySubscriberHandlerTest_HandleKeyDownForPressedType_006
+ * @tc.desc: Test HandleKeyDownForPressedType keeps pid filtering when foreground cache is valid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_HandleKeyDownForPressedType_006, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    KeySubscriberHandler handler;
+    std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    auto keyOption = std::make_shared<KeyOption>();
+    keyOption->SetFinalKey(KeyEvent::KEYCODE_A);
+    std::set<int32_t> preKeys;
+    keyOption->SetPreKeys(preKeys);
+    SessionPtr sess = std::make_shared<UDSSession>(PROGRAM_NAME, MODULE_TYPE, UDS_FD, UDS_UID, UDS_PID);
+    ASSERT_NE(sess, nullptr);
+    auto subscriber = std::make_shared<OHOS::MMI::KeySubscriberHandler::Subscriber>(1, sess, keyOption);
+    std::list<std::shared_ptr<OHOS::MMI::KeySubscriberHandler::Subscriber>> subscribers;
+    subscribers.push_back(subscriber);
+    int32_t keyCode = KeyEvent::KEYCODE_A;
+    std::vector<int32_t> pressedKeys;
+    handler.isForegroundExits_ = true;
+    handler.foregroundPids_ = { UDS_PID + 1 };
+    bool handled = false;
+    handler.HandleKeyDownForPressedType(keyEvent, keyCode, pressedKeys, keyOption, subscribers, handled);
+    EXPECT_FALSE(handled);
+}
+
+/**
+ * @tc.name: KeySubscriberHandlerTest_ProcessAllReleasedComboActivate_StaleCacheFailOpen_001
+ * @tc.desc: Test ALL_RELEASED combo activation fails open when the foreground cache is stale
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ProcessAllReleasedComboActivate_StaleCacheFailOpen_001,
+    TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    KeySubscriberHandler handler;
+    std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_A);
+    auto keyOption = std::make_shared<KeyOption>();
+    keyOption->SetFinalKey(KeyEvent::KEYCODE_A);
+    std::set<int32_t> preKeys = { KeyEvent::KEYCODE_CTRL_LEFT };
+    keyOption->SetPreKeys(preKeys);
+    SessionPtr sess = std::make_shared<UDSSession>(PROGRAM_NAME, MODULE_TYPE, UDS_FD, UDS_UID, UDS_PID);
+    ASSERT_NE(sess, nullptr);
+    auto subscriber = std::make_shared<OHOS::MMI::KeySubscriberHandler::Subscriber>(1, sess, keyOption);
+    KeyEvent::KeyItem item;
+    item.SetKeyCode(KeyEvent::KEYCODE_CTRL_LEFT);
+    item.pressed_ = true;
+    keyEvent->AddKeyItem(item);
+    item.SetKeyCode(KeyEvent::KEYCODE_A);
+    item.pressed_ = true;
+    keyEvent->AddKeyItem(item);
+    handler.isForegroundExits_ = false;
+    handler.foregroundPids_.clear();
+    bool handled = false;
+    bool ret = handler.ProcessAllReleasedComboActivate(keyEvent, keyOption, subscriber, handled);
+    EXPECT_TRUE(ret);
+    EXPECT_TRUE(handled);
+}
+
+/**
+ * @tc.name: KeySubscriberHandlerTest_ProcessAllReleasedComboActivated_StaleCacheFailOpen_001
+ * @tc.desc: Test ALL_RELEASED combo dispatch fails open when the foreground cache is stale
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ProcessAllReleasedComboActivated_StaleCacheFailOpen_001,
+    TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    KeySubscriberHandler handler;
+    auto keyOption = std::make_shared<KeyOption>();
+    keyOption->SetFinalKey(KeyEvent::KEYCODE_A);
+    SessionPtr sess = std::make_shared<UDSSession>(PROGRAM_NAME, MODULE_TYPE, UDS_FD, UDS_UID, UDS_PID);
+    ASSERT_NE(sess, nullptr);
+    auto subscriber = std::make_shared<OHOS::MMI::KeySubscriberHandler::Subscriber>(1, sess, keyOption);
+    auto &state = handler.allReleasedStates_[subscriber.get()];
+    state.comboActivated = true;
+    state.pressedComboKeys.insert(KeyEvent::KEYCODE_A);
+    std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_A);
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    handler.isForegroundExits_ = false;
+    handler.foregroundPids_.clear();
+    bool handled = false;
+    handler.ProcessAllReleasedComboActivated(keyEvent, keyOption, subscriber, handled);
+    EXPECT_TRUE(handled);
+}
+
+/**
+ * @tc.name: KeySubscriberHandlerTest_ProcessAllReleasedComboActivated_007
+ * @tc.desc: Test ALL_RELEASED combo dispatch keeps pid filtering when foreground cache is valid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ProcessAllReleasedComboActivated_007, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    KeySubscriberHandler handler;
+    auto keyOption = std::make_shared<KeyOption>();
+    keyOption->SetFinalKey(KeyEvent::KEYCODE_A);
+    SessionPtr sess = std::make_shared<UDSSession>(PROGRAM_NAME, MODULE_TYPE, UDS_FD, UDS_UID, UDS_PID);
+    ASSERT_NE(sess, nullptr);
+    auto subscriber = std::make_shared<OHOS::MMI::KeySubscriberHandler::Subscriber>(1, sess, keyOption);
+    auto &state = handler.allReleasedStates_[subscriber.get()];
+    state.comboActivated = true;
+    state.pressedComboKeys.insert(KeyEvent::KEYCODE_A);
+    std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_A);
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    handler.isForegroundExits_ = true;
+    handler.foregroundPids_ = { UDS_PID + 1 };
+    bool handled = false;
+    handler.ProcessAllReleasedComboActivated(keyEvent, keyOption, subscriber, handled);
+    EXPECT_FALSE(handled);
+}
+
+/**
+ * @tc.name: KeySubscriberHandlerTest_ProcessAllReleasedComboActivate_ForegroundFilter_001
+ * @tc.desc: Test ALL_RELEASED first activation keeps pid filtering when foreground cache is valid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_ProcessAllReleasedComboActivate_ForegroundFilter_001,
+    TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    KeySubscriberHandler handler;
+    std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_A);
+    auto keyOption = std::make_shared<KeyOption>();
+    keyOption->SetFinalKey(KeyEvent::KEYCODE_A);
+    std::set<int32_t> preKeys = { KeyEvent::KEYCODE_CTRL_LEFT };
+    keyOption->SetPreKeys(preKeys);
+    SessionPtr sess = std::make_shared<UDSSession>(PROGRAM_NAME, MODULE_TYPE, UDS_FD, UDS_UID, UDS_PID);
+    ASSERT_NE(sess, nullptr);
+    auto subscriber = std::make_shared<OHOS::MMI::KeySubscriberHandler::Subscriber>(1, sess, keyOption);
+    KeyEvent::KeyItem item;
+    item.SetKeyCode(KeyEvent::KEYCODE_CTRL_LEFT);
+    item.pressed_ = true;
+    keyEvent->AddKeyItem(item);
+    item.SetKeyCode(KeyEvent::KEYCODE_A);
+    item.pressed_ = true;
+    keyEvent->AddKeyItem(item);
+    handler.isForegroundExits_ = true;
+    handler.foregroundPids_ = { UDS_PID + 1 };
+    bool handled = false;
+    bool ret = handler.ProcessAllReleasedComboActivate(keyEvent, keyOption, subscriber, handled);
+    EXPECT_TRUE(ret);
+    EXPECT_FALSE(handled);
+}
+
+/**
+ * @tc.name: KeySubscriberHandlerTest_GetForegroundPids_EnsureObserver_001
+ * @tc.desc: Test GetForegroundPids triggers observer rebuild attempt safely when not initialized
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeySubscriberHandlerTest, KeySubscriberHandlerTest_GetForegroundPids_EnsureObserver_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    KeySubscriberHandler handler;
+    APP_OBSERVER_MGR->hasInit_ = false;
+    std::set<int32_t> pids;
+    ASSERT_NO_FATAL_FAILURE(handler.GetForegroundPids(pids));
+    EXPECT_TRUE(pids.empty());
+    EXPECT_FALSE(APP_OBSERVER_MGR->hasInit_);
 }
 } // namespace MMI
 } // namespace OHOS

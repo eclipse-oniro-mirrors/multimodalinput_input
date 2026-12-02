@@ -16,6 +16,7 @@
 #include <gtest/gtest.h>
 
 #include "app_state_observer.h"
+#include "iremote_stub.h"
 #include "mmi_log.h"
 
 #undef MMI_LOG_TAG
@@ -24,6 +25,31 @@ namespace OHOS {
 namespace MMI {
 namespace {
 using namespace testing::ext;
+
+// Local IRemoteObject test doubles (following the IRemoteStub pattern of
+// event_filter_handler_test.cpp) used to assign appMgrObject_ without a real
+// binder service.
+class ITestRemoteObject : public IRemoteBroker {
+public:
+    DECLARE_INTERFACE_DESCRIPTOR(u"mmi.test.ITestRemoteObject");
+};
+
+class TestRemoteObjectStub : public IRemoteStub<ITestRemoteObject> {
+public:
+    TestRemoteObjectStub() = default;
+    ~TestRemoteObjectStub() override = default;
+};
+
+// Stub that forces AddDeathRecipient to fail (covers the failure branch).
+class FailAddRecipientStub : public IRemoteStub<ITestRemoteObject> {
+public:
+    FailAddRecipientStub() = default;
+    ~FailAddRecipientStub() override = default;
+    bool AddDeathRecipient(const sptr<IRemoteObject::DeathRecipient> &recipient) override
+    {
+        return false;
+    }
+};
 } // namespace
 
 class ApplicationStateObserverTest : public testing::Test {
@@ -568,6 +594,137 @@ HWTEST_F(ApplicationStateObserverTest, AppObserverManagerTest_SetForegroundAppDa
     EXPECT_TRUE(result[0].isFocused);
     EXPECT_TRUE(result[0].isSplitScreenMode);
     EXPECT_EQ(result[0].renderPids.size(), 3);
+}
+
+/**
+ * @tc.name: AppObserverManagerTest_OnAppMgrDied_001
+ * @tc.desc: Verify OnAppMgrDied resets hasInit_ and clears the frozen foreground cache
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ApplicationStateObserverTest, AppObserverManagerTest_OnAppMgrDied_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    std::vector<AppExecFwk::AppStateData> inputList;
+    AppExecFwk::AppStateData data;
+    data.pid = 1234;
+    data.bundleName = "com.test.app";
+    inputList.push_back(data);
+    APP_OBSERVER_MGR->SetForegroundAppData(inputList);
+    APP_OBSERVER_MGR->hasInit_ = true;
+    ASSERT_NO_FATAL_FAILURE(APP_OBSERVER_MGR->OnAppMgrDied());
+    EXPECT_FALSE(APP_OBSERVER_MGR->hasInit_);
+    EXPECT_TRUE(APP_OBSERVER_MGR->GetForegroundAppData().empty());
+}
+
+/**
+ * @tc.name: AppObserverManagerTest_EnsureAppStateObserver_001
+ * @tc.desc: Verify EnsureAppStateObserver skips re-register when initialized and retries when reset
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ApplicationStateObserverTest, AppObserverManagerTest_EnsureAppStateObserver_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    APP_OBSERVER_MGR->hasInit_ = true;
+    ASSERT_NO_FATAL_FAILURE(APP_OBSERVER_MGR->EnsureAppStateObserver());
+    EXPECT_TRUE(APP_OBSERVER_MGR->hasInit_);
+    APP_OBSERVER_MGR->hasInit_ = false;
+    ASSERT_NO_FATAL_FAILURE(APP_OBSERVER_MGR->EnsureAppStateObserver());
+    EXPECT_FALSE(APP_OBSERVER_MGR->hasInit_);
+}
+
+/**
+ * @tc.name: AppStateObserverDeathRecipientTest_OnRemoteDied_001
+ * @tc.desc: Verify OnRemoteDied resets observer state and clears frozen cache
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ApplicationStateObserverTest, AppStateObserverDeathRecipientTest_OnRemoteDied_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    std::vector<AppExecFwk::AppStateData> inputList;
+    AppExecFwk::AppStateData data;
+    data.pid = 1234;
+    data.bundleName = "com.test.app";
+    inputList.push_back(data);
+    APP_OBSERVER_MGR->SetForegroundAppData(inputList);
+    APP_OBSERVER_MGR->hasInit_ = true;
+    AppStateObserverDeathRecipient recipient;
+    const wptr<IRemoteObject> remote;    // null by construction; param is ignored by design
+    recipient.OnRemoteDied(remote);
+    EXPECT_FALSE(APP_OBSERVER_MGR->hasInit_);
+    EXPECT_TRUE(APP_OBSERVER_MGR->GetForegroundAppData().empty());
+}
+
+/**
+ * @tc.name: AppObserverManagerTest_OnAppMgrDied_002
+ * @tc.desc: Verify OnAppMgrDied removes the death recipient when both handles exist
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ApplicationStateObserverTest, AppObserverManagerTest_OnAppMgrDied_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    std::vector<AppExecFwk::AppStateData> inputList;
+    AppExecFwk::AppStateData data;
+    data.pid = 5678;
+    data.bundleName = "com.test.app2";
+    inputList.push_back(data);
+    APP_OBSERVER_MGR->SetForegroundAppData(inputList);
+    APP_OBSERVER_MGR->hasInit_ = true;
+    APP_OBSERVER_MGR->appMgrDeathRecipient_ = new AppStateObserverDeathRecipient();
+    APP_OBSERVER_MGR->appMgrObject_ = new TestRemoteObjectStub();
+    APP_OBSERVER_MGR->OnAppMgrDied();
+    EXPECT_FALSE(APP_OBSERVER_MGR->hasInit_);
+    EXPECT_TRUE(APP_OBSERVER_MGR->GetForegroundAppData().empty());
+    EXPECT_EQ(APP_OBSERVER_MGR->appMgrObject_, nullptr);
+}
+
+/**
+ * @tc.name: AppObserverManagerTest_PostRegisterSetup_001
+ * @tc.desc: Verify PostRegisterSetup with real objects creates recipient, attaches it and pulls foreground
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ApplicationStateObserverTest, AppObserverManagerTest_PostRegisterSetup_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    auto sysMgr = OHOS::SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    ASSERT_TRUE(sysMgr != nullptr);
+    OHOS::sptr<OHOS::IRemoteObject> object = sysMgr->CheckSystemAbility(OHOS::APP_MGR_SERVICE_ID);
+    ASSERT_TRUE(object != nullptr);
+    auto appMgr = OHOS::iface_cast<AppExecFwk::IAppMgr>(object);
+    ASSERT_TRUE(appMgr != nullptr);
+    APP_OBSERVER_MGR->appMgrDeathRecipient_ = nullptr;
+    APP_OBSERVER_MGR->PostRegisterSetup(object, appMgr);
+    EXPECT_NE(APP_OBSERVER_MGR->appMgrDeathRecipient_, nullptr);
+    EXPECT_NE(APP_OBSERVER_MGR->appMgrObject_, nullptr);
+    EXPECT_TRUE(APP_OBSERVER_MGR->hasInit_);
+    APP_OBSERVER_MGR->OnAppMgrDied();    // cleanup: reset state, do not pollute later cases
+    EXPECT_FALSE(APP_OBSERVER_MGR->hasInit_);
+}
+
+/**
+ * @tc.name: AppObserverManagerTest_PostRegisterSetup_002
+ * @tc.desc: Verify PostRegisterSetup keeps hasInit_ true but skips saving proxy when AddDeathRecipient fails
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ApplicationStateObserverTest, AppObserverManagerTest_PostRegisterSetup_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    auto sysMgr = OHOS::SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    ASSERT_TRUE(sysMgr != nullptr);
+    auto appMgr = OHOS::iface_cast<AppExecFwk::IAppMgr>(
+        sysMgr->CheckSystemAbility(OHOS::APP_MGR_SERVICE_ID));
+    ASSERT_TRUE(appMgr != nullptr);
+    APP_OBSERVER_MGR->appMgrDeathRecipient_ = nullptr;
+    APP_OBSERVER_MGR->PostRegisterSetup(new FailAddRecipientStub(), appMgr);
+    EXPECT_EQ(APP_OBSERVER_MGR->appMgrObject_, nullptr);
+    EXPECT_TRUE(APP_OBSERVER_MGR->hasInit_);
+    APP_OBSERVER_MGR->OnAppMgrDied();    // cleanup
+    EXPECT_FALSE(APP_OBSERVER_MGR->hasInit_);
 }
 } // namespace MMI
 } // namespace OHOS
