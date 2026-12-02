@@ -118,6 +118,12 @@ void AppObserverManager::InitAppStateObserver()
         MMI_HILOGE("Register app state observer failed, ret:%{public}d", ret);
         return;
     }
+    PostRegisterSetup(object, appMgr);
+}
+
+void AppObserverManager::PostRegisterSetup(const OHOS::sptr<OHOS::IRemoteObject> &object,
+    const OHOS::sptr<AppExecFwk::IAppMgr> &appMgr)
+{
     if (appMgrDeathRecipient_ == nullptr) {
         appMgrDeathRecipient_ = new AppStateObserverDeathRecipient();
     }

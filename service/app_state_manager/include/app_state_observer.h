@@ -58,6 +58,8 @@ public:
     void SetForegroundAppData(const std::vector<AppExecFwk::AppStateData> &list);
     std::vector<AppExecFwk::AppStateData> GetForegroundAppData();
 private:
+    void PostRegisterSetup(const OHOS::sptr<OHOS::IRemoteObject> &object,
+        const OHOS::sptr<AppExecFwk::IAppMgr> &appMgr);
     bool hasInit_ { false };
     std::vector<AppExecFwk::AppStateData> foregroundAppData_ {};
     sptr<IRemoteObject> appMgrObject_ = nullptr;
