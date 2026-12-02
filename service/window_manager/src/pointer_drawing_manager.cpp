@@ -4257,7 +4257,9 @@ std::shared_ptr<OHOS::Media::PixelMap> PointerDrawingManager::GetUserIconCopy(bo
     std::shared_ptr<OHOS::Media::PixelMap> pixelMapPtr(OHOS::Media::PixelMap::Unmarshalling(data));
     CHKPP(pixelMapPtr);
 
-    if (followSystem_) {
+    if (CursorDrawingInformation::GetInstance().IsGlobalPriorityCursorActive()) {
+        ScaleGlobalPriorityCursorBySystem(pixelMapPtr);
+    } else if (followSystem_) {
         ScaleUserIconBySystem(pixelMapPtr);
     }
     if (needUpdateCanvasProperty && !GetHardCursorEnabled()) {
@@ -4267,6 +4269,19 @@ std::shared_ptr<OHOS::Media::PixelMap> PointerDrawingManager::GetUserIconCopy(bo
 }
 
 void PointerDrawingManager::ScaleUserIconBySystem(std::shared_ptr<OHOS::Media::PixelMap>& pixelMapPtr)
+{
+    ScaleIconBySystem(pixelMapPtr, focusX_, focusY_);
+}
+
+void PointerDrawingManager::ScaleGlobalPriorityCursorBySystem(std::shared_ptr<OHOS::Media::PixelMap>& pixelMapPtr)
+{
+    auto &cursorInfo = CursorDrawingInformation::GetInstance();
+    ScaleIconBySystem(pixelMapPtr, cursorInfo.GetGlobalPriorityFocusX(),
+        cursorInfo.GetGlobalPriorityFocusY());
+}
+
+void PointerDrawingManager::ScaleIconBySystem(std::shared_ptr<OHOS::Media::PixelMap>& pixelMapPtr,
+    int32_t focusX, int32_t focusY)
 {
     Media::ImageInfo imageInfo;
     pixelMapPtr->GetImageInfo(imageInfo);
@@ -4299,13 +4314,13 @@ void PointerDrawingManager::ScaleUserIconBySystem(std::shared_ptr<OHOS::Media::P
     ScalePixelMap(pixelMapPtr.get(), axis, axis);
     cursorWidth_ = static_cast<int32_t>((float)imageInfo.size.width * axis);
     cursorHeight_ = static_cast<int32_t>((float)imageInfo.size.height * axis);
-    userIconHotSpotX_ = static_cast<int32_t>((float)focusX_ * axis);
-    userIconHotSpotY_ = static_cast<int32_t>((float)focusY_ * axis);
+    userIconHotSpotX_ = static_cast<int32_t>((float)focusX * axis);
+    userIconHotSpotY_ = static_cast<int32_t>((float)focusY * axis);
     MMI_HILOGI("cursorWidth:%{public}d, cursorHeight:%{public}d, imageWidth:%{public}d,"
         "imageHeight:%{public}d, focusX:%{private}d, focusY:%{private}d, axis:%{public}f,"
         "userIconHotSpotX_:%{private}d, userIconHotSpotY_:%{private}d",
         cursorWidth_, cursorHeight_, imageInfo.size.width, imageInfo.size.height,
-        focusX_, focusY_, axis, userIconHotSpotX_, userIconHotSpotY_);
+        focusX, focusY, axis, userIconHotSpotX_, userIconHotSpotY_);
 }
 
 void PointerDrawingManager::ExpandCanvasForCustomCursor()
