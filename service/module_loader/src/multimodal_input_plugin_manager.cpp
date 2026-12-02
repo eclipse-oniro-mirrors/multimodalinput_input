@@ -56,8 +56,8 @@ const char PLUGIN_CONFIG_FILE[] { "etc/multimodalinput/multimodal_input_plugins_
 const int32_t TIMEOUT_US = 300;
 const int32_t TIMEOUT_USE_EVENT_US = 2500;
 const int32_t MAX_TIMER = 3;
-const std::string EDM_ADMIN_PLUGIN_NAME { "libedm_customize.z.so" };
 const std::string EDM_ADMIN_PLUGIN_UUID { "A1B2C3D4-E5F6-7890-ABCD-EF1234567890" };
+const int32_t EDM_ADMIN_PLUGIN_UID { 6696 };
 const std::string PARAM_EDM_ENABLE { "persist.edm.edm_enable" };
 } // namespace
 
@@ -167,14 +167,14 @@ void InputPluginManager::EnableEdmPlugin()
 {
     CALL_DEBUG_ENTER;
     MMI_HILOGI("Enabling EDM Admin plugin");
-    LoadDynamicPlugin(0, EDM_ADMIN_PLUGIN_UUID);
+    LoadDynamicPlugin(EDM_ADMIN_PLUGIN_UID, EDM_ADMIN_PLUGIN_UUID);
 }
 
 void InputPluginManager::DisableEdmPlugin()
 {
     CALL_DEBUG_ENTER;
     MMI_HILOGI("Disabling EDM Admin plugin");
-    UnloadDynamicPlugin(0, EDM_ADMIN_PLUGIN_UUID);
+    UnloadDynamicPlugin(EDM_ADMIN_PLUGIN_UID, EDM_ADMIN_PLUGIN_UUID);
 }
 
 std::shared_ptr<InputPlugin> InputPluginManager::LoadPlugin(const std::string &path)
@@ -524,7 +524,7 @@ int32_t InputPluginManager::LoadDynamicPlugin(int32_t uid, const std::string &uu
         MMI_HILOGE("Plugin config not found for uuid: %{private}s", uuid.c_str());
         return PARAM_INPUT_INVALID;
     }
-    if (config->name_ != EDM_ADMIN_PLUGIN_NAME && config->uid_ != uid) {
+    if (config->uid_ != uid) {
         MMI_HILOGE("Permission denied: uid=%{private}d, required=%{private}d", uid, config->uid_);
         return ERROR_NO_PERMISSION;
     }
@@ -628,7 +628,7 @@ int32_t InputPluginManager::UnloadDynamicPlugin(int32_t uid, const std::string &
         MMI_HILOGE("Plugin config not found for uuid: %{private}s", uuid.c_str());
         return PARAM_INPUT_INVALID;
     }
-    if (config->name_ != EDM_ADMIN_PLUGIN_NAME && config->uid_ != uid) {
+    if (config->uid_ != uid) {
         MMI_HILOGE("Permission denied: uid=%{private}d, required=%{private}d", uid, config->uid_);
         return ERROR_NO_PERMISSION;
     }

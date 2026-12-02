@@ -39,6 +39,8 @@ using namespace testing::ext;
 } // namespace
 
 const std::string PATH { "/system/lib64/multimodalinput/autorun" };
+const std::string EDM_PLUGIN_UUID { "A1B2C3D4-E5F6-7890-ABCD-EF1234567890" };
+const int32_t EDM_PLUGIN_UID { 6696 };
 
 class MultimodalInputPluginManagerTest : public testing::Test {
 public:
@@ -2036,6 +2038,134 @@ HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_Unlo
 
     int32_t result = manager->UnloadDynamicPlugin(100, config.uuid_);
     EXPECT_EQ(result, RET_ERR);
+}
+
+/**
+ * @tc.name: MultimodalInputPluginManagerTest_LoadDynamicPlugin_006
+ * @tc.desc: Test LoadDynamicPlugin rejects EDM plugin from external uid (IPC path)
+ * @tc.require: test LoadDynamicPlugin
+ */
+HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_LoadDynamicPlugin_006, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    InputPluginManager* manager = InputPluginManager::GetInstance("/tmp");
+
+    InputPluginManager::PluginConfig config;
+    config.uuid_ = EDM_PLUGIN_UUID;
+    config.uid_ = EDM_PLUGIN_UID;
+    config.name_ = "libedm_customize.z.so";
+    config.mode_ = "dynamic";
+    manager->pluginConfigs_[config.uuid_] = config;
+
+    EXPECT_EQ(manager->LoadDynamicPlugin(0, config.uuid_), ERROR_NO_PERMISSION);
+    EXPECT_EQ(manager->LoadDynamicPlugin(7555, config.uuid_), ERROR_NO_PERMISSION);
+    EXPECT_EQ(manager->LoadDynamicPlugin(100, config.uuid_), ERROR_NO_PERMISSION);
+    EXPECT_TRUE(manager->dynamicPlugins_.find(config.uuid_) == manager->dynamicPlugins_.end());
+}
+
+/**
+ * @tc.name: MultimodalInputPluginManagerTest_LoadDynamicPlugin_007
+ * @tc.desc: Test LoadDynamicPlugin allows EDM plugin from service uid
+ * @tc.require: test LoadDynamicPlugin
+ */
+HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_LoadDynamicPlugin_007, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    InputPluginManager* manager = InputPluginManager::GetInstance("/tmp");
+
+    InputPluginManager::PluginConfig config;
+    config.uuid_ = EDM_PLUGIN_UUID;
+    config.uid_ = EDM_PLUGIN_UID;
+    config.name_ = "non_existent_edm_plugin.so";
+    config.mode_ = "dynamic";
+    manager->pluginConfigs_[config.uuid_] = config;
+
+    int32_t result = manager->LoadDynamicPlugin(EDM_PLUGIN_UID, config.uuid_);
+    EXPECT_NE(result, ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: MultimodalInputPluginManagerTest_UnloadDynamicPlugin_006
+ * @tc.desc: Test UnloadDynamicPlugin rejects EDM plugin from external uid (IPC path)
+ * @tc.require: test UnloadDynamicPlugin
+ */
+HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_UnloadDynamicPlugin_006, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    InputPluginManager* manager = InputPluginManager::GetInstance("/tmp");
+
+    InputPluginManager::PluginConfig config;
+    config.uuid_ = EDM_PLUGIN_UUID;
+    config.uid_ = EDM_PLUGIN_UID;
+    config.name_ = "libedm_customize.z.so";
+    config.mode_ = "dynamic";
+    manager->pluginConfigs_[config.uuid_] = config;
+
+    EXPECT_EQ(manager->UnloadDynamicPlugin(0, config.uuid_), ERROR_NO_PERMISSION);
+    EXPECT_EQ(manager->UnloadDynamicPlugin(7555, config.uuid_), ERROR_NO_PERMISSION);
+    EXPECT_EQ(manager->UnloadDynamicPlugin(100, config.uuid_), ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: MultimodalInputPluginManagerTest_UnloadDynamicPlugin_007
+ * @tc.desc: Test UnloadDynamicPlugin allows EDM plugin from service uid
+ * @tc.require: test UnloadDynamicPlugin
+ */
+HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_UnloadDynamicPlugin_007, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    InputPluginManager* manager = InputPluginManager::GetInstance("/tmp");
+
+    InputPluginManager::PluginConfig config;
+    config.uuid_ = EDM_PLUGIN_UUID;
+    config.uid_ = EDM_PLUGIN_UID;
+    config.name_ = "libedm_customize.z.so";
+    config.mode_ = "dynamic";
+    manager->pluginConfigs_[config.uuid_] = config;
+
+    int32_t result = manager->UnloadDynamicPlugin(EDM_PLUGIN_UID, config.uuid_);
+    EXPECT_EQ(result, RET_ERR);
+}
+
+/**
+ * @tc.name: MultimodalInputPluginManagerTest_EnableEdmPlugin_001
+ * @tc.desc: Test EnableEdmPlugin degrades gracefully when plugin file is missing
+ * @tc.require: test EnableEdmPlugin
+ */
+HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_EnableEdmPlugin_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    InputPluginManager* manager = InputPluginManager::GetInstance("/tmp");
+
+    InputPluginManager::PluginConfig config;
+    config.uuid_ = EDM_PLUGIN_UUID;
+    config.uid_ = EDM_PLUGIN_UID;
+    config.name_ = "non_existent_edm_plugin.so";
+    config.mode_ = "dynamic";
+    manager->pluginConfigs_[config.uuid_] = config;
+
+    EXPECT_NO_FATAL_FAILURE(manager->EnableEdmPlugin());
+    EXPECT_TRUE(manager->dynamicPlugins_.find(config.uuid_) == manager->dynamicPlugins_.end());
+}
+
+/**
+ * @tc.name: MultimodalInputPluginManagerTest_DisableEdmPlugin_001
+ * @tc.desc: Test DisableEdmPlugin degrades gracefully when plugin is not loaded
+ * @tc.require: test DisableEdmPlugin
+ */
+HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_DisableEdmPlugin_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    InputPluginManager* manager = InputPluginManager::GetInstance("/tmp");
+
+    InputPluginManager::PluginConfig config;
+    config.uuid_ = EDM_PLUGIN_UUID;
+    config.uid_ = EDM_PLUGIN_UID;
+    config.name_ = "libedm_customize.z.so";
+    config.mode_ = "dynamic";
+    manager->pluginConfigs_[config.uuid_] = config;
+
+    EXPECT_NO_FATAL_FAILURE(manager->DisableEdmPlugin());
 }
 
 /**
