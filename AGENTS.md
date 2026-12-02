@@ -23,6 +23,7 @@
 | 修改显示状态 | `service/display_state_manager/` | `display_event_monitor.h/cpp` |
 | 触摸/鼠标/键盘事件归一化 | `service/*_event_normalize/` | 对应归一化处理器 |
 | 修改事件统计打点（间隔/耗时/触控板手势） | `service/input_event_statistics/` | `input_event_statistics.h/cpp`，事件声明在 `service/hisysevent.yaml`，上报在 `service/dfx/src/dfx_hisysevent.cpp` |
+| 修改 uinput 命令行工具（含原子化触屏注入 motion_* 子命令） | `tools/inject_event/` | `input_motion_command.h/cpp`，子命令路由在 `main.cpp`，既有 `-T` 等命令在 `input_manager_command.cpp` |
 | 修改 Native API | `interfaces/native/innerkits/` | 对应模块的 `.h` 头文件 |
 | 修改 NAPI 绑定 | `frameworks/napi/` | 各事件类型目录下的绑定文件 |
 | 修改 ETS 接口 | `frameworks/ets/` | 对应模块的 `.taihe` IDL 文件 |
@@ -73,6 +74,7 @@ prebuilts/build-tools/linux-x86/bin/ninja -C out/rk3568 InputWindowsManagerTest
 | 显示组、焦点隔离、捕获、axis-end、重分发、默认组回退 | `service/window_manager/`, `service/display_state_manager/` | `docs/knowledge/display-group-model.md` |
 | 设备/显示绑定、热插拔、虚拟/远端设备、摇杆、手写板、手写笔、触控板、生命周期清理 | `service/device_manager/`, `service/device_state_manager/` | `docs/knowledge/input-device-scope.md` |
 | 鼠标/光标缓存、捕获状态、指针序列、键盘焦点重发、UDS 分发状态、懒分配 | `service/window_manager/` | `docs/knowledge/input-context-state.md` |
+| 原子化触屏注入：状态文件与 flock、pointerId 原值保持、注入事件字段语义、触屏仲裁身份、注入顺序与回滚 | `tools/inject_event/` | `docs/knowledge/uinput-atomic-injection.md` |
 | 构建、板侧测试、PR 证据、重构建共享库、公开 API 或配置行为验证 | 任何构建/测试相关改动 | `docs/knowledge/board-verification.md` |
 
 ### 开始编辑前
@@ -94,6 +96,7 @@ prebuilts/build-tools/linux-x86/bin/ninja -C out/rk3568 InputWindowsManagerTest
 - 设备分类的归属规则要保持显式，不要把手写板、手写笔、触控板、远端或虚拟输入规则折叠进通用鼠标/键盘路径。
 - 默认组状态只适合默认初始化和明确的遗留 helper。非默认事件链应继续使用已解析上下文或序列快照。
 - 可选上下文状态保持懒分配，不要为了普通默认路径预先分配分发或渲染上下文。
+- uinput 的 motion_* 原子化注入子命令与既有 `-T` 命令保持独立路由；其注入语义约束（先落盘后注入的回滚顺序、`EVENT_FLAG_RAW_POINTER_ID` 原值保持、`VIRTUAL_TOUCH_DEVICE_ID(-2)` 仲裁身份）见 `docs/knowledge/uinput-atomic-injection.md`，改动前先读。
 
 ### 编码约定
 

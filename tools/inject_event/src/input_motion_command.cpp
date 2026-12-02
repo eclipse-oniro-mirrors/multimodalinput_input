@@ -225,7 +225,7 @@ int32_t InputMotionCommand::ValidateParams(int32_t x, int32_t y, int32_t fingerI
         return MOTION_EXIT_FAILURE;
     }
     if (screenId < 0) {
-        std::cerr << "invalid displayId" << std::endl;
+        std::cerr << "invalid screenId" << std::endl;
         return MOTION_EXIT_FAILURE;
     }
     return MOTION_EXIT_SUCCESS;
