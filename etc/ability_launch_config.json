@@ -2,6 +2,25 @@
   "Shortkeys": [
   ],
   "Sequences": [
+    {
+      "sequenceKeys": [
+        {
+          "keyCode": 16,
+          "keyAction": 2,
+          "delay": 500
+        },
+        {
+          "keyCode": 18,
+          "keyAction": 2,
+          "delay": 0
+        }
+      ],
+      "abilityStartDelay": 100,
+      "ability": {
+        "bundleName": "com.ohos.screenrecorder",
+        "abilityName": "com.ohos.screenrecorder.ServiceExtAbility"
+      }
+    }
   ],
   "RepeatKeys": [
     {
