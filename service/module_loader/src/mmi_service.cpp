@@ -5855,7 +5855,6 @@ ErrCode MMIService::SetGlobalPriorityCursor(const CustomCursorParcel& curParcel)
     cursor.focusX = curParcel.focusX;
     cursor.focusY = curParcel.focusY;
     int32_t pid = IPCSkeleton::GetCallingPid();
-#if defined OHOS_BUILD_ENABLE_POINTER
     CursorDrawingComponent::GetInstance();
     int32_t ret = delegateTasks_.PostSyncTask(std::bind(
         [pid, cursor] {
@@ -5866,10 +5865,6 @@ ErrCode MMIService::SetGlobalPriorityCursor(const CustomCursorParcel& curParcel)
         MMI_HILOGE("Set the global priority cursor failed, ret:%{public}d", ret);
         return ret;
     }
-#else
-    MMI_HILOGW("Pointer device module does not support");
-    return ERROR_UNSUPPORT;
-#endif // OHOS_BUILD_ENABLE_POINTER
     return RET_OK;
 }
 
@@ -5889,7 +5884,6 @@ ErrCode MMIService::UnsetGlobalPriorityCursor()
         return ERR_SERVICE_EXCEPTION;
     }
     int32_t pid = IPCSkeleton::GetCallingPid();
-#if defined OHOS_BUILD_ENABLE_POINTER
     CursorDrawingComponent::GetInstance();
     int32_t ret = delegateTasks_.PostSyncTask(std::bind(
         [pid] {
@@ -5900,10 +5894,6 @@ ErrCode MMIService::UnsetGlobalPriorityCursor()
         MMI_HILOGE("Unset the global priority cursor failed, ret:%{public}d", ret);
         return ret;
     }
-#else
-    MMI_HILOGW("Pointer device module does not support");
-    return ERROR_UNSUPPORT;
-#endif // OHOS_BUILD_ENABLE_POINTER
     return RET_OK;
 }
 
