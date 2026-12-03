@@ -133,11 +133,10 @@ private:
         virtual void OnTriggerAll(std::shared_ptr<KeyEvent> keyEvent) {}
         void MarkKeyConsumed();
         bool UpdateConsumed(std::shared_ptr<KeyEvent> keyEvent);
-
-    private:
         bool RecognizeGesture(std::shared_ptr<KeyEvent> keyEvent);
         void TriggerAll(std::shared_ptr<KeyEvent> keyEvent);
 
+    private:
         int64_t firstDownTime_ {};
         std::set<int32_t> keys_;
         std::set<int32_t> consumedKeys_;
@@ -152,6 +151,17 @@ private:
         int32_t AddHandler(int32_t pid, int32_t longPressTime,
             std::function<void(std::shared_ptr<KeyEvent>)> callback) override;
         void OnTriggerAll(std::shared_ptr<KeyEvent> keyEvent) override;
+#ifdef OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
+        bool Intercept(std::shared_ptr<KeyEvent> keyEvent) override;
+
+    private:
+        void StartBuiltInTimer(std::shared_ptr<KeyEvent> keyEvent);
+        void CancelBuiltInTimer();
+        void OnBuiltInTimer();
+
+        int32_t builtInTimerId_ { -1 };
+        std::shared_ptr<KeyEvent> builtInKeyEvent_ { nullptr };
+#endif // OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
     };
 
 public:

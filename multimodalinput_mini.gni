@@ -76,6 +76,7 @@ declare_args() {
   input_touch_source_arbitration_enable = true
   input_feature_api_metrics_histogram = false
   input_feature_asset_check = false
+  input_feature_sa_launch_on_demand = false
 
   if (defined(global_parts_info) &&
       defined(global_parts_info.msdp_device_status)) {
@@ -595,6 +596,11 @@ if (input_ext_feature_anco_game_event_mapping) {
 if (input_feature_knuckle) {
   input_default_defines += [ "OHOS_BUILD_KNUCKLE" ]
   libmmi_service_sources += [ "knuckle/src/knuckle_handler_component.cpp" ]
+}
+
+if (input_feature_sa_launch_on_demand) {
+  input_default_defines += [ "OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND" ]
+  libmmi_service_sources += [ "sa_load_manager/src/sa_load_manager.cpp" ]
 }
 
 if (input_feature_touchpad) {

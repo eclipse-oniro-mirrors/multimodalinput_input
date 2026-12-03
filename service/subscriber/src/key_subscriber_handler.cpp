@@ -44,6 +44,9 @@
 #include "tablet_subscriber_handler.h"
 #endif // OHOS_BUILD_ENABLE_PEN
 #include "multimodal_input_plugin_manager.h"
+#ifdef OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
+#include "sa_load_manager.h"
+#endif // OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
 
 #undef MMI_LOG_DOMAIN
 #define MMI_LOG_DOMAIN MMI_LOG_HANDLER
@@ -73,6 +76,15 @@ const char* SETTINGS_DATA_EXT_URI {
 void KeySubscriberHandler::HandleKeyEvent(const std::shared_ptr<KeyEvent> keyEvent)
 {
     CHKPV(keyEvent);
+#ifdef OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
+    bool isVolumeUpDownKey = (keyEvent->GetKeyCode() == KeyEvent::KEYCODE_VOLUME_UP) ||
+        (keyEvent->GetKeyCode() == KeyEvent::KEYCODE_VOLUME_DOWN);
+    if (isVolumeUpDownKey &&
+        (keyEvent->GetKeyAction() == KeyEvent::KEY_ACTION_DOWN) &&
+        !keyEvent->IsRepeatKey()) {
+        SA_LOAD_MGR.OnVolumeKeyDown();
+    }
+#endif // OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
     if (OnSubscribeKeyEvent(keyEvent)) {
         if (DISPLAY_MONITOR->GetScreenStatus() == EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_OFF) {
             auto monitorHandler = InputHandler->GetMonitorHandler();

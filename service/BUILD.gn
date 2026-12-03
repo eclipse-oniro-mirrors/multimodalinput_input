@@ -73,6 +73,7 @@ config("libmmi_server_config") {
     "key_command/include",
     "subscriber/include",
     "common/timer_manager/include",
+    "sa_load_manager/include",
     "setting_manager/include",
     "timer_manager/include",
     "permission_helper/include",
