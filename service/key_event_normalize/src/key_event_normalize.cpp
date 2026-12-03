@@ -681,7 +681,10 @@ void KeyEventNormalize::SimulatedModifierKeyEventNormalize(const std::shared_ptr
 void KeyEventNormalize::SyncMetaStateIfNeed(const std::shared_ptr<KeyEvent> &keyEvent)
 {
 #ifdef OHOS_BUILD_ENABLE_ANCO
-    CHKPV(keyEvent);
+    if (keyEvent == nullptr) {
+        MMI_HILOGE("KeyEvent is null");
+        return;
+    }
     if (g_MetaStateSyncKeys.find(keyEvent->GetKeyCode()) == g_MetaStateSyncKeys.end()) {
         return;
     }
