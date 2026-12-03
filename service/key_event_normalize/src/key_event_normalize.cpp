@@ -54,6 +54,21 @@ static const std::set<int32_t> g_ModifierKeys = {
     KeyEvent::KEYCODE_SCROLL_LOCK,
     KeyEvent::KEYCODE_NUM_LOCK
 };
+static const std::set<int32_t> g_MetaStateSyncKeys = {
+    KeyEvent::KEYCODE_ALT_LEFT,
+    KeyEvent::KEYCODE_ALT_RIGHT,
+    KeyEvent::KEYCODE_SHIFT_LEFT,
+    KeyEvent::KEYCODE_SHIFT_RIGHT,
+    KeyEvent::KEYCODE_CTRL_LEFT,
+    KeyEvent::KEYCODE_CTRL_RIGHT,
+    KeyEvent::KEYCODE_META_LEFT,
+    KeyEvent::KEYCODE_META_RIGHT,
+    KeyEvent::KEYCODE_CAPS_LOCK,
+    KeyEvent::KEYCODE_SCROLL_LOCK,
+    KeyEvent::KEYCODE_NUM_LOCK,
+    KeyEvent::KEYCODE_FUNCTION,
+    KeyEvent::KEYCODE_SYM
+};
 constexpr int32_t MAX_TIMEOUT_MS { 10000 };
 
 class FoldStatusCallback : public Rosen::DisplayManagerLite::IFoldStatusListener {
@@ -661,6 +676,18 @@ void KeyEventNormalize::SimulatedModifierKeyEventNormalize(const std::shared_ptr
     HandleSimulatedModifierKeyAction(keyEvent);
     HandleSimulatedModifierKeyActionFromShell(keyEvent);
     InterruptAutoRepeatKeyEvent(keyEvent);
+}
+
+void KeyEventNormalize::SyncMetaStateIfNeed(const std::shared_ptr<KeyEvent> &keyEvent)
+{
+#ifdef OHOS_BUILD_ENABLE_ANCO
+    CHKPV(keyEvent);
+    if (g_MetaStateSyncKeys.find(keyEvent->GetKeyCode()) == g_MetaStateSyncKeys.end()) {
+        return;
+    }
+    MMI_HILOGD("Sync meta state, keyCode:%{private}d", keyEvent->GetKeyCode());
+    WIN_MGR->SyncMetaStateChange();
+#endif // OHOS_BUILD_ENABLE_ANCO
 }
 
 bool KeyEventNormalize::CheckKeyEventAutoUpTimer(int32_t keyCode)
