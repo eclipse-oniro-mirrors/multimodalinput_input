@@ -544,3 +544,21 @@ HWTEST_F(KeyEventExtendedFunctionTest, TestBusinessExclusiveKeyRange001, TestSiz
     // KEYCODE_BACK_PANEL_DOUBLE_TAP is at the start of business exclusive range
     EXPECT_EQ(KeyEvent::KEYCODE_BACK_PANEL_DOUBLE_TAP, KeyEvent::KEYCODE_BIZ_EXCLUSIVE_MIN);
 }
+
+/**
+ * @tc.name: TestRemoteCustomKeyExtended001
+ * @tc.desc: Test KEYCODE_REMOTE_CUSTOM is an extended function key but not business exclusive
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyEventExtendedFunctionTest, TestRemoteCustomKeyExtended001, TestSize.Level1)
+{
+    EXPECT_EQ(KeyEvent::KEYCODE_REMOTE_CUSTOM, 16777218);
+    EXPECT_EQ(KeyEvent::KEYCODE_REMOTE_CUSTOM, 0x01000002);
+
+    auto keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_REMOTE_CUSTOM);
+    EXPECT_TRUE(keyEvent->IsExtendedFunctionKey());
+    EXPECT_FALSE(keyEvent->IsBusinessExclusiveKey());
+}

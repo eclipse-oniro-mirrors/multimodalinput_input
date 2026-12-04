@@ -1054,6 +1054,22 @@ HWTEST_F(KeyEventValueTransformationTest, KeyEventValueTransformationTest_Transf
 }
 
 /**
+ * @tc.name: KeyEventValueTransformationTest_TransferKeyValue_036
+ * @tc.desc: Transfer remote custom key value
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyEventValueTransformationTest, KeyEventValueTransformationTest_TransferKeyValue_036, TestSize.Level1)
+{
+    CALL_DEBUG_ENTER;
+    int32_t keyValue = 701;
+    KeyEventValueTransformation result = TransferKeyValue(keyValue);
+    EXPECT_EQ(result.sysKeyValue, KeyEvent::KEYCODE_REMOTE_CUSTOM);
+    EXPECT_EQ(result.nativeKeyValue, keyValue);
+    EXPECT_EQ(result.keyEvent, "KEY_REMOTE_CUSTOM");
+}
+
+/**
  * @tc.name: KeyEventValueTransformationTest_InputTransformationKeyValue_001
  * @tc.desc: Input transformationKey value
  * @tc.type: FUNC
