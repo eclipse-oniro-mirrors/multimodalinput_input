@@ -1648,19 +1648,21 @@ ErrCode MMIService::SupportKeys(int32_t deviceId, const std::vector<int32_t>& ke
         MMI_HILOGE("Invalid size:%{public}zu", keys.size());
         return RET_ERR;
     }
-    std::vector<int32_t> keyCode {};
-    for (auto &item : keys) {
-        keyCode.push_back(item);
-    }
+    // The lambda may still be queued or running when PostSyncTask times out, so the buffers it
+    // touches are owned by shared_ptr instead of stack references; the result is copied back
+    // only when the task has finished successfully.
+    auto keyCode = std::make_shared<std::vector<int32_t>>(keys);
+    auto keystrokeData = std::make_shared<std::vector<bool>>();
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, deviceId, &keyCode, &keystroke] {
-            return this->OnSupportKeys(deviceId, keyCode, keystroke);
+        [this, deviceId, keyCode, keystrokeData] {
+            return this->OnSupportKeys(deviceId, *keyCode, *keystrokeData);
         }
         );
     if (ret != RET_OK) {
         MMI_HILOGE("Support keys info process failed, ret:%{public}d", ret);
         return ret;
     }
+    keystroke = *keystrokeData;
     return RET_OK;
 }
 
@@ -1802,16 +1804,21 @@ ErrCode MMIService::GetKeyboardType(int32_t deviceId, int32_t &keyboardType)
         MMI_HILOGE("invalid deviceId :%{public}d", deviceId);
         return RET_ERR;
     }
+    // The lambda may still be queued or running when PostSyncTask times out, so the result is
+    // owned by shared_ptr instead of a stack reference; it is copied back only when the task
+    // has finished successfully.
     keyboardType = 0;
+    auto keyboardTypeData = std::make_shared<int32_t>(0);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, deviceId, &keyboardType] {
-            return this->OnGetKeyboardType(deviceId, keyboardType);
+        [this, deviceId, keyboardTypeData] {
+            return this->OnGetKeyboardType(deviceId, *keyboardTypeData);
         }
         );
     if (ret != RET_OK) {
         MMI_HILOGD("Get keyboard type failed, ret:%{public}d", ret);
         return ret;
     }
+    keyboardType = *keyboardTypeData;
     return ret;
 }
 
