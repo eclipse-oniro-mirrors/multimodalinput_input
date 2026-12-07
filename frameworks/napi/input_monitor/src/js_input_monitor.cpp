@@ -2244,6 +2244,9 @@ void JsInputMonitor::CallJsQueryTouchEventsTask(uv_work_t *work)
     sptr<CallbackInfo> cb(static_cast<CallbackInfo*>(work->data));
     CHKPV(cb->env);
     int32_t napiCode = InputManager::GetInstance()->QueryPointerRecord(cb->data.count, cb->data.touchEventList);
+    if (napiCode == ERROR_NO_PERMISSION) {
+        napiCode = COMMON_PERMISSION_CHECK_ERROR;
+    }
     cb->errCode = napiCode;
 }
 
