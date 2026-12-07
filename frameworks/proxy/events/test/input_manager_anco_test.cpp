@@ -218,5 +218,90 @@ HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_AncoChannel_002, TestSize.Le
     auto result = channel->UpdateExcludedKeyEventWindow(testWindow);
     ASSERT_EQ(result, RET_ERR);
 }
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_001
+ * @tc.desc: CustomMessageMarshallingAndUnmarshallingTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    CustomMessage original;
+    original.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    original.payload = { 0x01, 0x02, 0x03 };
+
+    Parcel parcel;
+    ASSERT_TRUE(original.Marshalling(parcel));
+
+    CustomMessage *decoded = CustomMessage::Unmarshalling(parcel);
+    ASSERT_NE(decoded, nullptr);
+    EXPECT_EQ(decoded->msgType, original.msgType);
+    EXPECT_EQ(decoded->payload, original.payload);
+
+    delete decoded;
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_002
+ * @tc.desc: CustomMessagePayloadAtLimitTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    CustomMessage original;
+    original.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    original.payload.assign(MAX_CUSTOM_MESSAGE_PAYLOAD_SIZE, 0xAB);
+
+    Parcel parcel;
+    ASSERT_TRUE(original.Marshalling(parcel));
+
+    CustomMessage *decoded = CustomMessage::Unmarshalling(parcel);
+    ASSERT_NE(decoded, nullptr);
+    EXPECT_EQ(decoded->payload.size(), MAX_CUSTOM_MESSAGE_PAYLOAD_SIZE);
+    EXPECT_EQ(decoded->payload, original.payload);
+
+    delete decoded;
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_003
+ * @tc.desc: CustomMessagePayloadExceedsLimitTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_003, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    CustomMessage message;
+    message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    message.payload.assign(MAX_CUSTOM_MESSAGE_PAYLOAD_SIZE + 1, 0xCD);
+
+    Parcel parcel;
+    ASSERT_FALSE(message.Marshalling(parcel));
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_004
+ * @tc.desc: CustomMessageEmptyPayloadTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_004, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    CustomMessage original;
+    original.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+
+    Parcel parcel;
+    ASSERT_TRUE(original.Marshalling(parcel));
+
+    CustomMessage decoded;
+    ASSERT_TRUE(decoded.ReadFromParcel(parcel));
+    EXPECT_EQ(decoded.msgType, original.msgType);
+    EXPECT_TRUE(decoded.payload.empty());
+}
 } // namespace MMI
 } // namespace OHOS
