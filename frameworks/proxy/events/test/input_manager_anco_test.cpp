@@ -481,5 +481,110 @@ HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_013, TestSize.
     CustomMessage *decoded = CustomMessage::Unmarshalling(parcel);
     ASSERT_EQ(decoded, nullptr);
 }
+class RecordingConsumer final : public IAncoConsumer {
+public:
+    RecordingConsumer() = default;
+    ~RecordingConsumer() override = default;
+
+    int32_t SyncInputEvent(std::shared_ptr<PointerEvent> pointerEvent) override
+    {
+        return RET_OK;
+    }
+    int32_t SyncInputEvent(std::shared_ptr<KeyEvent> keyEvent) override
+    {
+        return RET_OK;
+    }
+    int32_t UpdateWindowInfo(std::shared_ptr<AncoWindows> windows) override
+    {
+        return RET_OK;
+    }
+    int32_t SyncKnuckleStatus(bool isKnuckleEnable) override
+    {
+        return RET_OK;
+    }
+    int32_t UpdateOneHandData(const AncoOneHandData &oneHandData) override
+    {
+        return RET_OK;
+    }
+    int32_t UpdateExcludedKeyEventWindow(
+        const AncoExcludedKeyEventWindow &excludedKeyEventWindow) override
+    {
+        return RET_OK;
+    }
+    int32_t UpdateTripleFingerSnapshotState(
+        const AncoTripleFingerSnapshotState &snapshotState) override
+    {
+        return RET_OK;
+    }
+    int32_t SendCustomMessage(const CustomMessage &message) override
+    {
+        lastMessage = message;
+        return nextRet;
+    }
+
+    CustomMessage lastMessage;
+    int32_t nextRet { RET_OK };
+};
+
+/**
+ * @tc.name: InputManagerAncoTest_AncoDisableState_001
+ * @tc.desc: AncoDisableStateMarshallingPayloadTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_AncoDisableState_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    for (bool disable : { false, true }) {
+        AncoDisableState state;
+        state.disable = disable;
+
+        std::vector<uint8_t> payload;
+        ASSERT_TRUE(state.Marshalling(payload));
+
+        Parcel expectParcel;
+        ASSERT_TRUE(expectParcel.WriteBool(disable));
+        std::vector<uint8_t> expectPayload(
+            reinterpret_cast<const uint8_t *>(expectParcel.GetData()),
+            reinterpret_cast<const uint8_t *>(expectParcel.GetData()) + expectParcel.GetDataSize());
+        EXPECT_EQ(payload, expectPayload);
+    }
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_SendCustomMessage_001
+ * @tc.desc: SendCustomMessageNullConsumerTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_SendCustomMessage_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    sptr<IAncoChannel> channel = sptr<AncoChannel>::MakeSptr(nullptr);
+    CustomMessage message;
+    message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    ASSERT_EQ(channel->SendCustomMessage(message), RET_ERR);
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_SendCustomMessage_002
+ * @tc.desc: SendCustomMessageForwardToConsumerTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_SendCustomMessage_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    auto consumer = std::make_shared<RecordingConsumer>();
+    sptr<IAncoChannel> channel = sptr<AncoChannel>::MakeSptr(consumer);
+
+    CustomMessage message;
+    message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    message.payload = { 0x01, 0x02 };
+
+    ASSERT_EQ(channel->SendCustomMessage(message), RET_OK);
+    EXPECT_EQ(consumer->lastMessage.msgType, message.msgType);
+    EXPECT_EQ(consumer->lastMessage.payload, message.payload);
+}
 } // namespace MMI
 } // namespace OHOS
