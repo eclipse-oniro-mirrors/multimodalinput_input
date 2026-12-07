@@ -218,6 +218,7 @@ HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_AncoChannel_002, TestSize.Le
     auto result = channel->UpdateExcludedKeyEventWindow(testWindow);
     ASSERT_EQ(result, RET_ERR);
 }
+
 /**
  * @tc.name: InputManagerAncoTest_CustomMessage_001
  * @tc.desc: CustomMessageMarshallingAndUnmarshallingTest
@@ -380,6 +381,7 @@ HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_007, TestSize.
     parcel.failWriteBuffer = true;
     ASSERT_FALSE(message.Marshalling(parcel));
 }
+
 /**
  * @tc.name: InputManagerAncoTest_CustomMessage_008
  * @tc.desc: CustomMessageReadFromEmptyParcelTest
