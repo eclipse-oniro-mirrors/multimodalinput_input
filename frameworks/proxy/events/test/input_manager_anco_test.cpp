@@ -303,5 +303,82 @@ HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_004, TestSize.
     EXPECT_EQ(decoded.msgType, original.msgType);
     EXPECT_TRUE(decoded.payload.empty());
 }
+class InjectFailParcel : public Parcel {
+public:
+    // 前 N 次对应调用返回 false，0 表示透传基类
+    uint32_t failWriteUint32Count { 0 };
+    bool failWriteBuffer { false };
+
+    bool WriteUint32(uint32_t value) override
+    {
+        if (failWriteUint32Count > 0) {
+            --failWriteUint32Count;
+            return false;
+        }
+        return Parcel::WriteUint32(value);
+    }
+
+    bool WriteBuffer(const void *data, size_t size) override
+    {
+        if (failWriteBuffer) {
+            return false;
+        }
+        return Parcel::WriteBuffer(data, size);
+    }
+};
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_005
+ * @tc.desc: CustomMessageWriteMsgTypeFailedTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_005, TestSize.Level2)
+{
+    CALL_TEST_DEBUG;
+    CustomMessage message;
+    message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    message.payload = { 0x01 };
+
+    InjectFailParcel parcel;
+    parcel.failWriteUint32Count = 1;
+    ASSERT_FALSE(message.Marshalling(parcel));
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_006
+ * @tc.desc: CustomMessageWritePayloadSizeFailedTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_006, TestSize.Level2)
+{
+    CALL_TEST_DEBUG;
+    CustomMessage message;
+    message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    message.payload = { 0x01 };
+
+    InjectFailParcel parcel;
+    parcel.failWriteUint32Count = 2;
+    ASSERT_FALSE(message.Marshalling(parcel));
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_007
+ * @tc.desc: CustomMessageWriteBufferFailedTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_007, TestSize.Level2)
+{
+    CALL_TEST_DEBUG;
+    CustomMessage message;
+    message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    message.payload = { 0x01, 0x02 };
+
+    InjectFailParcel parcel;
+    parcel.failWriteBuffer = true;
+    ASSERT_FALSE(message.Marshalling(parcel));
+}
 } // namespace MMI
 } // namespace OHOS
