@@ -380,5 +380,106 @@ HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_007, TestSize.
     parcel.failWriteBuffer = true;
     ASSERT_FALSE(message.Marshalling(parcel));
 }
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_008
+ * @tc.desc: CustomMessageReadFromEmptyParcelTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_008, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    Parcel parcel;
+    CustomMessage message;
+    ASSERT_FALSE(message.ReadFromParcel(parcel));
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_009
+ * @tc.desc: CustomMessageReadMissingPayloadSizeTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_009, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    Parcel parcel;
+    ASSERT_TRUE(parcel.WriteUint32(0));
+
+    CustomMessage message;
+    ASSERT_FALSE(message.ReadFromParcel(parcel));
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_010
+ * @tc.desc: CustomMessageZeroPayloadSizeClearTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_010, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    Parcel parcel;
+    ASSERT_TRUE(parcel.WriteUint32(
+        static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE)));
+    ASSERT_TRUE(parcel.WriteUint32(0));
+
+    CustomMessage message;
+    message.payload = { 0x01, 0x02, 0x03 };
+    ASSERT_TRUE(message.ReadFromParcel(parcel));
+    EXPECT_EQ(message.msgType,
+        static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE));
+    EXPECT_TRUE(message.payload.empty());
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_011
+ * @tc.desc: CustomMessageReadPayloadSizeExceedsLimitTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_011, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    Parcel parcel;
+    ASSERT_TRUE(parcel.WriteUint32(0));
+    ASSERT_TRUE(parcel.WriteUint32(MAX_CUSTOM_MESSAGE_PAYLOAD_SIZE + 1));
+
+    CustomMessage message;
+    ASSERT_FALSE(message.ReadFromParcel(parcel));
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_012
+ * @tc.desc: CustomMessageReadBufferNullTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_012, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    Parcel parcel;
+    ASSERT_TRUE(parcel.WriteUint32(0));
+    ASSERT_TRUE(parcel.WriteUint32(5));
+
+    CustomMessage message;
+    ASSERT_FALSE(message.ReadFromParcel(parcel));
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_013
+ * @tc.desc: CustomMessageUnmarshallingTruncatedTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_013, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    Parcel parcel;
+    ASSERT_TRUE(parcel.WriteUint32(0));
+
+    CustomMessage *decoded = CustomMessage::Unmarshalling(parcel);
+    ASSERT_EQ(decoded, nullptr);
+}
 } // namespace MMI
 } // namespace OHOS
