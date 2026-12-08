@@ -291,5 +291,373 @@ HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_AncoMetaState_CustomMessage_
     ASSERT_EQ(metaState, 0x4018);
     delete decoded;
 }
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_001
+ * @tc.desc: CustomMessageMarshallingAndUnmarshallingTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    CustomMessage original;
+    original.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    original.payload = { 0x01, 0x02, 0x03 };
+
+    Parcel parcel;
+    ASSERT_TRUE(original.Marshalling(parcel));
+
+    CustomMessage *decoded = CustomMessage::Unmarshalling(parcel);
+    ASSERT_NE(decoded, nullptr);
+    EXPECT_EQ(decoded->msgType, original.msgType);
+    EXPECT_EQ(decoded->payload, original.payload);
+
+    delete decoded;
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_002
+ * @tc.desc: CustomMessagePayloadAtLimitTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    CustomMessage original;
+    original.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    original.payload.assign(MAX_CUSTOM_MESSAGE_PAYLOAD_SIZE, 0xAB);
+
+    Parcel parcel;
+    ASSERT_TRUE(original.Marshalling(parcel));
+
+    CustomMessage *decoded = CustomMessage::Unmarshalling(parcel);
+    ASSERT_NE(decoded, nullptr);
+    EXPECT_EQ(decoded->payload.size(), MAX_CUSTOM_MESSAGE_PAYLOAD_SIZE);
+    EXPECT_EQ(decoded->payload, original.payload);
+
+    delete decoded;
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_003
+ * @tc.desc: CustomMessagePayloadExceedsLimitTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_003, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    CustomMessage message;
+    message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    message.payload.assign(MAX_CUSTOM_MESSAGE_PAYLOAD_SIZE + 1, 0xCD);
+
+    Parcel parcel;
+    ASSERT_FALSE(message.Marshalling(parcel));
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_004
+ * @tc.desc: CustomMessageEmptyPayloadTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_004, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    CustomMessage original;
+    original.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+
+    Parcel parcel;
+    ASSERT_TRUE(original.Marshalling(parcel));
+
+    CustomMessage decoded;
+    ASSERT_TRUE(decoded.ReadFromParcel(parcel));
+    EXPECT_EQ(decoded.msgType, original.msgType);
+    EXPECT_TRUE(decoded.payload.empty());
+}
+// Parcel 的写接口为非虚成员函数，无法子类覆写注入；Parcel 构造支持自定义
+// Allocator，容量不足时的扩容经 allocator_->Realloc，按调用计数失败即可命中
+// 写失败分支。注意 Parcel 析构会 delete allocator_，替身必须堆分配。
+class CountFailAllocator : public Allocator {
+public:
+    // 第 failFromAlloc 次 Realloc 起返回 nullptr，之前透传 DefaultAllocator
+    explicit CountFailAllocator(uint32_t failFromAlloc)
+        : failFromAlloc_(failFromAlloc), default_(new DefaultAllocator()) {}
+    ~CountFailAllocator() override
+    {
+        delete default_;
+    }
+
+    void *Realloc(void *data, size_t newSize) override
+    {
+        ++reallocCalls_;
+        if (reallocCalls_ >= failFromAlloc_) {
+            return nullptr;
+        }
+        return default_->Realloc(data, newSize);
+    }
+
+    void *Alloc(size_t size) override
+    {
+        return default_->Alloc(size);
+    }
+
+    void Dealloc(void *data) override
+    {
+        default_->Dealloc(data);
+    }
+
+private:
+    uint32_t failFromAlloc_;
+    uint32_t reallocCalls_ { 0 };
+    // 基类指针：DefaultAllocator::Realloc 为 private，须经 public 的 Allocator::Realloc 虚派发
+    Allocator *default_;
+};
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_005
+ * @tc.desc: CustomMessageWriteMsgTypeFailedTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_005, TestSize.Level2)
+{
+    CALL_TEST_DEBUG;
+    CustomMessage message;
+    message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    message.payload = { 0x01 };
+
+    // 首次扩容分配即 msgType 写入时触发，返回 nullptr 使 msgType 写失败
+    Parcel parcel(new CountFailAllocator(1));
+    ASSERT_FALSE(message.Marshalling(parcel));
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_006
+ * @tc.desc: CustomMessageWriteBufferFailedTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_006, TestSize.Level2)
+{
+    CALL_TEST_DEBUG;
+    CustomMessage message;
+    message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    // 100 字节 payload 超出首次扩容的 64 字节余量，WriteBuffer 触发第二次扩容
+    message.payload.assign(100, 0x2A);
+
+    // 第二次扩容分配失败使 WriteBuffer 写失败
+    Parcel parcel(new CountFailAllocator(2));
+    ASSERT_FALSE(message.Marshalling(parcel));
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_008
+ * @tc.desc: CustomMessageReadFromEmptyParcelTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_008, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    Parcel parcel;
+    CustomMessage message;
+    ASSERT_FALSE(message.ReadFromParcel(parcel));
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_009
+ * @tc.desc: CustomMessageReadMissingPayloadSizeTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_009, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    Parcel parcel;
+    ASSERT_TRUE(parcel.WriteUint32(0));
+
+    CustomMessage message;
+    ASSERT_FALSE(message.ReadFromParcel(parcel));
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_010
+ * @tc.desc: CustomMessageZeroPayloadSizeClearTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_010, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    Parcel parcel;
+    ASSERT_TRUE(parcel.WriteUint32(
+        static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE)));
+    ASSERT_TRUE(parcel.WriteUint32(0));
+
+    CustomMessage message;
+    message.payload = { 0x01, 0x02, 0x03 };
+    ASSERT_TRUE(message.ReadFromParcel(parcel));
+    EXPECT_EQ(message.msgType,
+        static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE));
+    EXPECT_TRUE(message.payload.empty());
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_011
+ * @tc.desc: CustomMessageReadPayloadSizeExceedsLimitTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_011, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    Parcel parcel;
+    ASSERT_TRUE(parcel.WriteUint32(0));
+    ASSERT_TRUE(parcel.WriteUint32(MAX_CUSTOM_MESSAGE_PAYLOAD_SIZE + 1));
+
+    CustomMessage message;
+    ASSERT_FALSE(message.ReadFromParcel(parcel));
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_012
+ * @tc.desc: CustomMessageReadBufferNullTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_012, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    Parcel parcel;
+    ASSERT_TRUE(parcel.WriteUint32(0));
+    ASSERT_TRUE(parcel.WriteUint32(5));
+
+    CustomMessage message;
+    ASSERT_FALSE(message.ReadFromParcel(parcel));
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_CustomMessage_013
+ * @tc.desc: CustomMessageUnmarshallingTruncatedTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_013, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    Parcel parcel;
+    ASSERT_TRUE(parcel.WriteUint32(0));
+
+    CustomMessage *decoded = CustomMessage::Unmarshalling(parcel);
+    ASSERT_EQ(decoded, nullptr);
+}
+class RecordingConsumer final : public IAncoConsumer {
+public:
+    RecordingConsumer() = default;
+    ~RecordingConsumer() override = default;
+
+    int32_t SyncInputEvent(std::shared_ptr<PointerEvent> pointerEvent) override
+    {
+        return RET_OK;
+    }
+    int32_t SyncInputEvent(std::shared_ptr<KeyEvent> keyEvent) override
+    {
+        return RET_OK;
+    }
+    int32_t UpdateWindowInfo(std::shared_ptr<AncoWindows> windows) override
+    {
+        return RET_OK;
+    }
+    int32_t SyncKnuckleStatus(bool isKnuckleEnable) override
+    {
+        return RET_OK;
+    }
+    int32_t UpdateOneHandData(const AncoOneHandData &oneHandData) override
+    {
+        return RET_OK;
+    }
+    int32_t UpdateExcludedKeyEventWindow(
+        const AncoExcludedKeyEventWindow &excludedKeyEventWindow) override
+    {
+        return RET_OK;
+    }
+    int32_t UpdateTripleFingerSnapshotState(
+        const AncoTripleFingerSnapshotState &snapshotState) override
+    {
+        return RET_OK;
+    }
+    int32_t SendCustomMessage(const CustomMessage &message) override
+    {
+        lastMessage = message;
+        return nextRet;
+    }
+
+    CustomMessage lastMessage;
+    int32_t nextRet { RET_OK };
+};
+
+/**
+ * @tc.name: InputManagerAncoTest_AncoDisableState_001
+ * @tc.desc: AncoDisableStateMarshallingPayloadTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_AncoDisableState_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    for (bool disable : { false, true }) {
+        AncoDisableState state;
+        state.disable = disable;
+
+        std::vector<uint8_t> payload;
+        ASSERT_TRUE(state.Marshalling(payload));
+
+        Parcel expectParcel;
+        ASSERT_TRUE(expectParcel.WriteBool(disable));
+        std::vector<uint8_t> expectPayload(
+            reinterpret_cast<const uint8_t *>(expectParcel.GetData()),
+            reinterpret_cast<const uint8_t *>(expectParcel.GetData()) + expectParcel.GetDataSize());
+        EXPECT_EQ(payload, expectPayload);
+    }
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_SendCustomMessage_001
+ * @tc.desc: SendCustomMessageNullConsumerTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_SendCustomMessage_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    sptr<IAncoChannel> channel = sptr<AncoChannel>::MakeSptr(nullptr);
+    CustomMessage message;
+    message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    ASSERT_EQ(channel->SendCustomMessage(message), RET_ERR);
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_SendCustomMessage_002
+ * @tc.desc: SendCustomMessageForwardToConsumerTest
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_SendCustomMessage_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    auto consumer = std::make_shared<RecordingConsumer>();
+    sptr<IAncoChannel> channel = sptr<AncoChannel>::MakeSptr(consumer);
+
+    CustomMessage message;
+    message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
+    message.payload = { 0x01, 0x02 };
+
+    ASSERT_EQ(channel->SendCustomMessage(message), RET_OK);
+    EXPECT_EQ(consumer->lastMessage.msgType, message.msgType);
+    EXPECT_EQ(consumer->lastMessage.payload, message.payload);
+}
 } // namespace MMI
 } // namespace OHOS
