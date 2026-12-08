@@ -304,28 +304,42 @@ HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_004, TestSize.
     EXPECT_EQ(decoded.msgType, original.msgType);
     EXPECT_TRUE(decoded.payload.empty());
 }
-class InjectFailParcel : public Parcel {
+// Parcel 的写接口为非虚成员函数，无法子类覆写注入；Parcel 构造支持自定义
+// Allocator，容量不足时的扩容经 allocator_->Realloc，按调用计数失败即可命中
+// 写失败分支。注意 Parcel 析构会 delete allocator_，替身必须堆分配。
+class CountFailAllocator : public Allocator {
 public:
-    // 前 N 次对应调用返回 false，0 表示透传基类
-    uint32_t failWriteUint32Count { 0 };
-    bool failWriteBuffer { false };
-
-    bool WriteUint32(uint32_t value) override
+    // 第 failFromAlloc 次 Realloc 起返回 nullptr，之前透传 DefaultAllocator
+    explicit CountFailAllocator(uint32_t failFromAlloc)
+        : failFromAlloc_(failFromAlloc), default_(new DefaultAllocator()) {}
+    ~CountFailAllocator() override
     {
-        if (failWriteUint32Count > 0) {
-            --failWriteUint32Count;
-            return false;
-        }
-        return Parcel::WriteUint32(value);
+        delete default_;
     }
 
-    bool WriteBuffer(const void *data, size_t size) override
+    void *Realloc(void *data, size_t newSize) override
     {
-        if (failWriteBuffer) {
-            return false;
+        ++reallocCalls_;
+        if (reallocCalls_ >= failFromAlloc_) {
+            return nullptr;
         }
-        return Parcel::WriteBuffer(data, size);
+        return default_->Realloc(data, newSize);
     }
+
+    void *Alloc(size_t size) override
+    {
+        return default_->Alloc(size);
+    }
+
+    void Dealloc(void *data) override
+    {
+        default_->Dealloc(data);
+    }
+
+private:
+    uint32_t failFromAlloc_;
+    uint32_t reallocCalls_ { 0 };
+    DefaultAllocator *default_;
 };
 
 /**
@@ -341,14 +355,14 @@ HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_005, TestSize.
     message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
     message.payload = { 0x01 };
 
-    InjectFailParcel parcel;
-    parcel.failWriteUint32Count = 1;
+    // 首次扩容分配即 msgType 写入时触发，返回 nullptr 使 msgType 写失败
+    Parcel parcel(new CountFailAllocator(1));
     ASSERT_FALSE(message.Marshalling(parcel));
 }
 
 /**
  * @tc.name: InputManagerAncoTest_CustomMessage_006
- * @tc.desc: CustomMessageWritePayloadSizeFailedTest
+ * @tc.desc: CustomMessageWriteBufferFailedTest
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -357,28 +371,11 @@ HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_006, TestSize.
     CALL_TEST_DEBUG;
     CustomMessage message;
     message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
-    message.payload = { 0x01 };
+    // 100 字节 payload 超出首次扩容的 64 字节余量，WriteBuffer 触发第二次扩容
+    message.payload.assign(100, 0x2A);
 
-    InjectFailParcel parcel;
-    parcel.failWriteUint32Count = 2;
-    ASSERT_FALSE(message.Marshalling(parcel));
-}
-
-/**
- * @tc.name: InputManagerAncoTest_CustomMessage_007
- * @tc.desc: CustomMessageWriteBufferFailedTest
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_CustomMessage_007, TestSize.Level2)
-{
-    CALL_TEST_DEBUG;
-    CustomMessage message;
-    message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_DISABLE_DISPATCH_STATE);
-    message.payload = { 0x01, 0x02 };
-
-    InjectFailParcel parcel;
-    parcel.failWriteBuffer = true;
+    // 第二次扩容分配失败使 WriteBuffer 写失败
+    Parcel parcel(new CountFailAllocator(2));
     ASSERT_FALSE(message.Marshalling(parcel));
 }
 
