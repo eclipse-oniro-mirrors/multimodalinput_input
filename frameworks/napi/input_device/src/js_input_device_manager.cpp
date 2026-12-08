@@ -288,9 +288,9 @@ napi_value JsInputDeviceManager::SetInputDeviceEnabled(napi_env env, int32_t dev
     }
     if (napiCode == ERROR_NO_PERMISSION) {
         MMI_HILOGE("Permission denied");
-        THROWERR_CUSTOM(env, ERROR_NO_PERMISSION,
+        THROWERR_CUSTOM(env, COMMON_PERMISSION_CHECK_ERROR,
             "Permission denied");
-        MMI_HISTOGRAM_ERROR("InputKit.inputDevice.setInputDeviceEnabled.Error", ERROR_NO_PERMISSION);
+        MMI_HISTOGRAM_ERROR("InputKit.inputDevice.setInputDeviceEnabled.Error", COMMON_PERMISSION_CHECK_ERROR);
     }
     return ret;
 }

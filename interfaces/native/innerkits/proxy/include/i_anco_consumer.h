@@ -110,10 +110,17 @@ struct AncoTripleFingerSnapshotState : public Parcelable {
 
 enum class AncoCustomMessageType : uint32_t {
     PUBLISH_DISABLE_DISPATCH_STATE = 0,
+    PUBLISH_META_STATE = 1,
 };
 
 struct AncoDisableState {
     bool disable { false };
+
+    bool Marshalling(std::vector<uint8_t> &payload) const;
+};
+
+struct AncoMetaState {
+    uint32_t metaState { 0 };
 
     bool Marshalling(std::vector<uint8_t> &payload) const;
 };
