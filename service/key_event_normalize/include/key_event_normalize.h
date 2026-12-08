@@ -65,6 +65,7 @@ public:
     int32_t GetCurrentShieldMode();
     bool IsScreenFold();
     void SimulatedModifierKeyEventNormalize(const std::shared_ptr<KeyEvent> &keyEvent);
+    void SyncMetaStateIfNeed(const std::shared_ptr<KeyEvent> &keyEvent);
     void SetKeyStatusRecord(bool enable, int32_t timeout);
 
 private:

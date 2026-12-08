@@ -218,5 +218,78 @@ HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_AncoChannel_002, TestSize.Le
     auto result = channel->UpdateExcludedKeyEventWindow(testWindow);
     ASSERT_EQ(result, RET_ERR);
 }
+
+/**
+ * @tc.name: InputManagerAncoTest_AncoMetaState_Marshalling_001
+ * @tc.desc: AncoMetaState marshalling and parse back
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_AncoMetaState_Marshalling_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    AncoMetaState state;
+    state.metaState = 0x4018;
+    std::vector<uint8_t> payload;
+    ASSERT_TRUE(state.Marshalling(payload));
+    ASSERT_EQ(payload.size(), sizeof(uint32_t));
+
+    Parcel parcel;
+    ASSERT_TRUE(parcel.WriteBuffer(payload.data(), payload.size()));
+    uint32_t metaState { 0 };
+    ASSERT_TRUE(parcel.ReadUint32(metaState));
+    ASSERT_EQ(metaState, 0x4018);
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_AncoMetaState_Marshalling_002
+ * @tc.desc: AncoMetaState marshalling with zero meta state
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_AncoMetaState_Marshalling_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    AncoMetaState state;
+    std::vector<uint8_t> payload;
+    ASSERT_TRUE(state.Marshalling(payload));
+    ASSERT_EQ(payload.size(), sizeof(uint32_t));
+
+    Parcel parcel;
+    ASSERT_TRUE(parcel.WriteBuffer(payload.data(), payload.size()));
+    uint32_t metaState { 0xFF };
+    ASSERT_TRUE(parcel.ReadUint32(metaState));
+    ASSERT_EQ(metaState, 0u);
+}
+
+/**
+ * @tc.name: InputManagerAncoTest_AncoMetaState_CustomMessage_003
+ * @tc.desc: PUBLISH_META_STATE custom message round trip with meta state payload
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerAncoTest, InputManagerAncoTest_AncoMetaState_CustomMessage_003, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    AncoMetaState state;
+    state.metaState = 0x4018;
+    CustomMessage message;
+    message.msgType = static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_META_STATE);
+    ASSERT_TRUE(state.Marshalling(message.payload));
+
+    Parcel parcel;
+    ASSERT_TRUE(message.Marshalling(parcel));
+    auto decoded = CustomMessage::Unmarshalling(parcel);
+    ASSERT_NE(decoded, nullptr);
+    ASSERT_EQ(decoded->msgType, static_cast<uint32_t>(AncoCustomMessageType::PUBLISH_META_STATE));
+    ASSERT_EQ(decoded->payload.size(), sizeof(uint32_t));
+
+    Parcel payloadParcel;
+    ASSERT_TRUE(payloadParcel.WriteBuffer(decoded->payload.data(), decoded->payload.size()));
+    uint32_t metaState { 0 };
+    ASSERT_TRUE(payloadParcel.ReadUint32(metaState));
+    ASSERT_EQ(metaState, 0x4018);
+    delete decoded;
+}
 } // namespace MMI
 } // namespace OHOS
