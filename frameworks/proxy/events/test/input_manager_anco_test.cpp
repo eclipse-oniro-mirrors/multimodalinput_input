@@ -339,7 +339,8 @@ public:
 private:
     uint32_t failFromAlloc_;
     uint32_t reallocCalls_ { 0 };
-    DefaultAllocator *default_;
+    // 基类指针：DefaultAllocator::Realloc 为 private，须经 public 的 Allocator::Realloc 虚派发
+    Allocator *default_;
 };
 
 /**
