@@ -53,48 +53,52 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_GetPluginPolicy_001, TestSize.
 
 /**
  * @tc.name: PluginFrameworkTest_GetPluginPolicy_002
- * @tc.desc: Undeclared uuid (no config entry) is rejected — the declaration
- *           domain boundary (Z plan).
+ * @tc.desc: The caller-level gate rejects uids not declared in any plugin
+ *           config (BR-4 probe-surface closure): with an empty config table
+ *           every caller is unauthorized — ERROR_NO_PERMISSION comes before
+ *           uuid validation.
  */
 HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_GetPluginPolicy_002, TestSize.Level1)
 {
     int32_t policy = -1;
     auto *mgr = InputPluginManager::GetInstance();
     ASSERT_NE(mgr, nullptr);
-    EXPECT_EQ(mgr->GetPluginPolicy(TEST_UID, TEST_UUID, policy), PARAM_INPUT_INVALID);
+    EXPECT_EQ(mgr->GetPluginPolicy(TEST_UID, TEST_UUID, policy), ERROR_NO_PERMISSION);
 }
 
 /**
  * @tc.name: PluginFrameworkTest_EnablePluginById_001
- * @tc.desc: Enable with undeclared uuid fails synchronously with
- *           PARAM_INPUT_INVALID (no in-flight side effect).
+ * @tc.desc: Enable with an unauthorized caller (uid not in any config)
+ *           fails synchronously with ERROR_NO_PERMISSION (no in-flight side
+ *           effect); the promise settles with the same code.
  */
 HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_001, TestSize.Level1)
 {
     auto result = std::make_shared<std::promise<int32_t>>();
     auto *mgr = InputPluginManager::GetInstance();
     ASSERT_NE(mgr, nullptr);
-    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), PARAM_INPUT_INVALID);
+    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), ERROR_NO_PERMISSION);
     // The promise is settled inline on failure paths — the binder thread
     // would observe the same code after (or without) waiting.
-    EXPECT_EQ(result->get_future().get(), PARAM_INPUT_INVALID);
+    EXPECT_EQ(result->get_future().get(), ERROR_NO_PERMISSION);
 }
 
 /**
  * @tc.name: PluginFrameworkTest_DisablePluginById_001
- * @tc.desc: Disable with undeclared uuid is rejected.
+ * @tc.desc: Disable with an unauthorized caller is rejected with
+ *           ERROR_NO_PERMISSION (caller-level gate precedes uuid checks).
  */
 HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DisablePluginById_001, TestSize.Level1)
 {
     auto *mgr = InputPluginManager::GetInstance();
     ASSERT_NE(mgr, nullptr);
-    EXPECT_EQ(mgr->DisablePluginById(TEST_UID, TEST_UUID), PARAM_INPUT_INVALID);
+    EXPECT_EQ(mgr->DisablePluginById(TEST_UID, TEST_UUID), ERROR_NO_PERMISSION);
 }
 
 /**
  * @tc.name: PluginFrameworkTest_SendPluginMessage_001
- * @tc.desc: Message to an unloaded plugin is unreachable: delivery lookup
- *           guard returns ERR_PLUGIN_MESSAGE_SEND_FAILED.
+ * @tc.desc: Message from an unauthorized caller is rejected with
+ *           ERROR_NO_PERMISSION before any routing checks.
  */
 HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SendPluginMessage_001, TestSize.Level1)
 {
@@ -102,7 +106,7 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SendPluginMessage_001, TestSiz
     auto *mgr = InputPluginManager::GetInstance();
     ASSERT_NE(mgr, nullptr);
     EXPECT_EQ(mgr->SendPluginMessage(TEST_UID, TEST_UUID, data, nullptr),
-        ERR_PLUGIN_MESSAGE_SEND_FAILED);
+        ERROR_NO_PERMISSION);
 }
 
 /**

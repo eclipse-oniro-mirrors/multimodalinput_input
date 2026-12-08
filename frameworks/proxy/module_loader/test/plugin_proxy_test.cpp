@@ -52,16 +52,17 @@ HWTEST_F(PluginProxyTest, PluginProxyTest_Basic_001, TestSize.Level1)
 /**
  * @tc.name: PluginProxyTest_OpsWithoutService_001
  * @tc.desc: With no mmi service connected, Enable/Disable/SendMessage return
- *           the connection error instead of crashing (INVALID_HANDLER_ID).
+ *           the service-exception code (the connect-manager sentinel
+ *           INVALID_HANDLER_ID is translated at the proxy surface).
  */
 HWTEST_F(PluginProxyTest, PluginProxyTest_OpsWithoutService_001, TestSize.Level1)
 {
     PluginProxy proxy(TEST_UUID, IPlugin::EnablePolicy::MANUAL);
-    EXPECT_EQ(proxy.Enable(), INVALID_HANDLER_ID);
-    EXPECT_EQ(proxy.Disable(), INVALID_HANDLER_ID);
+    EXPECT_EQ(proxy.Enable(), ERR_SERVICE_EXCEPTION);
+    EXPECT_EQ(proxy.Disable(), ERR_SERVICE_EXCEPTION);
     PacMap data;
-    EXPECT_EQ(proxy.SendMessage(data), INVALID_HANDLER_ID);
-    EXPECT_EQ(proxy.SendMessage(data, nullptr), INVALID_HANDLER_ID);
+    EXPECT_EQ(proxy.SendMessage(data), ERR_SERVICE_EXCEPTION);
+    EXPECT_EQ(proxy.SendMessage(data, nullptr), ERR_SERVICE_EXCEPTION);
 }
 
 class CountingHandler : public IMessageHandler {

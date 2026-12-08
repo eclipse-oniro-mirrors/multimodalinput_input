@@ -200,7 +200,8 @@ public:
     bool HandleSequenceKeys(const Sequence &sequence);
     void NotifyDisplayChange();
 
-    int32_t LoadDynamicPlugin(int32_t uid, const std::string &uuid);
+    int32_t LoadDynamicPlugin(int32_t uid, const std::string &uuid,
+        const std::shared_ptr<struct LoadSession> &session = nullptr);
     int32_t UnloadDynamicPlugin(int32_t uid, const std::string &uuid);
     int32_t GetPluginPolicy(int32_t uid, const std::string &uuid, int32_t &enablePolicy);
     // New-channel orchestration. Both run on the main thread (posted from the
@@ -232,6 +233,13 @@ private:
     bool ReadStringField(cJSON *obj, const char *field, std::string &out);
     bool ReadNumberField(cJSON *obj, const char *field, int32_t &out);
     PluginConfig* FindPluginConfig(const std::string &uuid);
+    // Caller-level gate (BR-4 probe-surface closure, AC-B3.1): a uid not
+    // declared in ANY plugin config is outside the new-API domain entirely
+    // and gets ERROR_NO_PERMISSION before any uuid validation — otherwise an
+    // unauthorized caller could probe uuid validity via PARAM_INPUT_INVALID.
+    // pluginConfigs_ is read-only after startup; callers run on the main
+    // thread (or the startup thread during Init).
+    bool IsAuthorizedCaller(int32_t uid) const;
     void LoadPluginAsync(std::shared_ptr<IDelegateInterface> delegate,
         const std::string &uuid, const std::string &pluginPath,
         const std::shared_ptr<struct LoadSession> &session);

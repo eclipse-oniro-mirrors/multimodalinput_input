@@ -20,6 +20,7 @@
 #include <csignal>
 #include <chrono>
 #include <future>
+#include <memory>
 #ifdef OHOS_RSS_CLIENT
 #include <unordered_map>
 #endif // OHOS_RSS_CLIENT
@@ -5730,7 +5731,19 @@ ErrCode MMIService::GetPluginPolicies(const std::string &uuid, int32_t &enablePo
     }
     enablePolicy = -1;
     int32_t callingUid = GetCallingUid();
-    int32_t ret = sMsgHandler_.GetPluginPolicies(callingUid, uuid, enablePolicy);
+    // Main-thread execution: pluginConfigs_ is written during Init() AFTER
+    // Publish(this) makes binder reachable, so a binder-thread direct read
+    // races the startup window. Posting to the main (worker) thread matches
+    // every other config-reading entry and is ordered after Init by design.
+    // The out value goes through a task-owned buffer for the same timeout
+    // reason as the message copy (never touch a frame-local reference).
+    auto policyOut = std::make_shared<int32_t>(-1);
+    int32_t ret = delegateTasks_.PostSyncTask([this, callingUid, uuid, policyOut]() {
+        return sMsgHandler_.GetPluginPolicies(callingUid, uuid, *policyOut);
+    });
+    if (ret == RET_OK) {
+        enablePolicy = *policyOut;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("GetPluginPolicies failed, uuid:%{private}s, ret:%{public}d", uuid.c_str(), ret);
         return ret;
@@ -5816,13 +5829,15 @@ ErrCode MMIService::SendPluginMessageInner(const std::string &uuid, const OHOS::
         return ERR_PLUGIN_MESSAGE_SEND_FAILED;
     }
     if (sizeProbe.GetDataSize() > MAX_PLUGIN_MSG_SIZE) {
-        MMI_HILOGE("Message too large: %{public}d bytes", sizeProbe.GetDataSize());
+        MMI_HILOGE("Message too large: %{public}zu bytes", sizeProbe.GetDataSize());
         return ERR_PLUGIN_MESSAGE_SEND_FAILED;
     }
-    // Delivery on the main thread (same thread as HandleEvent — plugin
-    // callbacks never race event processing).
-    int32_t ret = delegateTasks_.PostSyncTask([this, callingUid, uuid, &msgData, msgReply]() {
-        return sMsgHandler_.SendPluginMessage(callingUid, uuid, msgData, msgReply);
+    // Delivery on the main thread. The task owns its message copy: a 5s
+    // PostSyncTask timeout can leave the task discarded-or-running after
+    // this frame returns, so capturing &msgData would be a dangling read.
+    auto msgCopy = std::make_shared<OHOS::AppExecFwk::PacMap>(msgData);
+    int32_t ret = delegateTasks_.PostSyncTask([this, callingUid, uuid, msgCopy, msgReply]() {
+        return sMsgHandler_.SendPluginMessage(callingUid, uuid, *msgCopy, msgReply);
     });
     if (ret != RET_OK) {
         MMI_HILOGE("SendPluginMessage failed, ret:%{public}d", ret);

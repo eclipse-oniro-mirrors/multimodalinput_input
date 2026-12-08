@@ -2999,6 +2999,11 @@ int32_t InputManagerImpl::GetPlugin(const std::string &uuid, std::unique_ptr<IPl
     }
     int32_t enablePolicy = -1;
     int32_t ret = MULTIMODAL_INPUT_CONNECT_MGR->GetPluginPolicies(uuid, enablePolicy);
+    if (ret == INVALID_HANDLER_ID) {
+        // No service connection: map the connect-manager sentinel to the
+        // standard service-exception code for the public API surface.
+        ret = ERR_SERVICE_EXCEPTION;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("GetPluginPolicies failed, uuid:%{private}s, ret:%{public}d", uuid.c_str(), ret);
         return ret;

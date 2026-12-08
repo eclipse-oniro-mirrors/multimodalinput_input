@@ -18,12 +18,23 @@
 #undef MMI_LOG_TAG
 #define MMI_LOG_TAG "PluginProxy"
 
+#include "input_handler_type.h"
+#include "error_multimodal.h"
 #include "mmi_log.h"
 #include "multimodal_input_connect_manager.h"
 #include "plugin_recovery_manager.h"
 
 namespace OHOS {
 namespace MMI {
+namespace {
+// The connect manager reports "no service connection" with its internal
+// sentinel INVALID_HANDLER_ID; the public proxy surface maps it to the
+// standard service-exception code so callers never see the sentinel.
+int32_t TranslateConnectError(int32_t ret)
+{
+    return (ret == INVALID_HANDLER_ID) ? ERR_SERVICE_EXCEPTION : ret;
+}
+} // namespace
 
 PluginProxy::PluginProxy(const std::string &uuid, IPlugin::EnablePolicy policy)
     : id_(uuid), cachedPolicy_(policy)
@@ -50,15 +61,18 @@ int32_t PluginProxy::Enable()
     if (ret == RET_OK) {
         PluginRecoveryManager::Track(id_);
     }
-    return ret;
+    return TranslateConnectError(ret);
 }
 
 int32_t PluginProxy::SendMessage(PacMap data, const sptr<IRemoteObject> &reply)
 {
+    int32_t ret;
     if (reply != nullptr) {
-        return MULTIMODAL_INPUT_CONNECT_MGR->SendPluginMessageWithReply(id_, data, reply);
+        ret = MULTIMODAL_INPUT_CONNECT_MGR->SendPluginMessageWithReply(id_, data, reply);
+    } else {
+        ret = MULTIMODAL_INPUT_CONNECT_MGR->SendPluginMessage(id_, data);
     }
-    return MULTIMODAL_INPUT_CONNECT_MGR->SendPluginMessage(id_, data);
+    return TranslateConnectError(ret);
 }
 
 int32_t PluginProxy::Disable()
@@ -67,7 +81,7 @@ int32_t PluginProxy::Disable()
     if (ret == RET_OK) {
         PluginRecoveryManager::Untrack(id_);
     }
-    return ret;
+    return TranslateConnectError(ret);
 }
 
 MessageHandlerStub::MessageHandlerStub(const std::shared_ptr<IMessageHandler> &handler)
