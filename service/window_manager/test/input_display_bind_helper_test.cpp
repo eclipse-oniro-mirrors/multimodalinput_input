@@ -2578,5 +2578,196 @@ HWTEST_F(InputDisplayBindHelperTest, InputDisplayBindHelperTest_GetBindToDisplay
     // Device with no binding at all.
     EXPECT_EQ(bindInfos.GetBindToDisplayIdByInputDevice(999), -1);
 }
+/**
+ * @tc.name: InputDisplayBindHelperTest_BindInfo_GetRsId_01
+ * @tc.desc: GetRsId returns the bound rsId and falls back to the default after RemoveDisplay
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputDisplayBindHelperTest, InputDisplayBindHelperTest_BindInfo_GetRsId_01, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    BindInfo info;
+    EXPECT_EQ(info.GetRsId(), ~uint64_t(0));
+    constexpr uint64_t rsId = 7;
+    ASSERT_TRUE(info.AddInputDevice(1, "event1", "mouse"));
+    ASSERT_TRUE(info.AddDisplay(rsId, 3, "default3"));
+    EXPECT_EQ(info.GetRsId(), rsId);
+    info.RemoveDisplay();
+    EXPECT_EQ(info.GetRsId(), ~uint64_t(0));
+    // Rebinding after removal succeeds with a new rsId.
+    ASSERT_TRUE(info.AddDisplay(9, 4, "default4"));
+    EXPECT_EQ(info.GetRsId(), 9u);
+}
+
+/**
+ * @tc.name: InputDisplayBindHelperTest_BindInfos_UnbindDisplayByRsId_01
+ * @tc.desc: UnbindDisplayByRsId removes only the displays bound to the given rsId
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputDisplayBindHelperTest, InputDisplayBindHelperTest_BindInfos_UnbindDisplayByRsId_01, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    BindInfos bindInfos;
+    BindInfo first;
+    first.inputDeviceId_ = 1;
+    first.inputNodeName_ = "event1";
+    ASSERT_TRUE(first.AddDisplay(11, 1, "default1"));
+    BindInfo second;
+    second.inputDeviceId_ = 2;
+    second.inputNodeName_ = "event2";
+    ASSERT_TRUE(second.AddDisplay(22, 2, "default2"));
+    ASSERT_TRUE(bindInfos.Add(first));
+    ASSERT_TRUE(bindInfos.Add(second));
+
+    bindInfos.UnbindDisplayByRsId(11);
+    EXPECT_EQ(bindInfos.GetBindDisplayIdByInputDevice(1), -1);
+    EXPECT_EQ(bindInfos.GetBindDisplayIdByInputDevice(2), 2);
+    // A non-matching rsId is a no-op.
+    bindInfos.UnbindDisplayByRsId(33);
+    EXPECT_EQ(bindInfos.GetBindDisplayIdByInputDevice(2), 2);
+}
+
+/**
+ * @tc.name: InputDisplayBindHelperTest_BindInfos_BindDisplayByCfgNodes_01
+ * @tc.desc: BindDisplayByCfgNodes binds only unbound entries whose node name is listed in the cfg
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputDisplayBindHelperTest, InputDisplayBindHelperTest_BindInfos_BindDisplayByCfgNodes_01, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    BindInfos bindInfos;
+    BindInfo first;
+    first.inputDeviceId_ = 1;
+    first.inputNodeName_ = "nodeA";
+    BindInfo second;
+    second.inputDeviceId_ = 2;
+    second.inputNodeName_ = "nodeB";
+    ASSERT_TRUE(bindInfos.Add(first));
+    ASSERT_TRUE(bindInfos.Add(second));
+
+    // An empty cfg node set is a no-op.
+    bindInfos.BindDisplayByCfgNodes(11, 1, "default1", std::set<std::string>());
+    EXPECT_EQ(bindInfos.GetBindDisplayIdByInputDevice(1), -1);
+
+    std::set<std::string> cfgNodeNames = { "nodeA" };
+    bindInfos.BindDisplayByCfgNodes(11, 1, "default1", cfgNodeNames);
+    EXPECT_EQ(bindInfos.GetBindDisplayIdByInputDevice(1), 1);
+    EXPECT_EQ(bindInfos.GetBindDisplayNameByInputDevice(1), "default1");
+    // nodeB is not listed in the cfg: stays unbound.
+    EXPECT_EQ(bindInfos.GetBindDisplayIdByInputDevice(2), -1);
+    // Already-bound entries are not rebound by a later cfg update.
+    bindInfos.BindDisplayByCfgNodes(22, 2, "default2", cfgNodeNames);
+    EXPECT_EQ(bindInfos.GetBindDisplayIdByInputDevice(1), 1);
+    EXPECT_EQ(bindInfos.GetBindDisplayNameByInputDevice(1), "default1");
+}
+
+/**
+ * @tc.name: InputDisplayBindHelperTest_GetInputDeviceIdsByRsId_01
+ * @tc.desc: GetInputDeviceIdsByRsId returns device ids of entries bound to the rsId
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputDisplayBindHelperTest, InputDisplayBindHelperTest_GetInputDeviceIdsByRsId_01, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    InputDisplayBindHelperTest::WriteConfigFile("");
+    InputDisplayBindHelper idh(InputDisplayBindHelperTest::GetCfgFileName());
+    idh.Load();
+    BindInfo first;
+    first.inputDeviceId_ = 1;
+    first.inputNodeName_ = "event1";
+    ASSERT_TRUE(first.AddDisplay(11, 1, "default1"));
+    BindInfo second;
+    second.inputDeviceId_ = 2;
+    second.inputNodeName_ = "event2";
+    ASSERT_TRUE(second.AddDisplay(22, 2, "default2"));
+    idh.infos_->infos_.push_back(first);
+    idh.infos_->infos_.push_back(second);
+
+    auto ids = idh.GetInputDeviceIdsByRsId(11);
+    EXPECT_EQ(ids.size(), 1u);
+    EXPECT_EQ(ids[0], 1);
+    // Unknown rsId returns an empty vector.
+    EXPECT_TRUE(idh.GetInputDeviceIdsByRsId(33).empty());
+    // Entries without a bound input device do not surface.
+    BindInfo third;
+    ASSERT_TRUE(third.AddDisplay(11, 3, "default3"));
+    idh.infos_->infos_.push_back(third);
+    ids = idh.GetInputDeviceIdsByRsId(11);
+    EXPECT_EQ(ids.size(), 1u);
+}
+
+/**
+ * @tc.name: InputDisplayBindHelperTest_RemoveDisplayByRsId_01
+ * @tc.desc: RemoveDisplayByRsId unbinds the displays bound to the given rsId through the helper
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputDisplayBindHelperTest, InputDisplayBindHelperTest_RemoveDisplayByRsId_01, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    InputDisplayBindHelperTest::WriteConfigFile("");
+    InputDisplayBindHelper idh(InputDisplayBindHelperTest::GetCfgFileName());
+    idh.Load();
+    BindInfo first;
+    first.inputDeviceId_ = 1;
+    first.inputNodeName_ = "event1";
+    ASSERT_TRUE(first.AddDisplay(11, 1, "default1"));
+    BindInfo second;
+    second.inputDeviceId_ = 2;
+    second.inputNodeName_ = "event2";
+    ASSERT_TRUE(second.AddDisplay(22, 2, "default2"));
+    idh.infos_->infos_.push_back(first);
+    idh.infos_->infos_.push_back(second);
+
+    idh.RemoveDisplayByRsId(11);
+    EXPECT_EQ(idh.GetBindDisplayIdByInputDevice(1), -1);
+    EXPECT_EQ(idh.GetBindDisplayIdByInputDevice(2), 2);
+    // Removing an unknown rsId keeps everything unchanged.
+    ASSERT_NO_FATAL_FAILURE(idh.RemoveDisplayByRsId(33));
+    EXPECT_EQ(idh.GetBindDisplayIdByInputDevice(2), 2);
+}
+
+/**
+ * @tc.name: InputDisplayBindHelperTest_GetInputNodeNamesByCfg_01
+ * @tc.desc: GetInputNodeNamesByCfg collects node names mapped to the given display id
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputDisplayBindHelperTest, InputDisplayBindHelperTest_GetInputNodeNamesByCfg_01, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    InputDisplayBindHelperTest::WriteConfigFile("");
+    if (fs::exists(INPUT_DEVICE_NAME_CONFIG)) {
+        std::remove(INPUT_DEVICE_NAME_CONFIG.c_str());
+    }
+    std::ofstream file(INPUT_DEVICE_NAME_CONFIG);
+    ASSERT_TRUE(file.is_open());
+    file << "2<=>goodNode\n";
+    file << "2<=>secondNode\n";
+    file << "3<=>otherNode\n";
+    file << "noSeparator\n";
+    file.close();
+    EXPECT_CALL(cfgPolicyUtils_, GetOneCfgFile)
+        .WillRepeatedly(ReturnCfgPath(INPUT_DEVICE_NAME_CONFIG));
+    InputDisplayBindHelper idh(InputDisplayBindHelperTest::GetCfgFileName());
+    idh.Load();
+
+    std::vector<std::string> nodeNames;
+    idh.GetInputNodeNamesByCfg(2, nodeNames);
+    EXPECT_EQ(nodeNames.size(), 2u);
+    EXPECT_EQ(nodeNames[0], "goodNode");
+    EXPECT_EQ(nodeNames[1], "secondNode");
+    // The vector is cleared and repopulated per call.
+    idh.GetInputNodeNamesByCfg(3, nodeNames);
+    EXPECT_EQ(nodeNames.size(), 1u);
+    EXPECT_EQ(nodeNames[0], "otherNode");
+    // An unknown id yields an empty result.
+    idh.GetInputNodeNamesByCfg(9, nodeNames);
+    EXPECT_TRUE(nodeNames.empty());
+}
 } // namespace MMI
 } // namespace OHOS
