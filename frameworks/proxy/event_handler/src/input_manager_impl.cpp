@@ -38,6 +38,7 @@
 #include "keyboard_controller_impl.h"
 #include "multimodal_event_handler.h"
 #include "multimodal_input_connect_manager.h"
+#include "plugin_proxy.h"
 #include "touch_controller_impl.h"
 #include "net_packet.h"
 #include "oh_input_manager.h"
@@ -2987,6 +2988,24 @@ void InputManagerImpl::RemoveServiceWatcher(std::shared_ptr<IInputServiceWatcher
 {
     CALL_DEBUG_ENTER;
     MULTIMODAL_INPUT_CONNECT_MGR->RemoveServiceWatcher(watcher);
+}
+
+int32_t InputManagerImpl::GetPlugin(const std::string &uuid, std::unique_ptr<IPlugin> &pluginProxy)
+{
+    CALL_DEBUG_ENTER;
+    if (uuid.empty()) {
+        MMI_HILOGE("Plugin uuid is empty");
+        return PARAM_INPUT_INVALID;
+    }
+    int32_t enablePolicy = -1;
+    int32_t ret = MULTIMODAL_INPUT_CONNECT_MGR->GetPluginPolicies(uuid, enablePolicy);
+    if (ret != RET_OK) {
+        MMI_HILOGE("GetPluginPolicies failed, uuid:%{private}s, ret:%{public}d", uuid.c_str(), ret);
+        return ret;
+    }
+    auto policy = static_cast<IPlugin::EnablePolicy>(enablePolicy);
+    pluginProxy = std::make_unique<PluginProxy>(uuid, policy);
+    return RET_OK;
 }
 
 int32_t InputManagerImpl::MarkProcessed(int32_t eventId, int64_t actionTime)

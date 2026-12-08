@@ -91,6 +91,7 @@ ohos_source_set("mmi_connect_manager_service") {
   ]
 
   external_deps = [
+    "ability_base:want",
     "access_token:libaccesstoken_sdk",
     "config_policy:configpolicy_util",
     "cJSON:cjson",
@@ -177,6 +178,7 @@ ohos_source_set("mmi_connect_manager_proxy") {
     "${mmi_path}/service/filter:event_filter_interface",
   ]
   external_deps = [
+    "ability_base:want",
     "bounds_checking_function:libsec_shared",
     "c_utils:utilsbase",
     "eventhandler:libeventhandler",

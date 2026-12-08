@@ -2833,7 +2833,7 @@ HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_Load
 {
     CALL_TEST_DEBUG;
     InputPluginManager* manager = InputPluginManager::GetInstance("/tmp");
-    EXPECT_NO_FATAL_FAILURE(manager->LoadPluginAsync(nullptr, "test-uuid", "/tmp/test.so"));
+    EXPECT_NO_FATAL_FAILURE(manager->LoadPluginAsync(nullptr, "test-uuid", "/tmp/test.so", nullptr));
 }
 
 /**
@@ -2846,7 +2846,7 @@ HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_Load
     CALL_TEST_DEBUG;
     InputPluginManager* manager = InputPluginManager::GetInstance("/tmp");
     auto delegate = std::make_shared<MockIDelegateInterface>();
-    EXPECT_NO_FATAL_FAILURE(manager->LoadPluginAsync(delegate, "test-uuid", "/tmp/nonexistent.so"));
+    EXPECT_NO_FATAL_FAILURE(manager->LoadPluginAsync(delegate, "test-uuid", "/tmp/nonexistent.so", nullptr));
 }
 
 /**

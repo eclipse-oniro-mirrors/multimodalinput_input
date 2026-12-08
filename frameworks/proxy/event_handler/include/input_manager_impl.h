@@ -27,6 +27,7 @@
 #include "infrared_frequency_info.h"
 #include "input_device_impl.h"
 #include "input_device_consumer.h"
+#include "plugin_lifecycle.h"
 #ifdef OHOS_BUILD_ENABLE_INTERCEPTOR
 #include "input_interceptor_manager.h"
 #endif // OHOS_BUILD_ENABLE_INTERCEPTOR
@@ -237,6 +238,8 @@ public:
 
     void AddServiceWatcher(std::shared_ptr<IInputServiceWatcher> watcher);
     void RemoveServiceWatcher(std::shared_ptr<IInputServiceWatcher> watcher);
+
+    int32_t GetPlugin(const std::string &uuid, std::unique_ptr<IPlugin> &pluginProxy);
 
     int32_t MarkProcessed(int32_t eventId, int64_t actionTime);
 

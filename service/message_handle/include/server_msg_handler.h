@@ -16,6 +16,9 @@
 #ifndef SERVER_MSG_HANDLER_H
 #define SERVER_MSG_HANDLER_H
 
+#include <future>
+#include <memory>
+
 #include "client_death_handler.h"
 #include "event_dispatch_handler.h"
 #include "ievent_filter.h"
@@ -24,6 +27,7 @@
 #include "long_press_event.h"
 #include "mouse_event_interface.h"
 #include "msg_handler.h"
+#include "pac_map.h"
 #include "pixel_map.h"
 #ifdef OHOS_BUILD_ENABLE_SECURITY_COMPONENT
 #include "sec_comp_enhance_kit.h"
@@ -151,6 +155,12 @@ public:
     int32_t OnTransferBinderClientSrv(const sptr<IRemoteObject> &binderClientObject, int32_t pid);
     int32_t RegisterWindowStateErrorCallback(SessionPtr sess, NetPacket &pkt);
     int32_t EnableInputExtension(int32_t uid, const std::string &uuid, bool enabled);
+    int32_t GetPluginPolicies(int32_t uid, const std::string &uuid, int32_t &enablePolicy);
+    int32_t EnablePluginById(int32_t uid, const std::string &uuid,
+        const std::shared_ptr<std::promise<int32_t>> &result);
+    int32_t DisablePluginById(int32_t uid, const std::string &uuid);
+    int32_t SendPluginMessage(int32_t uid, const std::string &uuid, const OHOS::AppExecFwk::PacMap &msgData,
+        const sptr<IRemoteObject> &msgReply);
     bool IsApplicationType(int32_t pid);
 
 protected:

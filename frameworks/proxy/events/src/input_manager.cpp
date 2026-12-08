@@ -837,6 +837,11 @@ void InputManager::RemoveServiceWatcher(std::shared_ptr<IInputServiceWatcher> wa
     InputMgrImpl.RemoveServiceWatcher(watcher);
 }
 
+int32_t InputManager::GetPlugin(const std::string &uuid, std::unique_ptr<IPlugin> &pluginProxy)
+{
+    return InputMgrImpl.GetPlugin(uuid, pluginProxy);
+}
+
 int32_t InputManager::MarkProcessed(int32_t eventId, int64_t actionTime, bool enable)
 {
     LogTracer lt(eventId, 0, 0);

@@ -1997,8 +1997,56 @@ int32_t ServerMsgHandler::EnableInputExtension(int32_t uid, const std::string &u
             return ret;
         }
     }
-
     return RET_OK;
+}
+
+int32_t ServerMsgHandler::GetPluginPolicies(int32_t uid, const std::string &uuid, int32_t &enablePolicy)
+{
+    CALL_DEBUG_ENTER;
+    auto pluginMgr = InputPluginManager::GetInstance();
+    if (pluginMgr == nullptr) {
+        MMI_HILOGE("No input plugin manager");
+        return RET_ERR;
+    }
+    return pluginMgr->GetPluginPolicy(uid, uuid, enablePolicy);
+}
+
+int32_t ServerMsgHandler::EnablePluginById(int32_t uid, const std::string &uuid,
+    const std::shared_ptr<std::promise<int32_t>> &result)
+{
+    CALL_DEBUG_ENTER;
+    auto pluginMgr = InputPluginManager::GetInstance();
+    if (pluginMgr == nullptr) {
+        MMI_HILOGE("No input plugin manager");
+        if (result != nullptr) {
+            result->set_value(RET_ERR);
+        }
+        return RET_ERR;
+    }
+    return pluginMgr->EnablePluginById(uid, uuid, result);
+}
+
+int32_t ServerMsgHandler::DisablePluginById(int32_t uid, const std::string &uuid)
+{
+    CALL_DEBUG_ENTER;
+    auto pluginMgr = InputPluginManager::GetInstance();
+    if (pluginMgr == nullptr) {
+        MMI_HILOGE("No input plugin manager");
+        return RET_ERR;
+    }
+    return pluginMgr->DisablePluginById(uid, uuid);
+}
+
+int32_t ServerMsgHandler::SendPluginMessage(int32_t uid, const std::string &uuid,
+    const OHOS::AppExecFwk::PacMap &msgData, const sptr<IRemoteObject> &msgReply)
+{
+    CALL_DEBUG_ENTER;
+    auto pluginMgr = InputPluginManager::GetInstance();
+    if (pluginMgr == nullptr) {
+        MMI_HILOGE("No input plugin manager");
+        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+    }
+    return pluginMgr->SendPluginMessage(uid, uuid, msgData, msgReply);
 }
 
 bool ServerMsgHandler::IsApplicationType(int32_t pid)

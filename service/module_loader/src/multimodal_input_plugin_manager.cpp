@@ -19,6 +19,8 @@
 
 #include "multimodal_input_plugin_manager.h"
 
+#include "message_parcel.h"
+
 #include "app_mgr_client.h"
 #include "cJSON.h"
 #include "ffrt.h"
@@ -27,6 +29,7 @@
 #include "input_event_handler.h"
 #include "input_windows_manager.h"
 #include "key_monitor_manager.h"
+#include "plugin_lifecycle.h"
 #include "libinput.h"
 #include "touch_event_normalize.h"
 #include "mmi_log.h"
@@ -143,6 +146,9 @@ int32_t InputPluginManager::Init(UDSServer& udsServer)
             if (plugin != nullptr) {
                 AddPluginToStages(plugin);
                 AddCallbackToPlugin(plugin);
+                // Z plan: declared autorun plugins enter the new API domain
+                // (autorunPlugins_ + state write-back) on the Init scan.
+                RegisterAutorunPlugin(entry->d_name, plugin);
             }
         }
     }
@@ -555,17 +561,22 @@ int32_t InputPluginManager::LoadDynamicPlugin(int32_t uid, const std::string &uu
         }
 
         pluginMgr->loading_.store(true);
-        pluginMgr->LoadPluginAsync(delegate, uuid, pluginPath.string());
+        // Legacy channel: fire-and-forget (null session keeps old semantics).
+        pluginMgr->LoadPluginAsync(delegate, uuid, pluginPath.string(), nullptr);
         pluginMgr->loading_.store(false);
     });
     return RET_OK;
 }
 
 void InputPluginManager::LoadPluginAsync(std::shared_ptr<IDelegateInterface> delegate,
-    const std::string &uuid, const std::string &pluginPath)
+    const std::string &uuid, const std::string &pluginPath,
+    const std::shared_ptr<LoadSession> &session)
 {
     if (delegate == nullptr) {
         MMI_HILOGE("No delegate attached");
+        if (session != nullptr) {
+            session->Settle(PARAM_INPUT_INVALID);
+        }
         return;
     }
 
@@ -573,21 +584,38 @@ void InputPluginManager::LoadPluginAsync(std::shared_ptr<IDelegateInterface> del
     auto plugin = LoadPlugin(pluginPath);
     if (plugin == nullptr) {
         MMI_HILOGE("Failed to load dynamic plugin: %{private}s", uuid.c_str());
+        // Legacy channel keeps fire-and-forget (null session); the new channel
+        // reposts to the main thread for in-flight cleanup and error settle.
+        if (session != nullptr) {
+            delegate->OnPostSyncTask([this, uuid, session]() {
+                ClearInFlight(uuid);
+                session->Settle(PARAM_INPUT_INVALID);
+                return RET_OK;
+            });
+        }
         return;
     }
 
-    delegate->OnPostSyncTask([this, uuid, plugin]() {
-        OnPluginLoaded(uuid, plugin);
+    delegate->OnPostSyncTask([this, uuid, plugin, session]() {
+        OnPluginLoaded(uuid, plugin, session);
         return RET_OK;
     });
 }
 
-void InputPluginManager::OnPluginLoaded(const std::string &uuid, std::shared_ptr<InputPlugin> plugin)
+void InputPluginManager::OnPluginLoaded(const std::string &uuid, std::shared_ptr<InputPlugin> plugin,
+    const std::shared_ptr<LoadSession> &session)
 {
     MMI_HILOGI("Dynamic plugin %{private}s loaded successfully", uuid.c_str());
     AddPluginToStages(plugin);
     AddCallbackToPlugin(plugin);
     dynamicPlugins_[uuid] = plugin;
+    // Write-back point 2 (main thread): covers both channels — the legacy
+    // path passes a null session, the new channel settles the promise here.
+    TransitionState(uuid, PluginState::ENABLED);
+    inFlightPlugins_.erase(uuid);
+    if (session != nullptr) {
+        session->Settle(RET_OK);
+    }
     PrintPlugins();
 }
 
@@ -614,6 +642,237 @@ void InputPluginManager::AddCallbackToPlugin(const std::shared_ptr<IPluginContex
         cPin->SetCallback(callback);
         return;
     }
+}
+
+int32_t InputPluginManager::GetPluginPolicy(int32_t uid, const std::string &uuid, int32_t &enablePolicy)
+{
+    CALL_DEBUG_ENTER;
+    if (uuid.empty()) {
+        MMI_HILOGE("Plugin uuid is empty");
+        return PARAM_INPUT_INVALID;
+    }
+    auto config = FindPluginConfig(uuid);
+    if (config == nullptr) {
+        MMI_HILOGE("Plugin config not found for uuid: %{private}s", uuid.c_str());
+        return PARAM_INPUT_INVALID;
+    }
+    if (config->uid_ != uid) {
+        MMI_HILOGE("Permission denied: uid=%{private}d, required=%{private}d", uid, config->uid_);
+        return ERROR_NO_PERMISSION;
+    }
+    enablePolicy = (config->mode_ == "autorun") ? static_cast<int32_t>(IPlugin::EnablePolicy::AUTO)
+        : static_cast<int32_t>(IPlugin::EnablePolicy::MANUAL);
+    MMI_HILOGI("GetPluginPolicy uuid:%{private}s, policy:%{public}d", uuid.c_str(), enablePolicy);
+    return RET_OK;
+}
+
+int32_t InputPluginManager::TransitionState(const std::string &uuid, PluginState target)
+{
+    auto it = pluginStates_.find(uuid);
+    PluginState current = (it == pluginStates_.end()) ? PluginState::DISABLED : it->second;
+    if (current == target) {
+        MMI_HILOGI("Plugin %{private}s state already %{public}d (idempotent)", uuid.c_str(),
+            static_cast<int32_t>(target));
+        return RET_OK;
+    }
+    if ((target == PluginState::ENABLED && current != PluginState::DISABLED) ||
+        (target == PluginState::DISABLED && current != PluginState::ENABLED)) {
+        MMI_HILOGE("Plugin %{private}s illegal transition %{public}d->%{public}d", uuid.c_str(),
+            static_cast<int32_t>(current), static_cast<int32_t>(target));
+        return ERR_PLUGIN_STATE_INVALID;
+    }
+    pluginStates_[uuid] = target;
+    MMI_HILOGI("Plugin %{private}s state transitioned to %{public}d", uuid.c_str(),
+        static_cast<int32_t>(target));
+    return RET_OK;
+}
+
+void InputPluginManager::RegisterAutorunPlugin(const std::string &soName,
+    const std::shared_ptr<InputPlugin> &plugin)
+{
+    // Z plan write point: only the Init full-scan path writes here, matching
+    // the so file name against declared mode==autorun configs. Undeclared
+    // plugins never enter the new API domain (legacy GetExternalObject world).
+    if (soName.empty() || plugin == nullptr) {
+        return;
+    }
+    for (auto &item : pluginConfigs_) {
+        const auto &cfg = item.second;
+        if (cfg.mode_ != "autorun" || cfg.name_ != soName) {
+            continue;
+        }
+        if (autorunPlugins_.find(item.first) == autorunPlugins_.end()) {
+            autorunPlugins_[item.first] = plugin;
+            pluginStates_[item.first] = PluginState::ENABLED; // write-back point 1 (Init)
+            MMI_HILOGI("Registered autorun plugin uuid:%{private}s, so:%{private}s",
+                item.first.c_str(), soName.c_str());
+        }
+    }
+}
+
+std::shared_ptr<InputPlugin> InputPluginManager::FindLoadedPlugin(const std::string &uuid)
+{
+    // Single delivery lookup guard (dlclose safety boundary): dynamic first
+    // (hot path), then declared autorun. A miss means "route unreachable".
+    auto it = dynamicPlugins_.find(uuid);
+    if (it != dynamicPlugins_.end()) {
+        return it->second;
+    }
+    auto it2 = autorunPlugins_.find(uuid);
+    if (it2 != autorunPlugins_.end()) {
+        return it2->second;
+    }
+    return nullptr;
+}
+
+void InputPluginManager::ClearInFlight(const std::string &uuid)
+{
+    inFlightPlugins_.erase(uuid);
+}
+
+int32_t InputPluginManager::EnablePluginById(int32_t uid, const std::string &uuid,
+    const std::shared_ptr<std::promise<int32_t>> &result)
+{
+    CALL_DEBUG_ENTER;
+    auto settle = [&result](int32_t code) {
+        if (result != nullptr) {
+            result->set_value(code);
+        }
+        return code;
+    };
+    if (uuid.empty()) {
+        return settle(PARAM_INPUT_INVALID);
+    }
+    auto config = FindPluginConfig(uuid);
+    if (config == nullptr) {
+        MMI_HILOGE("Plugin config not found for uuid: %{private}s", uuid.c_str());
+        return settle(PARAM_INPUT_INVALID);
+    }
+    if (config->uid_ != uid) {
+        MMI_HILOGE("Permission denied: uid=%{private}d, required=%{private}d", uid, config->uid_);
+        return settle(ERROR_NO_PERMISSION);
+    }
+    // Loaded = Enabled, idempotent (covers both channels: legacy loads land in
+    // the same tables via the OnPluginLoaded write-back point).
+    if (FindLoadedPlugin(uuid) != nullptr) {
+        return settle(RET_OK);
+    }
+    if (inFlightPlugins_.find(uuid) != inFlightPlugins_.end()) {
+        MMI_HILOGI("Plugin %{private}s operation in flight", uuid.c_str());
+        return settle(ERR_PLUGIN_STATE_INVALID);
+    }
+    if (config->mode_ == "autorun") {
+        // Declared autorun but not loaded by Init: the so is not deployed in
+        // the autorun directory (mode/directory mismatch) — reject strictly.
+        MMI_HILOGE("Autorun plugin %{private}s not loaded at init (deployment mismatch)", uuid.c_str());
+        return settle(PARAM_INPUT_INVALID);
+    }
+
+    std::error_code ec {};
+    std::filesystem::path pluginPath { DYNAMIC_FOLDER_PATH };
+    pluginPath /= config->name_;
+    if (!std::filesystem::exists(pluginPath, ec)) {
+        MMI_HILOGE("Plugin file not found: %{private}s", pluginPath.string().c_str());
+        return settle(PARAM_INPUT_INVALID);
+    }
+
+    // Stage 1 ends here: in-flight set, ffrt dlopen submitted, zero waiting.
+    auto delegate = delegate_.lock();
+    if (delegate == nullptr) {
+        // No main-thread repost channel: fail fast before touching in-flight.
+        return settle(PARAM_INPUT_INVALID);
+    }
+    inFlightPlugins_.insert(uuid);
+    auto session = std::make_shared<LoadSession>();
+    session->result = result;
+    session->settled = std::make_shared<std::atomic_bool>(false);
+    ffrt::submit([delegate, uuid, pluginPath, session] {
+        auto pluginMgr = InputPluginManager::GetInstance();
+        if (pluginMgr == nullptr) {
+            MMI_HILOGE("InputPluginManager is null");
+            session->Settle(PARAM_INPUT_INVALID);
+            return;
+        }
+        if (pluginMgr->loading_.load()) {
+            // Repost to the main thread: in-flight state is main-thread data.
+            delegate->OnPostSyncTask([pluginMgr, uuid, session]() {
+                pluginMgr->ClearInFlight(uuid);
+                session->Settle(ERR_PLUGIN_STATE_INVALID);
+                return RET_OK;
+            });
+            return;
+        }
+        pluginMgr->loading_.store(true);
+        pluginMgr->LoadPluginAsync(delegate, uuid, pluginPath.string(), session);
+        pluginMgr->loading_.store(false);
+    });
+    return RET_OK;
+}
+
+int32_t InputPluginManager::DisablePluginById(int32_t uid, const std::string &uuid)
+{
+    CALL_DEBUG_ENTER;
+    if (uuid.empty()) {
+        return PARAM_INPUT_INVALID;
+    }
+    auto config = FindPluginConfig(uuid);
+    if (config == nullptr) {
+        MMI_HILOGE("Plugin config not found for uuid: %{private}s", uuid.c_str());
+        return PARAM_INPUT_INVALID;
+    }
+    if (config->uid_ != uid) {
+        MMI_HILOGE("Permission denied: uid=%{private}d, required=%{private}d", uid, config->uid_);
+        return ERROR_NO_PERMISSION;
+    }
+    if (config->mode_ == "autorun") {
+        MMI_HILOGE("Cannot disable autorun plugin %{private}s", uuid.c_str());
+        return ERR_PLUGIN_STATE_INVALID;
+    }
+    if (inFlightPlugins_.find(uuid) != inFlightPlugins_.end()) {
+        MMI_HILOGI("Plugin %{private}s operation in flight", uuid.c_str());
+        return ERR_PLUGIN_STATE_INVALID;
+    }
+    auto it = dynamicPlugins_.find(uuid);
+    if (it == dynamicPlugins_.end()) {
+        MMI_HILOGI("Plugin %{private}s already disabled (idempotent)", uuid.c_str());
+        return RET_OK;
+    }
+    // Single stage on the main thread: unstage + UnInit (dlclose ownership
+    // constraint — event handling on the main thread calls plugin code).
+    auto &plugin = it->second;
+    RemovePluginFromStages(plugin);
+    plugin->UnInit();
+    dynamicPlugins_.erase(it);
+    TransitionState(uuid, PluginState::DISABLED); // write-back point 3
+    MMI_HILOGI("Plugin %{private}s disabled by new channel", uuid.c_str());
+    PrintPlugins();
+    return RET_OK;
+}
+
+int32_t InputPluginManager::SendPluginMessage(int32_t uid, const std::string &uuid,
+    const AppExecFwk::PacMap &msgData, const sptr<IRemoteObject> &msgReply)
+{
+    CALL_DEBUG_ENTER;
+    if (uuid.empty()) {
+        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+    }
+    auto config = FindPluginConfig(uuid);
+    if (config == nullptr) {
+        MMI_HILOGE("Plugin config not found for uuid: %{private}s", uuid.c_str());
+        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+    }
+    if (config->uid_ != uid) {
+        MMI_HILOGE("Permission denied: uid=%{private}d, required=%{private}d", uid, config->uid_);
+        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+    }
+    // Delivery lookup guard (dlclose safety boundary): never bypass with a
+    // cached callback pointer — an unloaded plugin's code is gone.
+    auto plugin = FindLoadedPlugin(uuid);
+    if (plugin == nullptr) {
+        MMI_HILOGE("Plugin %{private}s not loaded (route unreachable)", uuid.c_str());
+        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+    }
+    return plugin->DeliverMessage(msgData, msgReply);
 }
 
 int32_t InputPluginManager::UnloadDynamicPlugin(int32_t uid, const std::string &uuid)
@@ -836,6 +1095,54 @@ void InputPlugin::UnInit()
         unintPlugin_(plugin_);
     }
     // LCOV_EXCL_STOP
+}
+
+int32_t InputPlugin::RegisterMessageCallback(const IPluginContext::PluginMessageCallback &callback)
+{
+    if (callback == nullptr) {
+        MMI_HILOGE("Message callback is null");
+        return PARAM_INPUT_INVALID;
+    }
+    messageCallback_ = callback;
+    return RET_OK;
+}
+
+int32_t InputPlugin::DeliverMessage(const AppExecFwk::PacMap &data, const sptr<IRemoteObject> &reply)
+{
+    // Called on the main thread (same thread as HandleEvent): plugin callbacks
+    // have no concurrency with event processing. Unregistered callback means
+    // "plugin does not support messages".
+    if (messageCallback_ == nullptr) {
+        MMI_HILOGD("Plugin %{public}s has no message callback", name_.c_str());
+        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+    }
+    messageCallback_(data, reply);
+    return RET_OK;
+}
+
+int32_t InputPlugin::SendPluginMessage(const sptr<IRemoteObject> &target, const AppExecFwk::PacMap &data)
+{
+    // Plugin -> business side: oneway binder forwarding over the OnMessage
+    // wire convention. Return means "submitted", not "executed" (dumb pipe).
+    if (target == nullptr) {
+        MMI_HILOGE("SendPluginMessage target is null");
+        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+    }
+    MessageParcel parcel;
+    if (!parcel.WriteParcelable(&data)) {
+        MMI_HILOGE("Write message data failed");
+        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+    }
+    MessageParcel reply;
+    MessageOption option(MessageOption::TF_ASYNC);
+    int32_t ret = target->SendRequest(static_cast<uint32_t>(IMessageBroker::MESSAGE_TRANSACT_CODE),
+        parcel, reply, option);
+    if (ret != ERR_NONE) {
+        MMI_HILOGE("Forward message failed, ret:%{public}d", ret);
+        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+    }
+    MMI_HILOGD("Forwarded message from plugin %{public}s", name_.c_str());
+    return RET_OK;
 }
 
 void InputPlugin::DispatchEvent(PluginEventType pluginEvent, int64_t frameTime)

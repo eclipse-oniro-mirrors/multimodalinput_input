@@ -18,6 +18,8 @@
 #include <sched.h>
 #include <sys/signalfd.h>
 #include <csignal>
+#include <chrono>
+#include <future>
 #ifdef OHOS_RSS_CLIENT
 #include <unordered_map>
 #endif // OHOS_RSS_CLIENT
@@ -159,6 +161,9 @@ constexpr int32_t PRINT_INTERVAL_TIME { 30000 };
 constexpr int32_t RETRY_CHECK_TIMES { 5 };
 constexpr int32_t CHECK_EEVENT_INTERVAL_TIME { 4000 };
 constexpr int32_t MAX_MULTI_TOUCH_POINT_NUM { 10 };
+// Dumb-pipe message cap: binder single-transfer limit is 1MB (kernel), the
+// 512KB cap leaves headroom for the parcel header.
+constexpr int32_t MAX_PLUGIN_MSG_SIZE { 512 * 1024 };
 const int32_t DEFAULT_POINTER_COLOR { 0x000000 };
 constexpr int32_t MAX_SPEED { 20 };
 constexpr int32_t MIN_SPEED { 1 };
@@ -5702,10 +5707,8 @@ ErrCode MMIService::EnableInputExtension(const std::string &uuid, bool enabled)
         MMI_HILOGE("Service is not running");
         return MMISERVICE_NOT_RUNNING;
     }
-    if (!PER_HELPER->VerifySystemApp()) {
-        MMI_HILOGE("Verify system APP failed");
-        return ERROR_NOT_SYSAPI;
-    }
+    // D-03: the uid whitelist is the single gate (checked inside the plugin
+    // manager against the config); the system-app layer check is removed.
     auto uid = GetCallingUid();
     int32_t ret = delegateTasks_.PostSyncTask(
         [this, uid, uuid, enabled] {
@@ -5713,6 +5716,116 @@ ErrCode MMIService::EnableInputExtension(const std::string &uuid, bool enabled)
         });
     if (ret != RET_OK) {
         MMI_HILOGE("EnableInputExtension failed, return:%{public}d", ret);
+        return ret;
+    }
+    return RET_OK;
+}
+
+ErrCode MMIService::GetPluginPolicies(const std::string &uuid, int32_t &enablePolicy)
+{
+    CALL_DEBUG_ENTER;
+    if (!IsRunning()) {
+        MMI_HILOGE("Service is not running");
+        return MMISERVICE_NOT_RUNNING;
+    }
+    enablePolicy = -1;
+    int32_t callingUid = GetCallingUid();
+    int32_t ret = sMsgHandler_.GetPluginPolicies(callingUid, uuid, enablePolicy);
+    if (ret != RET_OK) {
+        MMI_HILOGE("GetPluginPolicies failed, uuid:%{private}s, ret:%{public}d", uuid.c_str(), ret);
+        return ret;
+    }
+    return RET_OK;
+}
+
+ErrCode MMIService::EnablePluginById(const std::string &uuid)
+{
+    CALL_DEBUG_ENTER;
+    if (!IsRunning()) {
+        MMI_HILOGE("Service is not running");
+        return MMISERVICE_NOT_RUNNING;
+    }
+    int32_t callingUid = GetCallingUid();
+    // Two-stage enable (D-05): stage 1 posted to the main thread (zero-wait),
+    // the binder thread waits on the result promise with a 5s timeout.
+    constexpr auto WAIT_TIMEOUT = std::chrono::seconds(5);
+    auto result = std::make_shared<std::promise<int32_t>>();
+    auto future = result->get_future();
+    int32_t post = delegateTasks_.PostAsyncTask([this, callingUid, uuid, result]() {
+        sMsgHandler_.EnablePluginById(callingUid, uuid, result);
+        return RET_OK;
+    });
+    if (post != RET_OK) {
+        MMI_HILOGE("PostAsyncTask EnablePluginById failed, ret:%{public}d", post);
+        return post;
+    }
+    if (future.wait_for(WAIT_TIMEOUT) == std::future_status::timeout) {
+        // Result unknown (not failed): stage 2 may still land; retry is safe
+        // (idempotent) and in-flight keeps rejecting concurrent operations.
+        MMI_HILOGE("EnablePluginById timeout, uuid:%{private}s", uuid.c_str());
+        return ERR_PLUGIN_OPERATION_TIMEOUT;
+    }
+    return future.get();
+}
+
+ErrCode MMIService::DisablePluginById(const std::string &uuid)
+{
+    CALL_DEBUG_ENTER;
+    if (!IsRunning()) {
+        MMI_HILOGE("Service is not running");
+        return MMISERVICE_NOT_RUNNING;
+    }
+    int32_t callingUid = GetCallingUid();
+    // Single stage on the main thread: unstage + dlclose are synchronous
+    // (dlclose ownership constraint — main thread owns plugin code lifetime).
+    int32_t ret = delegateTasks_.PostSyncTask([this, callingUid, uuid]() {
+        return sMsgHandler_.DisablePluginById(callingUid, uuid);
+    });
+    if (ret != RET_OK) {
+        MMI_HILOGE("DisablePluginById failed, ret:%{public}d", ret);
+        return ret;
+    }
+    return RET_OK;
+}
+
+ErrCode MMIService::SendPluginMessage(const std::string &uuid, const OHOS::AppExecFwk::PacMap &msgData)
+{
+    return SendPluginMessageInner(uuid, msgData, nullptr);
+}
+
+ErrCode MMIService::SendPluginMessageWithReply(const std::string &uuid, const OHOS::AppExecFwk::PacMap &msgData,
+    const sptr<IRemoteObject> &msgReply)
+{
+    return SendPluginMessageInner(uuid, msgData, msgReply);
+}
+
+ErrCode MMIService::SendPluginMessageInner(const std::string &uuid, const OHOS::AppExecFwk::PacMap &msgData,
+    const sptr<IRemoteObject> &msgReply)
+{
+    CALL_DEBUG_ENTER;
+    if (!IsRunning()) {
+        MMI_HILOGE("Service is not running");
+        return MMISERVICE_NOT_RUNNING;
+    }
+    int32_t callingUid = GetCallingUid();
+    // Dumb-pipe control point: carrier validity / size cap (512KB), checked
+    // on the binder thread before touching the main thread.
+    MessageParcel sizeProbe;
+    if (!sizeProbe.WriteParcelable(&msgData)) {
+        MMI_HILOGE("Message data marshalling failed");
+        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+    }
+    if (sizeProbe.GetDataSize() > MAX_PLUGIN_MSG_SIZE) {
+        MMI_HILOGE("Message too large: %{public}d bytes", sizeProbe.GetDataSize());
+        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+    }
+    // Delivery on the main thread (same thread as HandleEvent — plugin
+    // callbacks never race event processing).
+    int32_t ret = delegateTasks_.PostSyncTask([this, callingUid, uuid, &msgData, msgReply]() {
+        return sMsgHandler_.SendPluginMessage(callingUid, uuid, msgData, msgReply);
+    });
+    if (ret != RET_OK) {
+        MMI_HILOGE("SendPluginMessage failed, ret:%{public}d", ret);
         return ret;
     }
     return RET_OK;

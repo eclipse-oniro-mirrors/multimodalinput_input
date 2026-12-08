@@ -23,6 +23,10 @@
             OHOS::MMI::InputInterceptorManager*;
             OHOS::MMI::InputManager*;
             OHOS::MMI::InputManagerImpl*;
+            OHOS::MMI::MakeMessageStub*;
+            OHOS::MMI::MessageHandlerStub*;
+            OHOS::MMI::PluginProxy*;
+            OHOS::MMI::PluginRecoveryManager*;
             OHOS::MMI::PreMonitorManager*;
             OHOS::MMI::InputMonitorManager*;
             OHOS::MMI::KeyEvent*;

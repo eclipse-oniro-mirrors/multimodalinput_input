@@ -277,7 +277,7 @@ ohos_shared_library("libcursor_drawing_adapter") {
       "ipc:ipc_single",
       "safwk:system_ability_fwk",
       "window_manager:libwm_lite",
-      "ability_base:want"
+      "ability_base:want",
     ]
   }
   if (resource_schedule_service_enabled) {
@@ -536,6 +536,7 @@ ohos_shared_library("libmmi-server") {
   }
 
   external_deps = [
+    "ability_base:want",
     "cJSON:cjson",
     "c_utils:utils",
   ]
@@ -2913,6 +2914,7 @@ ohos_unittest("ModuleLoaderTest") {
 
   include_dirs = [
     "${mmi_path}/common/event_integrity/include",
+    "${mmi_path}/interfaces/native/innerkits/event/include",
     "${mmi_path}/service/module_loader/include",
     "${mmi_path}/test/facility/libinput_interface/include",
     "${mmi_path}/util/common/include",
@@ -2953,6 +2955,7 @@ ohos_unittest("ModuleLoaderTest") {
     "module_loader/test/watchdog_task_test.cpp",
     "module_loader/test/app_debug_listener_test.cpp",
     "module_loader/test/input_screen_capture_agent_test.cpp",
+    "module_loader/test/plugin_lifecycle_interface_test.cpp",
   ]
 
   deps = [
@@ -2967,6 +2970,7 @@ ohos_unittest("ModuleLoaderTest") {
 
   external_deps = [
     "ability_base:configuration",
+    "ability_base:want",
     "ability_runtime:app_manager",
     "access_token:libaccesstoken_sdk",
     "cJSON:cjson",
@@ -2992,6 +2996,46 @@ ohos_unittest("ModuleLoaderTest") {
   if (security_component_enable) {
     external_deps += [ "security_component_manager:libsecurity_component_sdk" ]
   }
+}
+
+ohos_unittest("PluginFrameworkTest") {
+  module_out_path = module_output_path
+
+  include_dirs = [
+    "${mmi_path}/common/event_integrity/include",
+    "${mmi_path}/interfaces/native/innerkits/event/include",
+    "${mmi_path}/service/module_loader/include",
+    "${mmi_path}/util/common/include",
+    "${mmi_service_path}/product_property_config/include",
+    "${mmi_service_path}/custom_config_parser/include",
+  ]
+
+  sources = [ "module_loader/test/plugin_framework_test.cpp" ]
+
+  configs = [
+    "${mmi_path}:coverage_flags",
+    ":libmmi_server_config",
+  ]
+
+  deps = [
+    "${mmi_path}/frameworks/proxy:libmmi-client",
+    "${mmi_path}/frameworks/proxy:libmmi-common",
+    "${mmi_path}/service:libmmi-server",
+    "${mmi_path}/util:libmmi-util",
+  ]
+
+  external_deps = [
+    "ability_base:want",
+    "cJSON:cjson",
+    "c_utils:utils",
+    "googletest:gtest_main",
+    "googletest:gmock_main",
+    "hilog:libhilog",
+    "ipc:ipc_core",
+  ]
+
+  part_name = "input"
+  subsystem_name = "multimodalinput"
 }
 
 ohos_unittest("KeyEventNormalizeTest") {
