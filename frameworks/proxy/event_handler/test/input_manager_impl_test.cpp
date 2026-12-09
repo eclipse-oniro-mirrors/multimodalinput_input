@@ -2219,6 +2219,145 @@ HWTEST_F(InputManagerImplTest, InputManagerImplTest_TestPackWindowGroupInfo_002,
     EXPECT_FALSE(pkt.ChkRWError());
 }
 
+static void UnpackWindowInfoForTest(NetPacket &pkt, WindowInfo &info)
+{
+    pkt >> info.id >> info.pid >> info.uid >> info.area >> info.defaultHotAreas >> info.pointerHotAreas
+        >> info.agentWindowId >> info.flags >> info.action >> info.displayId >> info.groupId >> info.zOrder
+        >> info.pointerChangeAreas >> info.transform >> info.windowInputType >> info.privacyMode
+        >> info.windowType >> info.isSkipSelfWhenShowOnVirtualScreen >> info.windowNameType
+        >> info.agentPid >> info.dragDisabledAreas >> info.scaleByWindow;
+}
+
+static void UnpackUiExtentionWindowInfoForTest(NetPacket &pkt, WindowInfo &info)
+{
+    pkt >> info.id >> info.pid >> info.uid >> info.area >> info.defaultHotAreas >> info.pointerHotAreas
+        >> info.agentWindowId >> info.flags >> info.action >> info.displayId >> info.groupId >> info.zOrder
+        >> info.pointerChangeAreas >> info.transform >> info.windowInputType >> info.privacyMode
+        >> info.windowType >> info.privacyUIFlag >> info.rectChangeBySystem
+        >> info.isSkipSelfWhenShowOnVirtualScreen >> info.windowNameType >> info.agentPid
+        >> info.dragDisabledAreas >> info.scaleByWindow;
+}
+
+/**
+ * @tc.name: InputManagerImplTest_PackWindowGroupInfo_ScaleByWindow_001
+ * @tc.desc: Test PackWindowGroupInfo serializes scaleByWindow after dragDisabledAreas
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerImplTest, InputManagerImplTest_PackWindowGroupInfo_ScaleByWindow_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    NetPacket pkt(MmiMessageId::WINDOW_INFO);
+    InputMgrImpl.windowGroupInfo_.windowsInfo.clear();
+    InputMgrImpl.windowGroupInfo_.focusWindowId = 33;
+    InputMgrImpl.windowGroupInfo_.displayId = 3;
+    WindowInfo windowInfo {};
+    windowInfo.id = 7;
+    windowInfo.pid = 1234;
+    windowInfo.uid = 5678;
+    windowInfo.agentPid = 4321;
+    windowInfo.dragDisabledAreas.push_back({10, 20, 30, 40});
+    windowInfo.scaleByWindow = 2.5f;
+    windowInfo.rectChangeBySystem = true;
+    InputMgrImpl.windowGroupInfo_.windowsInfo.push_back(windowInfo);
+    int32_t result = InputMgrImpl.PackWindowGroupInfo(pkt);
+    EXPECT_EQ(result, RET_OK);
+    EXPECT_FALSE(pkt.ChkRWError());
+    int32_t focusWindowId = 0;
+    int32_t displayId = 0;
+    uint32_t num = 0;
+    pkt >> focusWindowId >> displayId >> num;
+    EXPECT_EQ(focusWindowId, 33);
+    EXPECT_EQ(displayId, 3);
+    EXPECT_EQ(num, 1U);
+    WindowInfo readInfo {};
+    UnpackWindowInfoForTest(pkt, readInfo);
+    int32_t pixelMapByteCount = -1;
+    uint32_t uiExtentionWindowInfoNum = 1;
+    bool rectChangeBySystem = false;
+    pkt >> pixelMapByteCount >> uiExtentionWindowInfoNum >> rectChangeBySystem;
+    EXPECT_EQ(readInfo.id, 7);
+    EXPECT_EQ(readInfo.agentPid, 4321);
+    ASSERT_EQ(readInfo.dragDisabledAreas.size(), 1U);
+    EXPECT_FLOAT_EQ(readInfo.scaleByWindow, 2.5f);
+    EXPECT_EQ(pixelMapByteCount, 0);
+    EXPECT_EQ(uiExtentionWindowInfoNum, 0U);
+    EXPECT_TRUE(rectChangeBySystem);
+    EXPECT_EQ(pkt.rPos_, pkt.wPos_);
+    EXPECT_FALSE(pkt.ChkRWError());
+}
+
+/**
+ * @tc.name: InputManagerImplTest_PackWindowInfo_ScaleByWindow_001
+ * @tc.desc: Test PackWindowInfo serializes scaleByWindow after dragDisabledAreas
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerImplTest, InputManagerImplTest_PackWindowInfo_ScaleByWindow_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    NetPacket pkt(MmiMessageId::DISPLAY_INFO);
+    WindowInfo windowInfo {};
+    windowInfo.id = 9;
+    windowInfo.agentPid = 88;
+    windowInfo.dragDisabledAreas.push_back({11, 12, 13, 14});
+    windowInfo.scaleByWindow = 1.75f;
+    std::vector<WindowInfo> windowsInfo;
+    windowsInfo.push_back(windowInfo);
+    int32_t result = InputMgrImpl.PackWindowInfo(pkt, windowsInfo);
+    EXPECT_EQ(result, RET_OK);
+    EXPECT_FALSE(pkt.ChkRWError());
+    uint32_t num = 0;
+    pkt >> num;
+    EXPECT_EQ(num, 1U);
+    WindowInfo readInfo {};
+    UnpackWindowInfoForTest(pkt, readInfo);
+    int32_t byteCount = -1;
+    uint32_t uiExtentionWindowInfoNum = 1;
+    bool rectChangeBySystem = true;
+    pkt >> byteCount >> uiExtentionWindowInfoNum >> rectChangeBySystem;
+    EXPECT_EQ(readInfo.id, 9);
+    EXPECT_EQ(readInfo.agentPid, 88);
+    ASSERT_EQ(readInfo.dragDisabledAreas.size(), 1U);
+    EXPECT_FLOAT_EQ(readInfo.scaleByWindow, 1.75f);
+    EXPECT_EQ(byteCount, 0);
+    EXPECT_EQ(uiExtentionWindowInfoNum, 0U);
+    EXPECT_FALSE(rectChangeBySystem);
+    EXPECT_EQ(pkt.rPos_, pkt.wPos_);
+    EXPECT_FALSE(pkt.ChkRWError());
+}
+
+/**
+ * @tc.name: InputManagerImplTest_PackUiExtentionWindowInfo_ScaleByWindow_001
+ * @tc.desc: Test PackUiExtentionWindowInfo serializes scaleByWindow after dragDisabledAreas
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerImplTest, InputManagerImplTest_PackUiExtentionWindowInfo_ScaleByWindow_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    NetPacket pkt(MmiMessageId::INVALID);
+    WindowInfo windowInfo {};
+    windowInfo.id = 21;
+    windowInfo.agentPid = 31;
+    windowInfo.dragDisabledAreas.push_back({5, 6, 7, 8});
+    windowInfo.scaleByWindow = 0.5f;
+    std::vector<WindowInfo> windowsInfo;
+    windowsInfo.push_back(windowInfo);
+    InputManagerImpl inputManagerImpl;
+    int32_t result = inputManagerImpl.PackUiExtentionWindowInfo(windowsInfo, pkt);
+    EXPECT_EQ(result, RET_OK);
+    EXPECT_FALSE(pkt.ChkRWError());
+    WindowInfo readInfo {};
+    UnpackUiExtentionWindowInfoForTest(pkt, readInfo);
+    EXPECT_EQ(readInfo.id, 21);
+    EXPECT_EQ(readInfo.agentPid, 31);
+    ASSERT_EQ(readInfo.dragDisabledAreas.size(), 1U);
+    EXPECT_FLOAT_EQ(readInfo.scaleByWindow, 0.5f);
+    EXPECT_EQ(pkt.rPos_, pkt.wPos_);
+    EXPECT_FALSE(pkt.ChkRWError());
+}
+
 /**
  * @tc.name: InputManagerImplTest_GetExternalObject_001
  * @tc.desc: Test GetExternalObject

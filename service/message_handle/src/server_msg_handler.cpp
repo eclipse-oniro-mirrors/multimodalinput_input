@@ -1003,7 +1003,7 @@ int32_t ServerMsgHandler::OnUiExtentionWindowInfo(NetPacket &pkt, WindowInfo& in
             >> extensionInfo.privacyUIFlag >> extensionInfo.rectChangeBySystem
             >> extensionInfo.isSkipSelfWhenShowOnVirtualScreen
             >> extensionInfo.windowNameType >> extensionInfo.agentPid
-            >> extensionInfo.dragDisabledAreas;
+            >> extensionInfo.dragDisabledAreas >> extensionInfo.scaleByWindow;
         CHKRWER(pkt, RET_ERR);
         info.uiExtentionWindowInfo.push_back(extensionInfo);
     }
@@ -1125,7 +1125,7 @@ int32_t ServerMsgHandler::OnWindowGroupInfo(SessionPtr sess, NetPacket &pkt)
             >> info.displayId >> info.groupId >> info.zOrder >> info.pointerChangeAreas >> info.transform
             >> info.windowInputType >> info.privacyMode >> info.windowType
             >> info.isSkipSelfWhenShowOnVirtualScreen >> info.windowNameType
-            >> info.agentPid >> info.dragDisabledAreas >> pixelMapByteCount;
+            >> info.agentPid >> info.dragDisabledAreas >> info.scaleByWindow >> pixelMapByteCount;
         CHKRWER(pkt, RET_ERR);
         if (pixelMapByteCount == 0) {
             WIN_MGR->RemovePixelMapData(info.id);
@@ -1279,7 +1279,7 @@ int32_t ServerMsgHandler::ReadWindowsInfo(NetPacket &pkt, DisplayGroupInfo &disp
                 >> info.displayId >> info.groupId >> info.zOrder >> info.pointerChangeAreas >> info.transform
                 >> info.windowInputType >> info.privacyMode >> info.windowType
                 >> info.isSkipSelfWhenShowOnVirtualScreen >> info.windowNameType >> info.agentPid
-                >> info.dragDisabledAreas >> byteCount;
+                >> info.dragDisabledAreas >> info.scaleByWindow >> byteCount;
             CHKRWER(pkt, RET_ERR);
             if (byteCount == 0) {
                 WIN_MGR->RemovePixelMapData(info.id);

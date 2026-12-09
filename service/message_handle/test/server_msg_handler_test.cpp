@@ -1766,6 +1766,42 @@ HWTEST_F(ServerMsgHandlerTest, ServerMsgHandlerTest_OnUiExtentionWindowInfo_001,
 }
 
 /**
+@tc.name: ServerMsgHandlerTest_OnUiExtentionWindowInfo_ScaleByWindow_001
+@tc.desc: Test OnUiExtentionWindowInfo reads scaleByWindow after dragDisabledAreas
+@tc.type: FUNC
+@tc.require:
+*/
+HWTEST_F(ServerMsgHandlerTest, ServerMsgHandlerTest_OnUiExtentionWindowInfo_ScaleByWindow_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    ServerMsgHandler handler;
+    NetPacket pkt(MmiMessageId::INVALID);
+    uint32_t num = 1;
+    WindowInfo extensionInfo {};
+    extensionInfo.id = 11;
+    extensionInfo.agentPid = 22;
+    extensionInfo.dragDisabledAreas.push_back({1, 2, 3, 4});
+    extensionInfo.scaleByWindow = 2.5f;
+    pkt << num << extensionInfo.id << extensionInfo.pid << extensionInfo.uid << extensionInfo.area
+        << extensionInfo.defaultHotAreas << extensionInfo.pointerHotAreas << extensionInfo.agentWindowId
+        << extensionInfo.flags << extensionInfo.action << extensionInfo.displayId << extensionInfo.groupId
+        << extensionInfo.zOrder << extensionInfo.pointerChangeAreas << extensionInfo.transform
+        << extensionInfo.windowInputType << extensionInfo.privacyMode << extensionInfo.windowType
+        << extensionInfo.privacyUIFlag << extensionInfo.rectChangeBySystem
+        << extensionInfo.isSkipSelfWhenShowOnVirtualScreen
+        << extensionInfo.windowNameType << extensionInfo.agentPid
+        << extensionInfo.dragDisabledAreas << extensionInfo.scaleByWindow;
+    WindowInfo info;
+    int32_t ret = handler.OnUiExtentionWindowInfo(pkt, info);
+    EXPECT_EQ(ret, RET_OK);
+    ASSERT_EQ(info.uiExtentionWindowInfo.size(), 1U);
+    EXPECT_EQ(info.uiExtentionWindowInfo[0].id, 11);
+    EXPECT_EQ(info.uiExtentionWindowInfo[0].agentPid, 22);
+    ASSERT_EQ(info.uiExtentionWindowInfo[0].dragDisabledAreas.size(), 1U);
+    EXPECT_FLOAT_EQ(info.uiExtentionWindowInfo[0].scaleByWindow, 2.5f);
+}
+
+/**
  * @tc.name: ServerMsgHandlerTest_OnRemoveInputHandler_001
  * @tc.desc: Test the function OnRemoveInputHandler
  * @tc.type: FUNC
@@ -3830,7 +3866,7 @@ HWTEST_F(ServerMsgHandlerTest, ServerMsgHandlerTest_ReadWindowsInfo_002, TestSiz
 
 /**
 @tc.name: ServerMsgHandlerTest_ReadWindowsInfo_003
-@tc.desc: Test ReadWindowsInfo
+@tc.desc: Test ReadWindowsInfo reads scaleByWindow after dragDisabledAreas
 @tc.type: FUNC
 @tc.require:
 */
@@ -3845,7 +3881,11 @@ HWTEST_F(ServerMsgHandlerTest, ServerMsgHandlerTest_ReadWindowsInfo_003, TestSiz
     };
     MmiMessageId idMsg = MmiMessageId::INVALID;
     NetPacket pkt(idMsg);
-    WindowInfo info;
+    WindowInfo info {};
+    info.id = 5;
+    info.agentPid = 6;
+    info.dragDisabledAreas.push_back({10, 20, 30, 40});
+    info.scaleByWindow = 1.75f;
     uint32_t num = 1;
     uint32_t windowsNum = 0;
     int32_t byteCount = 0;
@@ -3853,9 +3893,16 @@ HWTEST_F(ServerMsgHandlerTest, ServerMsgHandlerTest_ReadWindowsInfo_003, TestSiz
         << info.agentWindowId << info.flags << info.action << info.displayId << info.groupId << info.zOrder
         << info.pointerChangeAreas << info.transform << info.windowInputType << info.privacyMode << info.windowType
         << info.isSkipSelfWhenShowOnVirtualScreen << info.windowNameType << info.agentPid
-        << info.dragDisabledAreas << byteCount
+        << info.dragDisabledAreas << info.scaleByWindow << byteCount
         << windowsNum << info.rectChangeBySystem;
     EXPECT_EQ(handler.ReadWindowsInfo(pkt, displayGroupInfo, oldDisplayGroupInfo), RET_OK);
+    ASSERT_EQ(displayGroupInfo.windowsInfo.size(), 1U);
+    EXPECT_EQ(displayGroupInfo.windowsInfo[0].id, 5);
+    EXPECT_EQ(displayGroupInfo.windowsInfo[0].agentPid, 6);
+    ASSERT_EQ(displayGroupInfo.windowsInfo[0].dragDisabledAreas.size(), 1U);
+    EXPECT_FLOAT_EQ(displayGroupInfo.windowsInfo[0].scaleByWindow, 1.75f);
+    ASSERT_EQ(oldDisplayGroupInfo.windowsInfo.size(), 1U);
+    EXPECT_FLOAT_EQ(oldDisplayGroupInfo.windowsInfo[0].scaleByWindow, 1.75f);
 }
 
 /**

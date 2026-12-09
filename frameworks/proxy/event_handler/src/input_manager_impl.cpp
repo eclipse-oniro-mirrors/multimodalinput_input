@@ -831,7 +831,7 @@ int32_t InputManagerImpl::PackWindowGroupInfo(NetPacket &pkt)
             << item.displayId << item.groupId << item.zOrder << item.pointerChangeAreas
             << item.transform << item.windowInputType << item.privacyMode
             << item.windowType << item.isSkipSelfWhenShowOnVirtualScreen << item.windowNameType << item.agentPid
-            << item.dragDisabledAreas;
+            << item.dragDisabledAreas << item.scaleByWindow;
 
         if (item.pixelMap != nullptr) {
             OHOS::Media::PixelMap* pixelMapPtr = static_cast<OHOS::Media::PixelMap*>(item.pixelMap);
@@ -888,7 +888,7 @@ int32_t InputManagerImpl::PackUiExtentionWindowInfo(const std::vector<WindowInfo
             << item.transform << item.windowInputType << item.privacyMode
             << item.windowType << item.privacyUIFlag << item.rectChangeBySystem
             << item.isSkipSelfWhenShowOnVirtualScreen << item.windowNameType << item.agentPid
-            << item.dragDisabledAreas;
+            << item.dragDisabledAreas << item.scaleByWindow;
     }
     if (pkt.ChkRWError()) {
         MMI_HILOGE("Packet write windows data failed");
@@ -969,7 +969,7 @@ int32_t InputManagerImpl::PackWindowInfo(NetPacket &pkt,
             << item.displayId << item.groupId << item.zOrder << item.pointerChangeAreas << item.transform
             << item.windowInputType << item.privacyMode << item.windowType
             << item.isSkipSelfWhenShowOnVirtualScreen << item.windowNameType
-            << item.agentPid << item.dragDisabledAreas;
+            << item.agentPid << item.dragDisabledAreas << item.scaleByWindow;
 
         if (item.pixelMap == nullptr) {
             pkt << byteCount;
