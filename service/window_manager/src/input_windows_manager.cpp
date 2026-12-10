@@ -315,7 +315,7 @@ void InputWindowsManager::ReissueCancelTouchEvent(std::shared_ptr<PointerEvent> 
         tPointerEvent->SetPointerId(pointerId);
         bool isDragging = extraData_.appended && extraData_.sourceType == PointerEvent::SOURCE_TYPE_TOUCHSCREEN &&
             (item.GetToolType() == PointerEvent::TOOL_TYPE_FINGER && extraData_.pointerId == pointerId) &&
-            IsSameDragUser(pointerEvent->GetTargetDisplayId());
+            IsSameDragUser(pointerEvent->GetTargetDisplayId()) && pointerEvent->GetTargetDisplayId() == extraData_.displayId;
         if (isDragging) {
             tPointerEvent->SetPointerAction(PointerEvent::POINTER_ACTION_PULL_CANCEL);
         } else {
@@ -3719,7 +3719,8 @@ void InputWindowsManager::TriggerTouchUpOnInvalidAreaEntry(int32_t pointerId)
         int32_t action = PointerEvent::POINTER_ACTION_UP;
         bool isDragging = extraData_.appended && extraData_.sourceType == PointerEvent::SOURCE_TYPE_TOUCHSCREEN &&
                           (item.GetToolType() == PointerEvent::TOOL_TYPE_FINGER && extraData_.pointerId == pointerId) &&
-                          IsSameDragUser(pointerEvent->GetTargetDisplayId());
+                          IsSameDragUser(pointerEvent->GetTargetDisplayId()) &&
+                          pointerEvent->GetTargetDisplayId() == extraData_.displayId;
         if (isDragging) {
             action = PointerEvent::POINTER_ACTION_PULL_UP;
         }
@@ -6122,7 +6123,8 @@ void InputWindowsManager::DispatchTouchSourceCancel(int32_t pointerId, std::shar
     cancelEvent->SetOriginPointerAction(originAction);
     int32_t cancelAction = PointerEvent::POINTER_ACTION_CANCEL;
     bool isDragging = extraData_.appended && extraData_.sourceType == PointerEvent::SOURCE_TYPE_TOUCHSCREEN &&
-        (pointerItem.GetToolType() == PointerEvent::TOOL_TYPE_FINGER && extraData_.pointerId == pointerId);
+        (pointerItem.GetToolType() == PointerEvent::TOOL_TYPE_FINGER && extraData_.pointerId == pointerId) &&
+        IsSameDragUser(cancelEvent->GetTargetDisplayId()) && cancelEvent->GetTargetDisplayId() == extraData_.displayId;
     if (isDragging) {
         cancelAction = PointerEvent::POINTER_ACTION_PULL_CANCEL;
     }
@@ -6257,7 +6259,8 @@ int32_t InputWindowsManager::UpdateTouchScreenTarget(std::shared_ptr<PointerEven
     bool isFollowFirstTouch = IsFollowFirstTouchWindow(pointerEvent, pointerItem);
     bool isExtraData = extraData_.appended && extraData_.sourceType == PointerEvent::SOURCE_TYPE_TOUCHSCREEN &&
         ((pointerItem.GetToolType() == PointerEvent::TOOL_TYPE_FINGER && extraData_.pointerId == pointerId) ||
-        pointerItem.GetToolType() == PointerEvent::TOOL_TYPE_PEN) && IsSameDragUser(pointerEvent->GetTargetDisplayId());
+        pointerItem.GetToolType() == PointerEvent::TOOL_TYPE_PEN) && IsSameDragUser(pointerEvent->GetTargetDisplayId()) &&
+        pointerEvent->GetTargetDisplayId() == extraData_.displayId;
     for (auto &item : windowsInfo) {
         if (isFollowFirstTouch) {
             if (IsFindFirstTouchFlagWindow(item, pointerEvent)) {
@@ -6595,7 +6598,8 @@ int32_t InputWindowsManager::UpdateTouchScreenTarget(std::shared_ptr<PointerEven
                     ((pointerItem.GetToolType() == PointerEvent::TOOL_TYPE_FINGER &&
                     extraData_.pointerId == pointerId) ||
                     pointerItem.GetToolType() == PointerEvent::TOOL_TYPE_PEN) &&
-                    IsSameDragUser(pointerEvent->GetTargetDisplayId());
+                    IsSameDragUser(pointerEvent->GetTargetDisplayId()) &&
+                    pointerEvent->GetTargetDisplayId() == extraData_.displayId;
                 checkExtraData = checkExtraData ||
                     (pointerEvent->GetPointerAction() == PointerEvent::POINTER_ACTION_PULL_UP);
                 if ((!checkExtraData) && (!(extraData_.appended &&
@@ -6665,7 +6669,8 @@ int32_t InputWindowsManager::UpdateTouchScreenTarget(std::shared_ptr<PointerEven
     }
     bool checkExtraData = extraData_.appended && extraData_.sourceType == PointerEvent::SOURCE_TYPE_TOUCHSCREEN &&
         ((pointerItem.GetToolType() == PointerEvent::TOOL_TYPE_FINGER && extraData_.pointerId == pointerId) ||
-        pointerItem.GetToolType() == PointerEvent::TOOL_TYPE_PEN) && IsSameDragUser(pointerEvent->GetTargetDisplayId());
+        pointerItem.GetToolType() == PointerEvent::TOOL_TYPE_PEN) && IsSameDragUser(pointerEvent->GetTargetDisplayId()) &&
+        pointerEvent->GetTargetDisplayId() == extraData_.displayId;
     checkExtraData = checkExtraData || (pointerEvent->GetPointerAction() == PointerEvent::POINTER_ACTION_PULL_UP);
     pointerAction = pointerEvent->GetPointerAction();
     if ((pointerAction == PointerEvent::POINTER_ACTION_DOWN) && !checkExtraData) {
@@ -6972,7 +6977,8 @@ void InputWindowsManager::UpdateFirstTouchWindowInfos(std::shared_ptr<PointerEve
             return;
         }
         bool checkExtraData = extraData_.appended && extraData_.sourceType == PointerEvent::SOURCE_TYPE_TOUCHSCREEN &&
-            (extraData_.pointerId % SIMULATE_POINTERID_REMAINDER) == FIRST_TOUCH;
+            (extraData_.pointerId % SIMULATE_POINTERID_REMAINDER) == FIRST_TOUCH &&
+            IsSameDragUser(pointerEvent->GetTargetDisplayId()) && pointerEvent->GetTargetDisplayId() == extraData_.displayId;
         if (checkExtraData) {
             auto& firstInfo2 = TouchFirstTouchInfos()[deviceId];
             firstInfo2.displayId = touchWindow->displayId;
@@ -8313,6 +8319,7 @@ int32_t InputWindowsManager::AppendExtraData(const ExtraData& extraData)
     extraData_.eventId = extraData.eventId;
     extraData_.drawCursor = extraData.drawCursor;
     extraData_.userId = extraData.userId;
+    extraData_.displayId = extraData.displayId;
     if (!extraData_.appended) {
         activeDragToolType_ = -1;
     }
@@ -8337,6 +8344,7 @@ void InputWindowsManager::ClearExtraData()
     extraData_.eventId = -1;
     extraData_.drawCursor = false;
     extraData_.userId = -1;
+    extraData_.displayId = -1;
     activeDragToolType_ = -1;
 }
 
@@ -9676,7 +9684,7 @@ void InputWindowsManager::CancelAllTouches(std::shared_ptr<PointerEvent> event, 
         int32_t action = PointerEvent::POINTER_ACTION_CANCEL;
         bool isDragging = extraData_.appended && extraData_.sourceType == PointerEvent::SOURCE_TYPE_TOUCHSCREEN &&
                           (item.GetToolType() == PointerEvent::TOOL_TYPE_FINGER && extraData_.pointerId == pointerId) &&
-                          IsSameDragUser(event->GetTargetDisplayId());
+                          IsSameDragUser(event->GetTargetDisplayId()) && event->GetTargetDisplayId() == extraData_.displayId;
         if (isDragging) {
             action = PointerEvent::POINTER_ACTION_PULL_CANCEL;
         }
