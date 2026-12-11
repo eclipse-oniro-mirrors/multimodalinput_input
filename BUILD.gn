@@ -221,7 +221,7 @@ group("mmi_tests") {
     "frameworks/proxy/event_handler/test:InputActiveSubscribeManagerTest",
     "frameworks/proxy/event_handler/test:InputEventHookHandlerTest",
     "frameworks/proxy/events/test:FrameworkEventTests",
-    "libudev:test",
+    "libudev/test:test",
     "service:AccountManagerTest",
     "service:ApplicationStateObserverTest",
     "service:ConnectManagerProxyEXTest",
