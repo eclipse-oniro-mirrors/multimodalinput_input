@@ -26,9 +26,6 @@
 #include "nap_process.h"
 #include "switch_subscriber_handler.h"
 #include "uds_server.h"
-#ifdef OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
-#include "account_manager.h"
-#endif // OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
 
 #undef MMI_LOG_TAG
 #define MMI_LOG_TAG "KeyGestureManagerTest"
@@ -1831,6 +1828,7 @@ HWTEST_F(KeyGestureManagerTest, KeyGesture_NotifyHandlers_Empty_01, TestSize.Lev
     myKeyGesture->NotifyHandlers(keyEvent);
     EXPECT_TRUE(myKeyGesture->handlers_.empty());
 }
+
 #ifdef OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
 namespace {
 std::shared_ptr<KeyEvent> MakeVolumeKeyEvent(int32_t keyCode, bool withVolumeUp)
@@ -1853,24 +1851,8 @@ std::shared_ptr<KeyEvent> MakeVolumeKeyEvent(int32_t keyCode, bool withVolumeUp)
     keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
     return keyEvent;
 }
-
-// In the UT environment the datashare is unavailable, so the cached account setting
-// keeps its default value (accShortcutEnabled_ = false) and the screen is treated as
-// locked (isScreenLocked_ defaults to true), which makes IsWorking() return false.
-// Unlock the screen via the public setter and enable the shortcut switch on the
-// cached account setting (precedent: account_manager_test.cpp) so that the built-in
-// fallback path is reachable.
-void PrepareAccShortcutWorking()
-{
-    DISPLAY_MONITOR->SetScreenLocked(false);
-    ACCOUNT_MGR->GetCurrentAccountSetting();
-    auto iter = ACCOUNT_MGR->accounts_.find(ACCOUNT_MGR->currentAccountId_);
-    if (iter != ACCOUNT_MGR->accounts_.end()) {
-        iter->second->accShortcutEnabled_ = true;
-    }
-}
 } // namespace
-
+ 
 /**
  * @tc.name: PullUpAccessibility_Intercept_BuiltIn_001
  * @tc.desc: No subscriber, combination recognized, built-in SA launch timer starts and not consumed
@@ -1881,21 +1863,20 @@ HWTEST_F(KeyGestureManagerTest, PullUpAccessibility_Intercept_BuiltIn_001, TestS
 {
     CALL_TEST_DEBUG;
     DISPLAY_MONITOR->screenStatus_ = EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_ON;
-    PrepareAccShortcutWorking();
     KeyGestureManager::PullUpAccessibility pullUpAccessibility;
     auto downEvent = MakeVolumeKeyEvent(KeyEvent::KEYCODE_VOLUME_DOWN, false);
     ASSERT_NE(downEvent, nullptr);
     EXPECT_FALSE(pullUpAccessibility.Intercept(downEvent));
-
+ 
     auto comboEvent = MakeVolumeKeyEvent(KeyEvent::KEYCODE_VOLUME_DOWN, true);
     ASSERT_NE(comboEvent, nullptr);
     bool ret = pullUpAccessibility.Intercept(comboEvent);
     EXPECT_FALSE(ret);
-    EXPECT_GE(pullUpAccessibility.builtInTimerId_, 0);
-    pullUpAccessibility.CancelBuiltInTimer();
-    EXPECT_EQ(pullUpAccessibility.builtInTimerId_, -1);
+    EXPECT_GE(pullUpAccessibility.builtInHandler_.timerId_, 0);
+    pullUpAccessibility.builtInHandler_.ResetTimer();
+    EXPECT_EQ(pullUpAccessibility.builtInHandler_.timerId_, -1);
 }
-
+ 
 /**
  * @tc.name: PullUpAccessibility_Intercept_BuiltIn_002
  * @tc.desc: Built-in SA launch timer is cancelled when volume key released
@@ -1906,25 +1887,24 @@ HWTEST_F(KeyGestureManagerTest, PullUpAccessibility_Intercept_BuiltIn_002, TestS
 {
     CALL_TEST_DEBUG;
     DISPLAY_MONITOR->screenStatus_ = EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_ON;
-    PrepareAccShortcutWorking();
     KeyGestureManager::PullUpAccessibility pullUpAccessibility;
     auto downEvent = MakeVolumeKeyEvent(KeyEvent::KEYCODE_VOLUME_DOWN, false);
     ASSERT_NE(downEvent, nullptr);
     EXPECT_FALSE(pullUpAccessibility.Intercept(downEvent));
-
+ 
     auto comboEvent = MakeVolumeKeyEvent(KeyEvent::KEYCODE_VOLUME_DOWN, true);
     ASSERT_NE(comboEvent, nullptr);
     EXPECT_FALSE(pullUpAccessibility.Intercept(comboEvent));
-    ASSERT_GE(pullUpAccessibility.builtInTimerId_, 0);
-
+    ASSERT_GE(pullUpAccessibility.builtInHandler_.timerId_, 0);
+ 
     auto upEvent = KeyEvent::Create();
     ASSERT_NE(upEvent, nullptr);
     upEvent->SetKeyCode(KeyEvent::KEYCODE_VOLUME_DOWN);
     upEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
     EXPECT_FALSE(pullUpAccessibility.Intercept(upEvent));
-    EXPECT_EQ(pullUpAccessibility.builtInTimerId_, -1);
+    EXPECT_EQ(pullUpAccessibility.builtInHandler_.timerId_, -1);
 }
-
+ 
 /**
  * @tc.name: PullUpAccessibility_Intercept_BuiltIn_003
  * @tc.desc: With subscriber registered, built-in SA launch timer is not started
@@ -1935,22 +1915,21 @@ HWTEST_F(KeyGestureManagerTest, PullUpAccessibility_Intercept_BuiltIn_003, TestS
 {
     CALL_TEST_DEBUG;
     DISPLAY_MONITOR->screenStatus_ = EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_ON;
-    PrepareAccShortcutWorking();
     KeyGestureManager::PullUpAccessibility pullUpAccessibility;
     std::function<void(std::shared_ptr<KeyEvent>)> callback;
     int32_t id = pullUpAccessibility.AddHandler(10, 500, callback);
     EXPECT_GT(id, 0);
-
+ 
     auto downEvent = MakeVolumeKeyEvent(KeyEvent::KEYCODE_VOLUME_DOWN, false);
     ASSERT_NE(downEvent, nullptr);
     EXPECT_FALSE(pullUpAccessibility.Intercept(downEvent));
-
+ 
     auto comboEvent = MakeVolumeKeyEvent(KeyEvent::KEYCODE_VOLUME_DOWN, true);
     ASSERT_NE(comboEvent, nullptr);
     EXPECT_TRUE(pullUpAccessibility.Intercept(comboEvent));
-    EXPECT_EQ(pullUpAccessibility.builtInTimerId_, -1);
+    EXPECT_EQ(pullUpAccessibility.builtInHandler_.timerId_, -1);
 }
-
+ 
 /**
  * @tc.name: PullUpAccessibility_Intercept_BuiltIn_004
  * @tc.desc: Screen off, built-in SA launch timer is not started
@@ -1965,13 +1944,12 @@ HWTEST_F(KeyGestureManagerTest, PullUpAccessibility_Intercept_BuiltIn_004, TestS
     auto downEvent = MakeVolumeKeyEvent(KeyEvent::KEYCODE_VOLUME_DOWN, false);
     ASSERT_NE(downEvent, nullptr);
     EXPECT_FALSE(pullUpAccessibility.Intercept(downEvent));
-
+ 
     auto comboEvent = MakeVolumeKeyEvent(KeyEvent::KEYCODE_VOLUME_DOWN, true);
     ASSERT_NE(comboEvent, nullptr);
     EXPECT_FALSE(pullUpAccessibility.Intercept(comboEvent));
-    EXPECT_EQ(pullUpAccessibility.builtInTimerId_, -1);
+    EXPECT_EQ(pullUpAccessibility.builtInHandler_.timerId_, -1);
 }
 #endif // OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
-
 } // namespace MMI
 } // namespace OHOS

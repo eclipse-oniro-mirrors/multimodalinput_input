@@ -14,124 +14,98 @@
  */
 
 #include "sa_load_manager.h"
-
+ 
 #ifdef OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
+#include "ffrt.h"
 #include "iservice_registry.h"
 #include "mmi_log.h"
 #include "system_ability_definition.h"
-#include "timer_manager.h"
-
+ 
 #undef MMI_LOG_DOMAIN
 #define MMI_LOG_DOMAIN MMI_LOG_HANDLER
 #undef MMI_LOG_TAG
 #define MMI_LOG_TAG "SaLoadManager"
-
+ 
 namespace OHOS {
 namespace MMI {
 namespace {
-constexpr int32_t REPEAT_ONCE { 1 };
-constexpr int32_t LOAD_SA_FAIL { -1 };
-// Acc manager SA id, aligned with the samgr system ability definition.
-constexpr int32_t ACC_MANAGER_SERVICE_ID { 801 };
-const std::string POST_TASK_NAME { "SaLoadManager" };
+constexpr int32_t LOAD_REQUEST_ACCEPTED { 0 };
+ 
+const char* SaName(int32_t saId)
+{
+    switch (saId) {
+        case AUDIO_POLICY_SERVICE_ID:
+            return "audio_server";
+        case ACCESSIBILITY_MANAGER_SERVICE_ID:
+            return "accessibility";
+        default:
+            return "unknown SA";
+    }
+}
 } // namespace
-
+ 
 SaLoadManager& SaLoadManager::GetInstance()
 {
     static SaLoadManager instance;
     return instance;
 }
-
-SaLoadManager::SaLoadManager()
-{
-    checkSaPresentFunc_ = [](int32_t saId) {
-        auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-        if (samgr == nullptr) {
-            MMI_HILOGE("[SaLoadManager] Get samgr fail");
-            return false;
-        }
-        return samgr->CheckSystemAbility(saId) != nullptr;
-    };
-    loadSaFunc_ = [](int32_t saId, const sptr<ISystemAbilityLoadCallback>& callback) {
-        auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-        if (samgr == nullptr) {
-            MMI_HILOGE("[SaLoadManager] Get samgr fail");
-            return LOAD_SA_FAIL;
-        }
-        return samgr->LoadSystemAbility(saId, callback);
-    };
-    postTaskFunc_ = [](std::function<void()> task) {
-        // Post the load action out of the key dispatch path.
-        // Timer manager clamps interval to its minimum, the task runs on next timer loop.
-        int32_t timerId = TimerMgr->AddTimer(0, REPEAT_ONCE, task, POST_TASK_NAME);
-        if (timerId < 0) {
-            MMI_HILOGE("[SaLoadManager] Post load task fail");
-        }
-    };
-}
-
+ 
+SaLoadManager::SaLoadManager() {}
+ 
 void SaLoadManager::OnVolumeKeyDown()
 {
     MMI_HILOGI("[SaLoadManager] Volume key down, check audio SA");
-    postTaskFunc_([this]() {
-        LoadSa(AUDIO_POLICY_SERVICE_ID);
-    });
+    LoadSa(AUDIO_POLICY_SERVICE_ID);
 }
-
+ 
 void SaLoadManager::OnAccessibilityComboTimeout()
 {
-    MMI_HILOGI("[SaLoadManager] Acc combination timeout, check Acc SA");
-    postTaskFunc_([this]() {
-        LoadSa(ACC_MANAGER_SERVICE_ID);
-    });
+    MMI_HILOGI("[SaLoadManager] accessibility combination long-press timeout");
+    LoadSa(ACCESSIBILITY_MANAGER_SERVICE_ID);
 }
-
+ 
 void SaLoadManager::LoadSa(int32_t saId)
 {
-    std::lock_guard<std::mutex> lock(mtx_);
-    if (loadingSaIds_.find(saId) != loadingSaIds_.end()) {
-        MMI_HILOGI("[SaLoadManager] SA %{public}d is being loaded, skip", saId);
-        return;
-    }
-    if (checkSaPresentFunc_(saId)) {
-        MMI_HILOGI("[SaLoadManager] SA %{public}d already present", saId);
-        return;
-    }
-    MMI_HILOGI("[SaLoadManager] SA %{public}d absent, start to load", saId);
-    loadingSaIds_.insert(saId);
-    sptr<ISystemAbilityLoadCallback> callback = new (std::nothrow) SaLoadCallback();
-    if (callback == nullptr) {
-        MMI_HILOGE("[SaLoadManager] New load callback fail");
-        loadingSaIds_.erase(saId);
-        return;
-    }
-    int32_t ret = loadSaFunc_(saId, callback);
-    constexpr int32_t LOAD_REQUEST_ACCEPTED { 0 };
-    if (ret != LOAD_REQUEST_ACCEPTED) {
-        MMI_HILOGE("[SaLoadManager] Load SA %{public}d fail, ret:%{public}d", saId, ret);
-        loadingSaIds_.erase(saId);
-        return;
-    }
-    MMI_HILOGI("[SaLoadManager] Load SA %{public}d request accepted", saId);
+    ffrt::submit([saId]() {
+        auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+        if (samgr == nullptr) {
+            MMI_HILOGE("[SaLoadManager] Get samgr fail");
+            return;
+        }
+        if (samgr->CheckSystemAbility(saId) != nullptr) {
+            MMI_HILOGI("[SaLoadManager] %{public}s (SA: %{public}d) already present",
+                SaName(saId), saId);
+            return;
+        }
+        MMI_HILOGI("[SaLoadManager] %{public}s (SA: %{public}d) absent, start to load",
+            SaName(saId), saId);
+        sptr<ISystemAbilityLoadCallback> callback = new (std::nothrow) SaLoadCallback();
+        if (callback == nullptr) {
+            MMI_HILOGE("[SaLoadManager] New load callback fail");
+            return;
+        }
+        int32_t ret = samgr->LoadSystemAbility(saId, callback);
+        if (ret != LOAD_REQUEST_ACCEPTED) {
+            MMI_HILOGE("[SaLoadManager] Load %{public}s (SA: %{public}d) fail, ret:%{public}d",
+                SaName(saId), saId, ret);
+            return;
+        }
+        MMI_HILOGI("[SaLoadManager] Load %{public}s (SA: %{public}d) request accepted",
+            SaName(saId), saId);
+    });
 }
-
-void SaLoadManager::ClearLoading(int32_t saId)
-{
-    std::lock_guard<std::mutex> lock(mtx_);
-    loadingSaIds_.erase(saId);
-}
-
+ 
 void SaLoadManager::SaLoadCallback::OnLoadSystemAbilitySuccess(int32_t systemAbilityId,
     const sptr<IRemoteObject>& remoteObject)
 {
-    MMI_HILOGI("[SaLoadManager] Load SA %{public}d success", systemAbilityId);
-    SaLoadManager::GetInstance().ClearLoading(systemAbilityId);
+    MMI_HILOGI("[SaLoadManager] Load %{public}s (SA: %{public}d) pulled up successfully",
+        SaName(systemAbilityId), systemAbilityId);
 }
-
+ 
 void SaLoadManager::SaLoadCallback::OnLoadSystemAbilityFail(int32_t systemAbilityId, int32_t errCode)
 {
-    MMI_HILOGI("[SaLoadManager] Load SA %{public}d fail, errCode:%{public}d", systemAbilityId, errCode);
-    SaLoadManager::GetInstance().ClearLoading(systemAbilityId);
+    MMI_HILOGI("[SaLoadManager] Load %{public}s (SA: %{public}d) fail, errCode:%{public}d",
+        SaName(systemAbilityId), systemAbilityId, errCode);
 }
 } // namespace MMI
 } // namespace OHOS

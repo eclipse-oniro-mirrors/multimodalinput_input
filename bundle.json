@@ -55,7 +55,8 @@
       "input_feature_pen",
       "input_feature_touch_gesture",
       "input_feature_universal_drag_enable",
-      "input_feature_triple_finger_snapshot"
+      "input_feature_triple_finger_snapshot",
+      "input_feature_sa_launch_on_demand"
     ],
     "adapted_system_type": [
       "standard"

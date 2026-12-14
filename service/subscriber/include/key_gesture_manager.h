@@ -153,14 +153,12 @@ private:
         void OnTriggerAll(std::shared_ptr<KeyEvent> keyEvent) override;
 #ifdef OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
         bool Intercept(std::shared_ptr<KeyEvent> keyEvent) override;
-
+ 
     private:
-        void StartBuiltInTimer(std::shared_ptr<KeyEvent> keyEvent);
-        void CancelBuiltInTimer();
-        void OnBuiltInTimer();
-
-        int32_t builtInTimerId_ { -1 };
-        std::shared_ptr<KeyEvent> builtInKeyEvent_ { nullptr };
+        // Built-in long-press timer for pulling up the Acc SA when no
+        // subscriber exists (e.g. the Acc SA was killed). Reuses the
+        // Handler timer path (Trigger -> AddTimer -> Run).
+        Handler builtInHandler_;
 #endif // OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
     };
 

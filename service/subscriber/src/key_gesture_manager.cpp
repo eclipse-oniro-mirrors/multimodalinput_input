@@ -419,6 +419,13 @@ void KeyGestureManager::LongPressCombinationKey::TriggerAll(std::shared_ptr<KeyE
 
 KeyGestureManager::PullUpAccessibility::PullUpAccessibility()
     : LongPressCombinationKey(std::set({ KeyEvent::KEYCODE_VOLUME_DOWN, KeyEvent::KEYCODE_VOLUME_UP }))
+#ifdef OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
+    , builtInHandler_(INVALID_ENTITY_ID, INVALID_ENTITY_ID, COMBINATION_KEY_TIMEOUT,
+        [this](std::shared_ptr<KeyEvent>) {
+            MMI_HILOGI("[PullUpAccessibility] Built-in long-press timeout, pull up Acc SA");
+            SA_LOAD_MGR.OnAccessibilityComboTimeout();
+        })
+#endif // OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
 {}
 
 bool KeyGestureManager::PullUpAccessibility::IsWorking()
@@ -460,75 +467,19 @@ bool KeyGestureManager::PullUpAccessibility::Intercept(std::shared_ptr<KeyEvent>
     if (keyEvent == nullptr) {
         return false;
     }
-    bool isUpOrCancel = ((keyEvent->GetKeyAction() == KeyEvent::KEY_ACTION_UP) ||
-        (keyEvent->GetKeyAction() == KeyEvent::KEY_ACTION_CANCEL));
-    bool isVolumeKey = ((keyEvent->GetKeyCode() == KeyEvent::KEYCODE_VOLUME_DOWN) ||
-        (keyEvent->GetKeyCode() == KeyEvent::KEYCODE_VOLUME_UP));
-    if (isUpOrCancel && isVolumeKey) {
-        CancelBuiltInTimer();
-    }
     bool ret = LongPressCombinationKey::Intercept(keyEvent);
-    if (ret || (keyEvent->GetKeyAction() != KeyEvent::KEY_ACTION_DOWN)) {
+    if (keys_.find(keyEvent->GetKeyCode()) == keys_.end()) {
         return ret;
     }
-    // Built-in fallback: no subscriber for the combination key (e.g. the Acc SA
-    // was killed), start the built-in timer to pull up the SA after long-press timeout.
-    // The fallback never consumes the key event and never marks the gesture active.
-    if (!isVolumeKey || !handlers_.empty() || !IsWorking()) {
+    if (keyEvent->GetKeyAction() == KeyEvent::KEY_ACTION_DOWN) {
+        if (!ret && IsWorking() && handlers_.empty() && RecognizeGesture(keyEvent)) {
+            builtInHandler_.SetLongPressTime(ACCOUNT_MGR->GetCurrentAccountSetting().GetAccShortcutTimeout());
+            builtInHandler_.Trigger(keyEvent);
+        }
         return ret;
     }
-    if (RecognizeGesture(keyEvent)) {
-        CancelBuiltInTimer();
-        StartBuiltInTimer(keyEvent);
-    }
+    builtInHandler_.ResetTimer();
     return ret;
-}
-
-void KeyGestureManager::PullUpAccessibility::StartBuiltInTimer(std::shared_ptr<KeyEvent> keyEvent)
-{
-    builtInKeyEvent_ = KeyEvent::Clone(keyEvent);
-    int32_t longPressTime = ACCOUNT_MGR->GetCurrentAccountSetting().GetAccShortcutTimeout();
-    builtInTimerId_ = TimerMgr->AddTimer(longPressTime, REPEAT_ONCE,
-        [this]() {
-            builtInTimerId_ = -1;
-            OnBuiltInTimer();
-        }, "PullUpAccessibility");
-    if (builtInTimerId_ < 0) {
-        MMI_HILOGE("[PullUpAccessibility] Built-in AddTimer fail");
-        builtInKeyEvent_ = nullptr;
-        return;
-    }
-    MMI_HILOGI("[PullUpAccessibility] No handler, built-in SA launch timer %{public}dms start",
-        longPressTime);
-}
-
-void KeyGestureManager::PullUpAccessibility::CancelBuiltInTimer()
-{
-    if (builtInTimerId_ >= 0) {
-        TimerMgr->RemoveTimer(builtInTimerId_);
-        builtInTimerId_ = -1;
-    }
-    builtInKeyEvent_ = nullptr;
-}
-
-void KeyGestureManager::PullUpAccessibility::OnBuiltInTimer()
-{
-    std::shared_ptr<KeyEvent> keyEvent = builtInKeyEvent_;
-    builtInKeyEvent_ = nullptr;
-    if (keyEvent == nullptr) {
-        return;
-    }
-    const std::set<int32_t> keys = { KeyEvent::KEYCODE_VOLUME_DOWN, KeyEvent::KEYCODE_VOLUME_UP };
-    bool allPressed = std::all_of(keys.cbegin(), keys.cend(), [keyEvent](auto keyCode) {
-        auto itemOpt = keyEvent->GetKeyItem(keyCode);
-        return (itemOpt && itemOpt->IsPressed());
-    });
-    if (!allPressed) {
-        MMI_HILOGI("[PullUpAccessibility] Built-in timeout, keys not all pressed, skip");
-        return;
-    }
-    MMI_HILOGI("[PullUpAccessibility] Built-in timeout, trigger SA launch");
-    SA_LOAD_MGR.OnAccessibilityComboTimeout();
 }
 #endif // OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
 
