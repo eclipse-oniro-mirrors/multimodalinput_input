@@ -30,14 +30,16 @@ namespace OHOS {
 namespace MMI {
 namespace {
 constexpr int32_t LOAD_REQUEST_ACCEPTED { 0 };
+// Acc manager SA id, aligned with the samgr system ability definition.
+constexpr int32_t ACC_MANAGER_SERVICE_ID { 801 };
  
 const char* SaName(int32_t saId)
 {
     switch (saId) {
         case AUDIO_POLICY_SERVICE_ID:
             return "audio_server";
-        case ACCESSIBILITY_MANAGER_SERVICE_ID:
-            return "accessibility";
+        case ACC_MANAGER_SERVICE_ID:
+            return "Acc";
         default:
             return "unknown SA";
     }
@@ -60,8 +62,8 @@ void SaLoadManager::OnVolumeKeyDown()
  
 void SaLoadManager::OnAccessibilityComboTimeout()
 {
-    MMI_HILOGI("[SaLoadManager] accessibility combination long-press timeout");
-    LoadSa(ACCESSIBILITY_MANAGER_SERVICE_ID);
+    MMI_HILOGI("[SaLoadManager] Acc combination long-press timeout");
+    LoadSa(ACC_MANAGER_SERVICE_ID);
 }
  
 void SaLoadManager::LoadSa(int32_t saId)

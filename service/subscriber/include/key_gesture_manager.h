@@ -135,10 +135,10 @@ private:
         bool UpdateConsumed(std::shared_ptr<KeyEvent> keyEvent);
         bool RecognizeGesture(std::shared_ptr<KeyEvent> keyEvent);
         void TriggerAll(std::shared_ptr<KeyEvent> keyEvent);
+        std::set<int32_t> keys_;
 
     private:
         int64_t firstDownTime_ {};
-        std::set<int32_t> keys_;
         std::set<int32_t> consumedKeys_;
     };
 

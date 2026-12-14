@@ -417,16 +417,20 @@ void KeyGestureManager::LongPressCombinationKey::TriggerAll(std::shared_ptr<KeyE
     TriggerHandlers(keyEvent);
 }
 
+#ifdef OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
+KeyGestureManager::PullUpAccessibility::PullUpAccessibility()
+    : LongPressCombinationKey(std::set({ KeyEvent::KEYCODE_VOLUME_DOWN, KeyEvent::KEYCODE_VOLUME_UP })),
+      builtInHandler_(INVALID_ENTITY_ID, INVALID_ENTITY_ID, COMBINATION_KEY_TIMEOUT,
+          [this](std::shared_ptr<KeyEvent>) {
+              MMI_HILOGI("[PullUpAccessibility] Built-in long-press timeout, pull up Acc SA");
+              SA_LOAD_MGR.OnAccessibilityComboTimeout();
+          })
+{}
+#else
 KeyGestureManager::PullUpAccessibility::PullUpAccessibility()
     : LongPressCombinationKey(std::set({ KeyEvent::KEYCODE_VOLUME_DOWN, KeyEvent::KEYCODE_VOLUME_UP }))
-#ifdef OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
-    , builtInHandler_(INVALID_ENTITY_ID, INVALID_ENTITY_ID, COMBINATION_KEY_TIMEOUT,
-        [this](std::shared_ptr<KeyEvent>) {
-            MMI_HILOGI("[PullUpAccessibility] Built-in long-press timeout, pull up Acc SA");
-            SA_LOAD_MGR.OnAccessibilityComboTimeout();
-        })
-#endif // OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
 {}
+#endif // OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
 
 bool KeyGestureManager::PullUpAccessibility::IsWorking()
 {
