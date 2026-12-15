@@ -24,6 +24,9 @@
 #include "key_monitor_manager.h"
 #endif // OHOS_BUILD_ENABLE_KEY_PRESSED_HANDLER
 #include "timer_manager.h"
+#ifdef OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
+#include "sa_load_manager.h"
+#endif // OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
 
 #undef MMI_LOG_DOMAIN
 #define MMI_LOG_DOMAIN MMI_LOG_HANDLER
@@ -414,9 +417,20 @@ void KeyGestureManager::LongPressCombinationKey::TriggerAll(std::shared_ptr<KeyE
     TriggerHandlers(keyEvent);
 }
 
+#ifdef OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
+KeyGestureManager::PullUpAccessibility::PullUpAccessibility()
+    : LongPressCombinationKey(std::set({ KeyEvent::KEYCODE_VOLUME_DOWN, KeyEvent::KEYCODE_VOLUME_UP })),
+      builtInHandler_(INVALID_ENTITY_ID, INVALID_ENTITY_ID, COMBINATION_KEY_TIMEOUT,
+          [this](std::shared_ptr<KeyEvent>) {
+              MMI_HILOGI("[PullUpAccessibility] Built-in long-press timeout, pull up Acc SA");
+              SA_LOAD_MGR.OnAccessibilityComboTimeout();
+          })
+{}
+#else
 KeyGestureManager::PullUpAccessibility::PullUpAccessibility()
     : LongPressCombinationKey(std::set({ KeyEvent::KEYCODE_VOLUME_DOWN, KeyEvent::KEYCODE_VOLUME_UP }))
 {}
+#endif // OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
 
 bool KeyGestureManager::PullUpAccessibility::IsWorking()
 {
@@ -450,6 +464,28 @@ void KeyGestureManager::PullUpAccessibility::OnTriggerAll(std::shared_ptr<KeyEve
         handler.SetLongPressTime(ACCOUNT_MGR->GetCurrentAccountSetting().GetAccShortcutTimeout());
     }
 }
+
+#ifdef OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
+bool KeyGestureManager::PullUpAccessibility::Intercept(std::shared_ptr<KeyEvent> keyEvent)
+{
+    if (keyEvent == nullptr) {
+        return false;
+    }
+    bool ret = LongPressCombinationKey::Intercept(keyEvent);
+    if (keys_.find(keyEvent->GetKeyCode()) == keys_.end()) {
+        return ret;
+    }
+    if (keyEvent->GetKeyAction() == KeyEvent::KEY_ACTION_DOWN) {
+        if (!ret && IsWorking() && handlers_.empty() && RecognizeGesture(keyEvent)) {
+            builtInHandler_.SetLongPressTime(ACCOUNT_MGR->GetCurrentAccountSetting().GetAccShortcutTimeout());
+            builtInHandler_.Trigger(keyEvent);
+        }
+        return ret;
+    }
+    builtInHandler_.ResetTimer();
+    return ret;
+}
+#endif // OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND
 
 KeyGestureManager::KeyGestureManager()
 {

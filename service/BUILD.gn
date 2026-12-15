@@ -73,6 +73,7 @@ config("libmmi_server_config") {
     "key_command/include",
     "subscriber/include",
     "common/timer_manager/include",
+    "sa_load_manager/include",
     "setting_manager/include",
     "timer_manager/include",
     "permission_helper/include",
@@ -563,6 +564,10 @@ ohos_shared_library("libmmi-server") {
   if (screenlock_manager_enabled) {
     defines += [ "SCREENLOCK_MANAGER_ENABLED" ]
     external_deps += [ "screenlock_mgr:screenlock_client" ]
+  }
+
+  if (input_feature_sa_launch_on_demand) {
+    external_deps += [ "ffrt:libffrt" ]
   }
 
   if (factory) {
@@ -2774,6 +2779,16 @@ ohos_unittest("KeyGestureManagerEXTest") {
     external_deps += [
       "graphic_2d:2d_graphics",
       "graphic_2d:librender_service_client",
+    ]
+  }
+
+  if (input_feature_sa_launch_on_demand) {
+    defines += [ "OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND" ]
+    include_dirs += [ "${mmi_service_path}/sa_load_manager/include" ]
+    sources += [ "${mmi_service_path}/sa_load_manager/src/sa_load_manager.cpp" ]
+    external_deps += [
+      "ffrt:libffrt",
+      "samgr:samgr_proxy",
     ]
   }
 }
