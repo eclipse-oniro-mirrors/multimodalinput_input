@@ -2282,6 +2282,7 @@ void JsInputMonitor::CallJsQueryTouchEventsPromise(uv_work_t *work, int32_t stat
             MMI_HILOGE("The callResult is nullptr");
             napi_get_undefined(cb->env, &callResult);
         }
+        MMI_HISTOGRAM_ERROR("InputKit.inputMonitor.queryTouchEvents.Error", codeMsg.errorCode);
         CHKRV_SCOPE(cb->env, napi_reject_deferred(cb->env, cb->deferred, callResult), REJECT_DEFERRED, scope);
     } else {
         JsQueryTouchEventsResolveDeferred(cb, scope, callResult);
