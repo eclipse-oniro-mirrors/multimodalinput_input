@@ -104,6 +104,22 @@ void EventMonitorHandler::HandleTouchEvent(const std::shared_ptr<PointerEvent> p
 }
 #endif // OHOS_BUILD_ENABLE_TOUCH
 
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+void EventMonitorHandler::HandleAxisEvent(const std::shared_ptr<AxisEvent> axisEvent)
+{
+    if (axisEvent == nullptr) {
+        return;
+    }
+    if (OnHandleEvent(axisEvent)) {
+        return;
+    }
+    if (nextHandler_ == nullptr) {
+        return;
+    }
+    nextHandler_->HandleAxisEvent(axisEvent);
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
+
 bool EventMonitorHandler::CheckHasInputHandler(HandleEventType eventType)
 {
     return monitors_.CheckHasInputHandler(eventType);
@@ -114,7 +130,7 @@ int32_t EventMonitorHandler::AddInputHandler(InputHandlerType handlerType, Handl
 {
     CALL_DEBUG_ENTER;
     CHKPR(callback, RET_ERR);
-    if ((eventType & HANDLE_EVENT_TYPE_ALL) == HANDLE_EVENT_TYPE_NONE) {
+    if ((eventType & (HANDLE_EVENT_TYPE_ALL | HANDLE_EVENT_TYPE_AXIS)) == HANDLE_EVENT_TYPE_NONE) {
         MMI_HILOGE("Invalid event type");
         return RET_ERR;
     }
@@ -128,7 +144,7 @@ int32_t EventMonitorHandler::AddInputHandler(InputHandlerType handlerType,
 {
     CALL_DEBUG_ENTER;
     CHKPR(session, RET_ERR);
-    if ((eventType & HANDLE_EVENT_TYPE_ALL) == HANDLE_EVENT_TYPE_NONE) {
+    if ((eventType & (HANDLE_EVENT_TYPE_ALL | HANDLE_EVENT_TYPE_AXIS)) == HANDLE_EVENT_TYPE_NONE) {
         MMI_HILOGE("Invalid event type");
         return RET_ERR;
     }
@@ -224,6 +240,24 @@ bool EventMonitorHandler::OnHandleEvent(std::shared_ptr<PointerEvent> pointerEve
 }
 #endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
 
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+bool EventMonitorHandler::OnHandleEvent(std::shared_ptr<AxisEvent> axisEvent)
+{
+    if (axisEvent == nullptr) {
+        return false;
+    }
+    if (axisEvent->HasFlag(InputEvent::EVENT_FLAG_NO_MONITOR)) {
+        MMI_HILOGD("This axis event has been tagged as not to be monitored");
+        return false;
+    }
+    if (monitors_.HandleEvent(axisEvent)) {
+        MMI_HILOGD("Axis event was monitor");
+        return true;
+    }
+    return false;
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
+
 #if defined(OHOS_BUILD_ENABLE_POINTER) || defined(OHOS_BUILD_ENABLE_TOUCH)
 bool EventMonitorHandler::CheckTargetWindowSkipMonitor(std::shared_ptr<PointerEvent> pointerEvent)
 {
@@ -281,7 +315,7 @@ bool EventMonitorHandler::SessionHandler::Expect(std::shared_ptr<PointerEvent> p
         return (((eventType_ & HANDLE_EVENT_TYPE_TOUCH_GESTURE) == HANDLE_EVENT_TYPE_TOUCH_GESTURE) &&
             gesture_.IsMatchGesture(pointerEvent->GetPointerAction(), pointerEvent->GetPointerCount()));
     } else {
-        return ((eventType_ & HANDLE_EVENT_TYPE_ALL) == eventType_);
+        return ((eventType_ & (HANDLE_EVENT_TYPE_ALL | HANDLE_EVENT_TYPE_AXIS)) == eventType_);
     }
 }
 
@@ -349,6 +383,20 @@ void EventMonitorHandler::SessionHandler::SendToClient(std::shared_ptr<PointerEv
         SendToClient(pointerEvent, pkt);
     }
 }
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+void EventMonitorHandler::SessionHandler::SendToClient(std::shared_ptr<AxisEvent> axisEvent, NetPacket &pkt) const
+{
+    if (axisEvent == nullptr) {
+        return;
+    }
+    if (session_ == nullptr) {
+        return;
+    }
+    if (!session_->SendMsg(pkt)) {
+        MMI_HILOGE("Send message failed, errCode:%{public}d", MSG_SEND_FAIL);
+    }
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 
 int32_t EventMonitorHandler::MonitorCollection::AddMonitor(const SessionHandler& monitor)
 {
@@ -582,6 +630,39 @@ bool EventMonitorHandler::MonitorCollection::HandleEvent(std::shared_ptr<Pointer
     return false;
 }
 #endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
+
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+bool EventMonitorHandler::MonitorCollection::HandleEvent(std::shared_ptr<AxisEvent> axisEvent)
+{
+    if (axisEvent == nullptr) {
+        return false;
+    }
+    MMI_HILOGD("There are currently %{public}zu monitors", monitors_.size());
+    NetPacket pkt(MmiMessageId::REPORT_AXIS_EVENT);
+    pkt << InputHandlerType::MONITOR << static_cast<uint32_t>(evdev_device_udev_tags::EVDEV_UDEV_TAG_INPUT);
+    if (pkt.ChkRWError()) {
+        MMI_HILOGE("Packet write axis event failed");
+        return false;
+    }
+    if (InputEventDataTransformation::AxisEventToNetPacket(axisEvent, pkt) != RET_OK) {
+        MMI_HILOGE("Packet axis event failed, errCode:%{public}d", STREAM_BUF_WRITE_FAIL);
+        return false;
+    }
+    for (const auto &mon : monitors_) {
+        if ((mon.eventType_ & HANDLE_EVENT_TYPE_AXIS) != HANDLE_EVENT_TYPE_AXIS) {
+            continue;
+        }
+        if (mon.session_) {
+            mon.SendToClient(axisEvent, pkt);
+            continue;
+        }
+        if (mon.callback_) {
+            mon.callback_->OnInputEvent(mon.handlerType_, axisEvent);
+        }
+    }
+    return false;
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 
 bool EventMonitorHandler::MonitorCollection::HasMonitor(SessionPtr session)
 {

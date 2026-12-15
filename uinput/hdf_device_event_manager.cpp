@@ -67,8 +67,13 @@ int32_t main() __attribute__((no_sanitize("cfi")))
 {
     int sleepSeconds = 1;
     sleep(sleepSeconds);
+#ifndef OHOS_BUILD_ENABLE_RAW_EVENT
+    MMI_HILOGI("Legacy mode: initialize HDF input bridge");
     OHOS::MMI::HdfDeviceEventManager iHdfDeviceEventManager;
     iHdfDeviceEventManager.ConnectHDFInit();
+#else
+    MMI_HILOGI("RAW mode: compatibility service only; HDF input bridge disabled");
+#endif
 
     int32_t pid = getpid();
     MMI_HILOGI("Current pid:%{public}d", pid);

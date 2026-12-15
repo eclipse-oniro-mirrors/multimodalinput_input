@@ -34,6 +34,12 @@ public:
     void OnMsgHandler(const UDSClient &client, NetPacket &pkt);
 
 protected:
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    int32_t OnAxisEvent(const UDSClient &client, NetPacket &pkt);
+#if defined(OHOS_BUILD_ENABLE_INTERCEPTOR) || defined(OHOS_BUILD_ENABLE_MONITOR)
+    int32_t ReportAxisEvent(const UDSClient &client, NetPacket &pkt);
+#endif // OHOS_BUILD_ENABLE_INTERCEPTOR || OHOS_BUILD_ENABLE_MONITOR
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
     int32_t OnKeyEvent(const UDSClient &client, NetPacket &pkt);
     int32_t OnKeyMonitor(const UDSClient &client, NetPacket &pkt);

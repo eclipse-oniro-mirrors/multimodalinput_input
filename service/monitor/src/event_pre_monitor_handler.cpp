@@ -71,6 +71,19 @@ void EventPreMonitorHandler::HandleTouchEvent(const std::shared_ptr<PointerEvent
 }
 #endif // OHOS_BUILD_ENABLE_TOUCH
 
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+void EventPreMonitorHandler::HandleAxisEvent(const std::shared_ptr<AxisEvent> axisEvent)
+{
+    if (axisEvent == nullptr) {
+        return;
+    }
+    if (nextHandler_ == nullptr) {
+        return;
+    }
+    nextHandler_->HandleAxisEvent(axisEvent);
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
+
 int32_t EventPreMonitorHandler::AddInputHandler(
     SessionPtr session, int32_t handlerId, HandleEventType eventType, std::vector<int32_t> keys)
 {
@@ -111,6 +124,16 @@ bool EventPreMonitorHandler::OnHandleEvent(std::shared_ptr<KeyEvent> keyEvent)
     return false;
 }
 #endif // OHOS_BUILD_ENABLE_KEYBOARD
+
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+bool EventPreMonitorHandler::MonitorCollection::HandleEvent(std::shared_ptr<AxisEvent> axisEvent)
+{
+    if (axisEvent == nullptr) {
+        return false;
+    }
+    return false;
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 
 void EventPreMonitorHandler::InitSessionLostCallback()
 {

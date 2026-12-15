@@ -52,6 +52,11 @@ public:
         resultValue = true;
         return ERR_OK;
     }
+    ErrCode HandleAxisEvent(const std::shared_ptr<AxisEvent>& event, bool &resultValue) override
+    {
+        resultValue = true;
+        return ERR_OK;
+    }
 };
 
 /**
@@ -480,5 +485,94 @@ HWTEST_F(EventFilterHandlerTest, EventFilterHandlerTest_RemoveInputEventFilter_0
     filterHandler.filters_.emplace_front(filterInfo);
     EXPECT_EQ(filterHandler.RemoveInputEventFilter(filterId, clientPid), RET_OK);
 }
+class LegacyInputFilter final : public IInputEventFilter {
+public:
+    bool OnInputEvent(std::shared_ptr<KeyEvent>) const override
+    {
+        return true;
+    }
+    bool OnInputEvent(std::shared_ptr<PointerEvent>) const override
+    {
+        return true;
+    }
+};
+
+class RawAxisInputFilter final : public IAxisInputEventFilter {
+public:
+    bool OnInputEvent(std::shared_ptr<AxisEvent>) const override
+    {
+        return true;
+    }
+};
+
+class UnsupportedAxisFilter final : public MyEventFilter {
+public:
+    ErrCode HandleAxisEvent(const std::shared_ptr<AxisEvent>& event, bool &resultValue) override
+    {
+        resultValue = true;
+        return RET_ERR;
+    }
+};
+
+/**
+ * @tc.name: EventFilterHandlerTest_LegacyFilterAxisOptIn
+ * @tc.desc: Legacy key/pointer implementations are never called through an Axis vtable slot.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EventFilterHandlerTest, EventFilterHandlerTest_LegacyFilterAxisOptIn, TestSize.Level1)
+{
+    EventFilterService service(std::make_shared<LegacyInputFilter>());
+    bool consumed = true;
+    EXPECT_EQ(service.HandleAxisEvent(AxisEvent::Create(), consumed), RET_OK);
+    EXPECT_FALSE(consumed);
+    EXPECT_EQ(service.HandleKeyEvent(KeyEvent::Create(), consumed), RET_OK);
+    EXPECT_TRUE(consumed);
+    EXPECT_EQ(service.HandlePointerEvent(PointerEvent::Create(), consumed), RET_OK);
+    EXPECT_TRUE(consumed);
+}
+
+/**
+ * @tc.name: EventFilterHandlerTest_SeparateAxisFilter
+ * @tc.desc: A separately registered Axis filter consumes only Axis events.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EventFilterHandlerTest, EventFilterHandlerTest_SeparateAxisFilter, TestSize.Level1)
+{
+    EventFilterService service(std::make_shared<RawAxisInputFilter>());
+    bool consumed = false;
+    EXPECT_EQ(service.HandleAxisEvent(AxisEvent::Create(), consumed), RET_OK);
+    EXPECT_TRUE(consumed);
+    EXPECT_EQ(service.HandleKeyEvent(KeyEvent::Create(), consumed), RET_OK);
+    EXPECT_FALSE(consumed);
+    consumed = true;
+    EXPECT_EQ(service.HandlePointerEvent(PointerEvent::Create(), consumed), RET_OK);
+    EXPECT_FALSE(consumed);
+}
+
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+/**
+ * @tc.name: EventFilterHandlerTest_UnsupportedAxisRemote
+ * @tc.desc: An unsupported Axis IPC transaction cannot consume an event, and the next filter still runs.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EventFilterHandlerTest, EventFilterHandlerTest_UnsupportedAxisRemote, TestSize.Level1)
+{
+    auto axis = AxisEvent::Create();
+    ASSERT_NE(axis, nullptr);
+    axis->SetDeviceId(-1);
+    const uint32_t joystickTag = CapabilityToTags(INPUT_DEV_CAP_JOYSTICK);
+    EventFilterHandler handler;
+    sptr<IEventFilter> unsupported = new UnsupportedAxisFilter();
+    handler.filters_.push_back({ unsupported, nullptr, 1, 0, joystickTag, 1 });
+    EXPECT_FALSE(handler.HandleAxisEventFilter(axis));
+    sptr<IEventFilter> supported = new MyEventFilter();
+    handler.filters_.push_back({ supported, nullptr, 2, 1, joystickTag, 1 });
+    EXPECT_TRUE(handler.HandleAxisEventFilter(axis));
+    handler.filters_.clear();
+    const uint32_t keyboardTag = CapabilityToTags(INPUT_DEV_CAP_KEYBOARD);
+    handler.filters_.push_back({ supported, nullptr, 3, 0, keyboardTag, 1 });
+    EXPECT_FALSE(handler.HandleAxisEventFilter(axis));
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 } // namespace MMI
 } // namespace OHOS

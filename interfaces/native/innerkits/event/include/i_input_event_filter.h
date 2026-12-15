@@ -31,6 +31,16 @@ public:
     virtual bool OnInputEvent(std::shared_ptr<KeyEvent> keyEvent) const = 0;
     virtual bool OnInputEvent(std::shared_ptr<PointerEvent> pointerEvent) const = 0;
 };
+
+/**
+ * @brief Optional raw gamepad axis filter, registered separately from key/pointer filters.
+ * @since 23
+ */
+struct IAxisInputEventFilter {
+public:
+    virtual ~IAxisInputEventFilter() = default;
+    virtual bool OnInputEvent(std::shared_ptr<AxisEvent> axisEvent) const = 0;
+};
 } // namespace MMI
 } // namespace OHOS
 #endif // I_INPUT_EVENT_FILTER_H

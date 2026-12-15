@@ -96,7 +96,8 @@ public:
 
     /**
      * @brief Sets the type of the axis input event.
-     * @param axisType Indicates the type of the axis input event.
+     * @param axisType Indicates the type of the axis input event. Raw gamepad events use the evdev ABS code,
+     * which is distinct from the normalized PointerEvent::AxisType values.
      * @return void
      * @since 9
      */
@@ -116,6 +117,21 @@ public:
      * @since 9
      */
     void SetAxisValue(int32_t axisValue);
+
+    /**
+     * @brief Writes the base input event followed by the axis action, type and value.
+     * @since 23
+     */
+    bool WriteToParcel(Parcel &out) const;
+    /** @since 23 */
+    bool Marshalling(Parcel &out) const override;
+    /**
+     * @brief Reads the representation written by WriteToParcel.
+     * @since 23
+     */
+    bool ReadFromParcel(Parcel &in);
+    /** @since 23 */
+    static AxisEvent *Unmarshalling(Parcel &in);
 
     /**
      * @brief Converts a Axis event action into a short string.

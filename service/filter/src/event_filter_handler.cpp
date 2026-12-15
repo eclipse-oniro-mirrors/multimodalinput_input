@@ -66,6 +66,22 @@ void EventFilterHandler::HandleTouchEvent(const std::shared_ptr<PointerEvent> po
     nextHandler_->HandleTouchEvent(pointerEvent);
 }
 #endif // OHOS_BUILD_ENABLE_TOUCH
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+void EventFilterHandler::HandleAxisEvent(const std::shared_ptr<AxisEvent> axisEvent)
+{
+    if (axisEvent == nullptr) {
+        return;
+    }
+    if (HandleAxisEventFilter(axisEvent)) {
+        MMI_HILOGD("Axis event is filtered");
+        return;
+    }
+    if (nextHandler_ == nullptr) {
+        return;
+    }
+    nextHandler_->HandleAxisEvent(axisEvent);
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 
 int32_t EventFilterHandler::AddInputEventFilter(sptr<IEventFilter> filter,
     int32_t filterId, int32_t priority, uint32_t deviceTags, int32_t clientPid)
@@ -222,6 +238,43 @@ bool EventFilterHandler::HandlePointerEventFilter(std::shared_ptr<PointerEvent> 
     }
     return false;
 }
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+bool EventFilterHandler::HandleAxisEventFilter(std::shared_ptr<AxisEvent> event)
+{
+    CALL_DEBUG_ENTER;
+    if (event == nullptr) {
+        return false;
+    }
+    std::lock_guard<std::mutex> guard(lockFilter_);
+    if (filters_.empty()) {
+        return false;
+    }
+    std::shared_ptr<InputDevice> inputDevice = INPUT_DEV_MGR->GetInputDevice(event->GetDeviceId());
+    uint32_t capJoystick = CapabilityToTags(InputDeviceCapability::INPUT_DEV_CAP_JOYSTICK);
+    for (auto &i : filters_) {
+        if ((capJoystick & i.deviceTags) == 0) {
+            continue;
+        }
+        if (inputDevice != nullptr && !inputDevice->HasCapability(i.deviceTags)) {
+            continue;
+        }
+        if (i.filter == nullptr) {
+            continue;
+        }
+        bool resultValue = false;
+        // Older filter remotes do not implement this appended IPC transaction.
+        // Treat an unsupported/failed call as not consumed and continue filtering.
+        if (i.filter->HandleAxisEvent(event, resultValue) != RET_OK) {
+            continue;
+        }
+        if (resultValue) {
+            MMI_HILOGD("Call HandleAxisEventFilter return true");
+            return true;
+        }
+    }
+    return false;
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 
 bool EventFilterHandler::CheckCapability(uint32_t deviceTags, std::shared_ptr<PointerEvent> event)
 {

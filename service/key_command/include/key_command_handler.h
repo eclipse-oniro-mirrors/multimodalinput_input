@@ -68,6 +68,9 @@ public:
     void HandlePointerActionDownEvent(const std::shared_ptr<PointerEvent> touchEvent);
     void HandlePointerActionUpEvent(const std::shared_ptr<PointerEvent> touchEvent);
 #endif // OHOS_BUILD_ENABLE_TOUCH
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    void HandleAxisEvent(const std::shared_ptr<AxisEvent> axisEvent) override;
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
     bool OnHandleEvent(const std::shared_ptr<KeyEvent> keyEvent);
     int32_t SetIsFreezePowerKey(const std::string pageName);

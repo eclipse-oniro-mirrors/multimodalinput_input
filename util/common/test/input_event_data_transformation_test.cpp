@@ -14,8 +14,10 @@
 */
 
 #include <gtest/gtest.h>
+#include <memory>
 
 #include "input_event_data_transformation.h"
+#include "message_parcel.h"
 
 namespace OHOS {
 namespace MMI {
@@ -24,6 +26,12 @@ using namespace testing::ext;
 using namespace OHOS;
 constexpr int64_t TEST_KEY_DOWN_TIME { 100 };
 constexpr int64_t TEST_RAW_TIMESTAMP { 123456789 };
+// Existing socket message IDs must remain compatible when axis messages are added.
+static_assert(static_cast<int32_t>(MmiMessageId::ON_KEY_EVENT) == 8);
+static_assert(static_cast<int32_t>(MmiMessageId::ON_POINTER_EVENT) == 9);
+static_assert(static_cast<int32_t>(MmiMessageId::REPORT_KEY_EVENT) == 10);
+static_assert(static_cast<int32_t>(MmiMessageId::REPORT_POINTER_EVENT) == 11);
+static_assert(static_cast<int32_t>(MmiMessageId::ON_INPUT_HOOK_KEY_EVENT) == 31);
 } // namespace
 
 class InputEventDataTransformationTest : public testing::Test {
@@ -317,6 +325,117 @@ HWTEST_F(InputEventDataTransformationTest, PointerEventRedispatchCountRoundTrip,
     ASSERT_NE(outEvent, nullptr);
     ASSERT_EQ(InputEventDataTransformation::Unmarshalling(pkt, outEvent), RET_OK);
     EXPECT_EQ(outEvent->GetRedispatchCount(), 2);
+}
+
+/**
+ * @tc.name: AxisEventRoundTrip
+ * @tc.desc: Preserve signed axis values and event routing metadata on the wire.
+ * @tc.type: FUNC
+ */
+HWTEST_F(InputEventDataTransformationTest, AxisEventRoundTrip, TestSize.Level1)
+{
+    auto source = AxisEvent::Create();
+    auto result = AxisEvent::Create();
+    ASSERT_NE(source, nullptr);
+    ASSERT_NE(result, nullptr);
+    source->SetId(37);
+    source->SetDeviceId(12);
+    source->SetTargetDisplayId(3);
+    source->SetTargetWindowId(51);
+    source->SetActionTime(TEST_RAW_TIMESTAMP);
+    source->SetAxisAction(AxisEvent::AXIS_ACTION_UPDATE);
+    source->SetAxisType(4);
+    source->SetAxisValue(-32768);
+    NetPacket packet(MmiMessageId::ON_AXIS_EVENT);
+    ASSERT_EQ(InputEventDataTransformation::AxisEventToNetPacket(source, packet), RET_OK);
+    ASSERT_EQ(InputEventDataTransformation::NetPacketToAxisEvent(packet, result), RET_OK);
+    EXPECT_EQ(result->GetId(), source->GetId());
+    EXPECT_EQ(result->GetDeviceId(), source->GetDeviceId());
+    EXPECT_EQ(result->GetTargetDisplayId(), source->GetTargetDisplayId());
+    EXPECT_EQ(result->GetTargetWindowId(), source->GetTargetWindowId());
+    EXPECT_EQ(result->GetActionTime(), TEST_RAW_TIMESTAMP);
+    EXPECT_EQ(result->GetAxisAction(), AxisEvent::AXIS_ACTION_UPDATE);
+    EXPECT_EQ(result->GetAxisType(), 4);
+    EXPECT_EQ(result->GetAxisValue(), -32768);
+}
+
+/**
+ * @tc.name: AxisEventRejectsInvalidPacket
+ * @tc.desc: Reject incomplete payloads and absent event objects without dereferencing them.
+ * @tc.type: FUNC
+ */
+HWTEST_F(InputEventDataTransformationTest, AxisEventRejectsInvalidPacket, TestSize.Level1)
+{
+    auto axis = AxisEvent::Create();
+    ASSERT_NE(axis, nullptr);
+    NetPacket empty(MmiMessageId::ON_AXIS_EVENT);
+    EXPECT_EQ(InputEventDataTransformation::NetPacketToAxisEvent(empty, axis), RET_ERR);
+    NetPacket headerOnly(MmiMessageId::ON_AXIS_EVENT);
+    ASSERT_EQ(InputEventDataTransformation::SerializeInputEvent(axis, headerOnly), RET_OK);
+    EXPECT_EQ(InputEventDataTransformation::NetPacketToAxisEvent(headerOnly, axis), RET_ERR);
+    NetPacket absent(MmiMessageId::ON_AXIS_EVENT);
+    EXPECT_EQ(InputEventDataTransformation::AxisEventToNetPacket(nullptr, absent), RET_ERR);
+    EXPECT_EQ(InputEventDataTransformation::NetPacketToAxisEvent(absent, nullptr), RET_ERR);
+}
+
+/**
+ * @tc.name: AxisEventParcelableRoundTrip
+ * @tc.desc: Preserve axis fields and routing metadata through the Binder Parcelable path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(InputEventDataTransformationTest, AxisEventParcelableRoundTrip, TestSize.Level1)
+{
+    auto source = AxisEvent::Create();
+    ASSERT_NE(source, nullptr);
+    source->SetId(37);
+    source->SetDeviceId(12);
+    source->SetSourceType(InputEvent::SOURCE_TYPE_JOYSTICK);
+    source->SetTargetDisplayId(3);
+    source->SetTargetWindowId(51);
+    source->SetAgentWindowId(52);
+    source->SetActionTime(TEST_RAW_TIMESTAMP);
+    source->SetActionStartTime(TEST_KEY_DOWN_TIME);
+    source->SetAction(AxisEvent::AXIS_ACTION_UPDATE);
+    source->SetAxisAction(AxisEvent::AXIS_ACTION_UPDATE);
+    source->SetAxisType(4);
+    source->SetAxisValue(-32768);
+
+    MessageParcel parcel;
+    const Parcelable *parcelable = source.get();
+    ASSERT_TRUE(parcel.WriteParcelable(parcelable));
+    std::unique_ptr<AxisEvent> result(parcel.ReadParcelable<AxisEvent>());
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->GetEventType(), InputEvent::EVENT_TYPE_AXIS);
+    EXPECT_EQ(result->GetId(), source->GetId());
+    EXPECT_EQ(result->GetDeviceId(), source->GetDeviceId());
+    EXPECT_EQ(result->GetSourceType(), InputEvent::SOURCE_TYPE_JOYSTICK);
+    EXPECT_EQ(result->GetTargetDisplayId(), source->GetTargetDisplayId());
+    EXPECT_EQ(result->GetTargetWindowId(), source->GetTargetWindowId());
+    EXPECT_EQ(result->GetAgentWindowId(), source->GetAgentWindowId());
+    EXPECT_EQ(result->GetActionTime(), TEST_RAW_TIMESTAMP);
+    EXPECT_EQ(result->GetActionStartTime(), TEST_KEY_DOWN_TIME);
+    EXPECT_EQ(result->GetAction(), AxisEvent::AXIS_ACTION_UPDATE);
+    EXPECT_EQ(result->GetAxisAction(), AxisEvent::AXIS_ACTION_UPDATE);
+    EXPECT_EQ(result->GetAxisType(), 4);
+    EXPECT_EQ(result->GetAxisValue(), -32768);
+    EXPECT_EQ(parcel.GetReadableBytes(), 0U);
+}
+
+/**
+ * @tc.name: AxisEventParcelableRejectsMissingAxisFields
+ * @tc.desc: Reject a complete base event when its required axis trailer is absent.
+ * @tc.type: FUNC
+ */
+HWTEST_F(InputEventDataTransformationTest, AxisEventParcelableRejectsMissingAxisFields, TestSize.Level1)
+{
+    auto source = AxisEvent::Create();
+    ASSERT_NE(source, nullptr);
+    MessageParcel parcel;
+    // Keep the Parcelable presence marker and base event, but omit all three axis fields.
+    ASSERT_TRUE(parcel.WriteInt32(1));
+    ASSERT_TRUE(source->InputEvent::WriteToParcel(parcel));
+    std::unique_ptr<AxisEvent> result(parcel.ReadParcelable<AxisEvent>());
+    EXPECT_EQ(result, nullptr);
 }
 
 } // namespace MMI

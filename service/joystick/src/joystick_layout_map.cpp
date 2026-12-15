@@ -15,12 +15,22 @@
 
 #include "joystick_layout_map.h"
 
+#include <cctype>
+#include <cerrno>
+#include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <iomanip>
+#include <iterator>
+#include <mutex>
+#include <sstream>
 #include <unistd.h>
 
+#include "config_multimodal.h"
 #include "define_multimodal.h"
-#include "joystick_event_normalize.h"
+#include "resource_decompress.h"
 #include "util.h"
 
 #undef MMI_LOG_DOMAIN
@@ -36,10 +46,22 @@ constexpr char CONFIG_FILE_EXTENSION[] { ".json" };
 constexpr std::uintmax_t MAX_SIZE_OF_CONFIG { 4096 };
 constexpr int32_t DEFAULT_UNLOAD_DELAY_TIME { 30000 };
 constexpr int32_t REPEAT_ONCE { 1 };
+constexpr char CONFIG_DIRECTORY[] { "/data/service/el1/public/multimodalinput/joystick/layout" };
+
+std::mutex g_layoutConfigMutex;
+
+void PrepareConfigDirectory()
+{
+    static bool resourcesReady { false };
+    std::lock_guard guard { g_layoutConfigMutex };
+    if (!resourcesReady) {
+        resourcesReady = (DecompressToDisk(DEF_JOYSTICK_LAYOUTS_DAT_PATH, CONFIG_DIRECTORY) > 0);
+    }
+}
 } // namespace
 
 std::vector<std::filesystem::path> JoystickLayoutMap::configBasePaths_ {
-    "/data/service/el1/public/multimodalinput/joystick/layout"
+    CONFIG_DIRECTORY
 };
 const std::unordered_map<JoystickLayoutMap::AxisMode, std::string> JoystickLayoutMap::axisModeNames_ {
     { AxisMode::AXIS_MODE_NORMAL, "NORMAL" },
@@ -47,8 +69,14 @@ const std::unordered_map<JoystickLayoutMap::AxisMode, std::string> JoystickLayou
     { AxisMode::AXIS_MODE_SPLIT, "SPLIT" },
 };
 
+void JoystickLayoutMap::PrepareLayouts()
+{
+    PrepareConfigDirectory();
+}
+
 void JoystickLayoutMap::AddConfigBasePath(const std::string &basePath)
 {
+    std::lock_guard guard { g_layoutConfigMutex };
     std::filesystem::path tBasePath { basePath };
     std::error_code ec {};
 
@@ -65,19 +93,38 @@ void JoystickLayoutMap::AddConfigBasePath(const std::string &basePath)
 
 std::shared_ptr<JoystickLayoutMap> JoystickLayoutMap::Load(IInputServiceContext *env, struct libinput_device *device)
 {
-    CHKPP(device);
+    if (device == nullptr) {
+        return nullptr;
+    }
     const char *name = libinput_device_get_name(device);
-    const char *devName = (name != nullptr ? name : EMPTY_NAME);
+    DeviceIdentifier identifier {
+        name != nullptr ? name : EMPTY_NAME,
+        libinput_device_get_id_vendor(device),
+        libinput_device_get_id_product(device),
+        libinput_device_get_id_version(device),
+    };
+    return Load(env, identifier);
+}
 
+std::shared_ptr<JoystickLayoutMap> JoystickLayoutMap::Load(const DeviceIdentifier &device)
+{
+    return Load(nullptr, device);
+}
+
+std::shared_ptr<JoystickLayoutMap> JoystickLayoutMap::Load(
+    IInputServiceContext *env, const DeviceIdentifier &device)
+{
+    PrepareConfigDirectory();
     auto cfgName = FormatConfigName(device);
     if (cfgName.empty()) {
         MMI_HILOGW("No config was found");
         return nullptr;
     }
-    MMI_HILOGD("[%{public}s] Loading joystick layout from '%{private}s'", devName, cfgName.c_str());
+    MMI_HILOGD("[%{public}s] Loading joystick layout from '%{private}s'", device.name.c_str(), cfgName.c_str());
     auto layout = Load(env, cfgName);
     if (layout != nullptr) {
-        MMI_HILOGI("[%{public}s] Joystick layout loaded from '%{private}s'", devName, layout->GetFilePath().c_str());
+        MMI_HILOGI("[%{public}s] Joystick layout loaded from '%{private}s'",
+            device.name.c_str(), layout->GetFilePath().c_str());
         return layout;
     }
     return nullptr;
@@ -96,7 +143,7 @@ JoystickLayoutMap::JoystickLayoutMap(IInputServiceContext *env, const std::strin
 
 JoystickLayoutMap::~JoystickLayoutMap()
 {
-    auto timerMgr = JoystickEventNormalize::GetTimerManager(env_);
+    auto timerMgr = (env_ != nullptr ? env_->GetTimerManager() : nullptr);
     if (timerMgr != nullptr) {
         timerMgr->RemoveTimer(mapperTimerId_);
     }
@@ -125,11 +172,26 @@ std::optional<JoystickLayoutMap::AxisInfo> JoystickLayoutMap::MapAxis(int32_t ra
 
 std::string JoystickLayoutMap::FormatConfigName(struct libinput_device *device)
 {
+    if (device == nullptr) {
+        return std::string();
+    }
+    const char *name = libinput_device_get_name(device);
+    DeviceIdentifier identifier {
+        name != nullptr ? name : EMPTY_NAME,
+        libinput_device_get_id_vendor(device),
+        libinput_device_get_id_product(device),
+        libinput_device_get_id_version(device),
+    };
+    return FormatConfigName(identifier);
+}
+
+std::string JoystickLayoutMap::FormatConfigName(const DeviceIdentifier &device)
+{
     constexpr int32_t ID_WIDTH { 4 };
-    uint32_t vendor = libinput_device_get_id_vendor(device);
-    uint32_t product = libinput_device_get_id_product(device);
+    uint32_t vendor = device.vendor;
+    uint32_t product = device.product;
     if ((vendor != 0U) && (product != 0U)) {
-        uint32_t version = libinput_device_get_id_version(device);
+        uint32_t version = device.version;
         if (version != 0U) {
             std::ostringstream oss1;
             oss1 << "Vendor_" << std::setfill('0') << std::setw(ID_WIDTH) << std::hex << vendor
@@ -150,13 +212,12 @@ std::string JoystickLayoutMap::FormatConfigName(struct libinput_device *device)
         }
     }
 
-    const char *name = libinput_device_get_name(device);
-    if ((name == nullptr) || (name[0] == '\0')) {
+    if (device.name.empty()) {
         return std::string();
     }
-    std::string devName { name };
+    std::string devName { device.name };
     for (auto &ch : devName) {
-        if (!std::isalnum(ch) && (ch != '_') && (ch != '-')) {
+        if (!std::isalnum(static_cast<unsigned char>(ch)) && (ch != '_') && (ch != '-')) {
             ch = '_';
         }
     }
@@ -165,6 +226,7 @@ std::string JoystickLayoutMap::FormatConfigName(struct libinput_device *device)
 
 std::string JoystickLayoutMap::FormatConfigPath(const std::string &name)
 {
+    std::lock_guard guard { g_layoutConfigMutex };
     for (const auto &basePath : configBasePaths_) {
         std::filesystem::path tBasePath { basePath };
         tBasePath /= name;
@@ -226,12 +288,18 @@ std::shared_ptr<JoystickLayoutMap> JoystickLayoutMap::Load(IInputServiceContext 
 
 void JoystickLayoutMap::OnLoading()
 {
-    mapper_ = PropertyNameMapper::Load(nullptr, PropertyNameMapper::UnloadOption::UNLOAD_MANUALLY);
+    auto option = (env_ != nullptr ? PropertyNameMapper::UnloadOption::UNLOAD_MANUALLY :
+        PropertyNameMapper::UnloadOption::UNLOAD_AUTOMATICALLY);
+    mapper_ = PropertyNameMapper::Load(nullptr, option);
 }
 
 void JoystickLayoutMap::OnLoaded()
 {
-    auto timerMgr = JoystickEventNormalize::GetTimerManager(env_);
+    if (env_ == nullptr) {
+        mapper_.reset();
+        return;
+    }
+    auto timerMgr = env_->GetTimerManager();
     if (timerMgr == nullptr) {
         MMI_HILOGE("TimerMgr is nullptr");
     } else if (mapperTimerId_ < 0) {

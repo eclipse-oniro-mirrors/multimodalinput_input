@@ -74,6 +74,11 @@ constexpr char PRODUCT_TYPE_PC[] { "2in1" };
 } // namespace
 
 struct MonitorEventConsumer : public IInputEventConsumer {
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    explicit MonitorEventConsumer(const std::function<void(std::shared_ptr<AxisEvent>)> &monitor)
+        : axisMonitor_(monitor) {}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
+
     explicit MonitorEventConsumer(const std::function<void(std::shared_ptr<PointerEvent>)> &monitor)
         : monitor_ (monitor) {}
 
@@ -96,9 +101,9 @@ struct MonitorEventConsumer : public IInputEventConsumer {
 
     void OnInputEvent(std::shared_ptr<AxisEvent> axisEvent) const
     {
-        CHKPV(axisEvent);
-        CHKPV(axisMonitor_);
-        axisMonitor_(axisEvent);
+        if (axisEvent != nullptr && axisMonitor_ != nullptr) {
+            axisMonitor_(axisEvent);
+        }
     }
 
 private:
@@ -305,10 +310,35 @@ void InputManagerImpl::SetEnhanceConfig(uint8_t *cfg, uint32_t cfgLen)
 int32_t InputManagerImpl::AddInputEventFilter(std::shared_ptr<IInputEventFilter> filter, int32_t priority,
     uint32_t deviceTags)
 {
+    if (filter == nullptr) {
+        return RET_ERR;
+    }
+    sptr<IEventFilter> service = new (std::nothrow) EventFilterService(filter);
+    return RegisterInputEventFilter(service, priority, deviceTags);
+}
+
+int32_t InputManagerImpl::AddAxisInputEventFilter(std::shared_ptr<IAxisInputEventFilter> filter, int32_t priority,
+    uint32_t deviceTags)
+{
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    if (filter == nullptr || (deviceTags & CapabilityToTags(INPUT_DEV_CAP_JOYSTICK)) == 0) {
+        return RET_ERR;
+    }
+    sptr<IEventFilter> service = new (std::nothrow) EventFilterService(filter);
+    return RegisterInputEventFilter(service, priority, deviceTags);
+#else
+    return ERROR_UNSUPPORT;
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
+}
+
+int32_t InputManagerImpl::RegisterInputEventFilter(const sptr<IEventFilter> &service, int32_t priority,
+    uint32_t deviceTags)
+{
     CALL_DEBUG_ENTER;
-    CHKPR(filter, RET_ERR);
-    std::string msg = "AddInputEventFilter, priority:";
-    msg += std::to_string(priority);
+    if (service == nullptr) {
+        return RET_ERR;
+    }
+    std::string msg = "AddInputEventFilter, priority:" + std::to_string(priority);
     BytraceAdapter::MMIClientTraceStart(BytraceAdapter::MMI_THREAD_LOOP_DEPTH_THREE, msg);
     std::lock_guard<std::mutex> guard(mtx_);
     if (eventFilterServices_.size() >= MAX_FILTER_NUM) {
@@ -316,24 +346,14 @@ int32_t InputManagerImpl::AddInputEventFilter(std::shared_ptr<IInputEventFilter>
         BytraceAdapter::MMIClientTraceStop();
         return RET_ERR;
     }
-    sptr<IEventFilter> service = new (std::nothrow) EventFilterService(filter);
-    if (service == nullptr) {
-        MMI_HILOGE("service is nullptr");
-        BytraceAdapter::MMIClientTraceStop();
-        return RET_ERR;
-    }
     const int32_t filterId = EventFilterService::GetNextId();
     int32_t ret = MULTIMODAL_INPUT_CONNECT_MGR->AddInputEventFilter(service, filterId, priority, deviceTags);
     if (ret != RET_OK) {
-        MMI_HILOGE("AddInputEventFilter has send to server failed, priority:%{public}d, ret:%{public}d", priority, ret);
-        service = nullptr;
+        MMI_HILOGE("AddInputEventFilter failed, priority:%{public}d, ret:%{public}d", priority, ret);
         BytraceAdapter::MMIClientTraceStop();
         return RET_ERR;
     }
-    auto it = eventFilterServices_.emplace(filterId, std::make_tuple(service, priority, deviceTags));
-    if (!it.second) {
-        MMI_HILOGW("filterId duplicate");
-    }
+    eventFilterServices_.emplace(filterId, std::make_tuple(service, priority, deviceTags));
     BytraceAdapter::MMIClientTraceStop();
     return filterId;
 }
@@ -3787,5 +3807,75 @@ int32_t InputManagerImpl::CreateTouchController(std::shared_ptr<TouchControllerI
     }
     return RET_OK;
 }
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+void InputManagerImpl::OnAxisEventTask(std::shared_ptr<IInputEventConsumer> consumer,
+    std::shared_ptr<AxisEvent> axisEvent)
+{
+    CALL_DEBUG_ENTER;
+    CHK_PID_AND_TID();
+    if (consumer == nullptr) {
+        return;
+    }
+    if (axisEvent == nullptr) {
+        return;
+    }
+    consumer->OnInputEvent(axisEvent);
+    MarkLastProcessed(axisEvent->GetId());
+}
+
+void InputManagerImpl::OnAxisEvent(std::shared_ptr<AxisEvent> axisEvent)
+{
+    CALL_DEBUG_ENTER;
+    CHK_PID_AND_TID();
+    if (axisEvent == nullptr) {
+        return;
+    }
+    std::shared_ptr<AppExecFwk::EventHandler> eventHandler = nullptr;
+    std::shared_ptr<IInputEventConsumer> inputConsumer = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(resourceMtx_);
+        if (eventHandler_ == nullptr) {
+            return;
+        }
+        if (consumer_ == nullptr) {
+            return;
+        }
+        eventHandler = eventHandler_;
+        inputConsumer = consumer_;
+    }
+    MMIClientPtr client = MMIEventHdl.GetMMIClient();
+    if (client == nullptr) {
+        return;
+    }
+    MarkLastDispatched(axisEvent->GetId());
+    if (client->IsEventHandlerChanged()) {
+        if (!eventHandler->PostTask(
+            [this, inputConsumer, axisEvent] { return this->OnAxisEventTask(inputConsumer, axisEvent); },
+            std::string("MMI::OnAxisEvent"), 0, AppExecFwk::EventHandler::Priority::VIP)) {
+            MMI_HILOG_DISPATCHE("Post task failed");
+            return;
+        }
+    } else {
+        OnAxisEventTask(inputConsumer, axisEvent);
+    }
+}
+
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
+
+int32_t InputManagerImpl::AddMonitor(std::function<void(std::shared_ptr<AxisEvent>)> monitor)
+{
+    CALL_DEBUG_ENTER;
+#if defined(OHOS_BUILD_ENABLE_GAMEPAD) && defined(OHOS_BUILD_ENABLE_MONITOR)
+    if (monitor == nullptr) {
+        return INVALID_HANDLER_ID;
+    }
+    auto consumer = std::make_shared<MonitorEventConsumer>(monitor);
+    return AddMonitor(consumer, HANDLE_EVENT_TYPE_AXIS);
+#else
+    MMI_HILOGW("Gamepad device or monitor function does not support");
+    return ERROR_UNSUPPORT;
+#endif // OHOS_BUILD_ENABLE_GAMEPAD && OHOS_BUILD_ENABLE_MONITOR
+}
+
 } // namespace MMI
 } // namespace OHOS

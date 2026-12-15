@@ -47,6 +47,14 @@ constexpr int32_t PRINT_INTERVAL_COUNT { 50 };
 void ClientMsgHandler::Init()
 {
     MsgCallback funs[] = {
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+        { MmiMessageId::ON_AXIS_EVENT, [this] (const UDSClient &client, NetPacket &pkt) {
+            return this->OnAxisEvent(client, pkt); }},
+#if defined(OHOS_BUILD_ENABLE_INTERCEPTOR) || defined(OHOS_BUILD_ENABLE_MONITOR)
+        { MmiMessageId::REPORT_AXIS_EVENT, [this] (const UDSClient &client, NetPacket &pkt) {
+            return this->ReportAxisEvent(client, pkt); }},
+#endif // OHOS_BUILD_ENABLE_INTERCEPTOR || OHOS_BUILD_ENABLE_MONITOR
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
         { MmiMessageId::ON_KEY_EVENT, [this] (const UDSClient& client, NetPacket& pkt) {
             return this->OnKeyEvent(client, pkt); }},
@@ -702,5 +710,67 @@ int32_t ClientMsgHandler::OnHookDisable(const UDSClient &client, NetPacket &pkt)
 #endif // OHOS_BUILD_ENABLE_INPUT_EVENT_HOOK
     return RET_OK;
 }
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+int32_t ClientMsgHandler::OnAxisEvent(const UDSClient &client, NetPacket &pkt)
+{
+    CALL_DEBUG_ENTER;
+    auto axisEvent = AxisEvent::Create();
+    if (axisEvent == nullptr) {
+        return ERROR_NULL_POINTER;
+    }
+    if (InputEventDataTransformation::NetPacketToAxisEvent(pkt, axisEvent) != ERR_OK) {
+        MMI_HILOG_DISPATCHW("Failed to deserialize axis event");
+        return RET_ERR;
+    }
+    LogTracer lt(axisEvent->GetId(), axisEvent->GetEventType(), axisEvent->GetAxisAction());
+    InputMgrImpl.OnAxisEvent(axisEvent);
+    return RET_OK;
+}
+
+#if defined(OHOS_BUILD_ENABLE_INTERCEPTOR) || defined(OHOS_BUILD_ENABLE_MONITOR)
+int32_t ClientMsgHandler::ReportAxisEvent(const UDSClient &client, NetPacket &pkt)
+{
+    InputHandlerType handlerType;
+    uint32_t deviceTags = 0;
+    pkt >> handlerType >> deviceTags;
+    if (pkt.ChkRWError()) {
+        MMI_HILOG_DISPATCHE("Packet read Axis data failed");
+        return RET_ERR;
+    }
+    MMI_HILOG_DISPATCHD("Client handlerType:%{public}d", handlerType);
+    auto axisEvent = AxisEvent::Create();
+    if (axisEvent == nullptr) {
+        return ERROR_NULL_POINTER;
+    }
+    if (InputEventDataTransformation::NetPacketToAxisEvent(pkt, axisEvent) != ERR_OK) {
+        MMI_HILOG_DISPATCHW("Failed to deserialize axis event");
+        return RET_ERR;
+    }
+    LogTracer lt(axisEvent->GetId(), axisEvent->GetEventType(), axisEvent->GetAxisAction());
+    switch (handlerType) {
+        case INTERCEPTOR: {
+#ifdef OHOS_BUILD_ENABLE_INTERCEPTOR
+            InputInterMgr->OnInputEvent(axisEvent, deviceTags);
+#endif
+            // OHOS_BUILD_ENABLE_INTERCEPTOR
+            break;
+        }
+        case MONITOR: {
+#ifdef OHOS_BUILD_ENABLE_MONITOR
+            IMonitorMgr.OnInputEvent(axisEvent, deviceTags);
+#endif
+            // OHOS_BUILD_ENABLE_MONITOR
+            break;
+        }
+        default: {
+            MMI_HILOG_DISPATCHW("Failed to intercept or monitor on the axis event");
+            break;
+        }
+    }
+    return RET_OK;
+}
+#endif // OHOS_BUILD_ENABLE_INTERCEPTOR || OHOS_BUILD_ENABLE_MONITOR
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
+
 } // namespace MMI
 } // namespace OHOS

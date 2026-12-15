@@ -21,6 +21,7 @@
 #include "singleton.h"
 
 #include "pointer_event.h"
+#include "mouse_button_mapping.h"
 #include "struct_multimodal.h"
 
 namespace OHOS {
@@ -43,17 +44,8 @@ public:
         int32_t physicalX { 0 };
         int32_t physicalY { 0 };
     };
-    const std::map<uint32_t, int32_t> mapLibinputChangeToPointer = {
-#ifndef OHOS_BUILD_ENABLE_WATCH
-        { LIBINPUT_LEFT_BUTTON_CODE, PointerEvent::MOUSE_BUTTON_LEFT },
-        { LIBINPUT_RIGHT_BUTTON_CODE, PointerEvent::MOUSE_BUTTON_RIGHT },
-        { LIBINPUT_MIDDLE_BUTTON_CODE, PointerEvent::MOUSE_BUTTON_MIDDLE },
-        { LIBINPUT_SIDE_BUTTON_CODE, PointerEvent::MOUSE_BUTTON_SIDE },
-        { LIBINPUT_EXTRA_BUTTON_CODE, PointerEvent::MOUSE_BUTTON_EXTRA },
-        { LIBINPUT_FORWARD_BUTTON_CODE, PointerEvent::MOUSE_BUTTON_FORWARD },
-        { LIBINPUT_BACK_BUTTON_CODE, PointerEvent::MOUSE_BUTTON_BACK },
-        { LIBINPUT_TASK_BUTTON_CODE, PointerEvent::MOUSE_BUTTON_TASK },
-#endif // OHOS_BUILD_ENABLE_WATCH
+    const std::map<uint32_t, int32_t> mapLibinputChangeToPointer {
+        MOUSE_BUTTON_MAPPINGS.cbegin(), MOUSE_BUTTON_MAPPINGS.cend()
     };
 public:
     DISALLOW_COPY_AND_MOVE(MouseDeviceState);

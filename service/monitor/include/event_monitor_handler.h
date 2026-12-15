@@ -40,6 +40,9 @@ public:
 #ifdef OHOS_BUILD_ENABLE_TOUCH
     void HandleTouchEvent(const std::shared_ptr<PointerEvent> pointerEvent) override;
 #endif // OHOS_BUILD_ENABLE_TOUCH
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    void HandleAxisEvent(const std::shared_ptr<AxisEvent> axisEvent) override;
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
     bool CheckHasInputHandler(HandleEventType eventType);
     int32_t AddInputHandler(InputHandlerType handlerType, HandleEventType eventType,
         std::shared_ptr<IInputEventConsumer> callback,
@@ -60,6 +63,9 @@ public:
 #if defined(OHOS_BUILD_ENABLE_POINTER) || defined(OHOS_BUILD_ENABLE_TOUCH)
     bool OnHandleEvent(std::shared_ptr<PointerEvent> PointerEvent);
 #endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    bool OnHandleEvent(std::shared_ptr<AxisEvent> axisEvent);
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
     void Dump(int32_t fd, const std::vector<std::string> &args);
 #ifdef PLAYER_FRAMEWORK_EXISTS
     void ProcessScreenCapture(int32_t pid, bool isStart);
@@ -80,7 +86,8 @@ private:
         SessionHandler(InputHandlerType handlerType, HandleEventType eventType,
             std::shared_ptr<IInputEventConsumer> cb,
             TouchGestureType gestureType = TOUCH_GESTURE_TYPE_NONE, int32_t fingers = 0)
-            : handlerType_(handlerType), eventType_(eventType & HANDLE_EVENT_TYPE_ALL), callback_(cb)
+            : handlerType_(handlerType), eventType_(eventType & (HANDLE_EVENT_TYPE_ALL | HANDLE_EVENT_TYPE_AXIS)),
+              callback_(cb)
         {
             if ((gestureType & TOUCH_GESTURE_TYPE_ALL) != TOUCH_GESTURE_TYPE_NONE) {
                 gesture_.AddGestureMonitor(gestureType, fingers);
@@ -89,7 +96,8 @@ private:
 
         SessionHandler(InputHandlerType handlerType, HandleEventType eventType, SessionPtr session,
             TouchGestureType gestureType = TOUCH_GESTURE_TYPE_NONE, int32_t fingers = 0)
-            : handlerType_(handlerType), eventType_(eventType & HANDLE_EVENT_TYPE_ALL), session_(session)
+            : handlerType_(handlerType), eventType_(eventType & (HANDLE_EVENT_TYPE_ALL | HANDLE_EVENT_TYPE_AXIS)),
+              session_(session)
         {
             if ((gestureType & TOUCH_GESTURE_TYPE_ALL) != TOUCH_GESTURE_TYPE_NONE) {
                 gesture_.AddGestureMonitor(gestureType, fingers);
@@ -117,6 +125,9 @@ private:
         int32_t GetPid() const;
         bool ContainHandlerEventType(HandleEventType handleEventType) const;
         void SendToClient(std::shared_ptr<PointerEvent> pointerEvent) const;
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+        void SendToClient(std::shared_ptr<AxisEvent> axisEvent, NetPacket &pkt) const;
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
         bool operator<(const SessionHandler& other) const
         {
             return (session_ < other.session_);
@@ -144,6 +155,9 @@ private:
 #if defined(OHOS_BUILD_ENABLE_POINTER) || defined(OHOS_BUILD_ENABLE_TOUCH)
         virtual bool HandleEvent(std::shared_ptr<PointerEvent> pointerEvent) override;
 #endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+        virtual bool HandleEvent(std::shared_ptr<AxisEvent> axisEvent) override;
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
         bool CheckHasInputHandler(HandleEventType eventType);
         int32_t UpdateEventTypeMonitor(const std::set<SessionHandler>::iterator &iter,
             const SessionHandler &monitor, SessionHandler &handler, bool isFound);

@@ -92,6 +92,12 @@ int32_t InputManager::AddInputEventFilter(std::shared_ptr<IInputEventFilter> fil
     return InputMgrImpl.AddInputEventFilter(filter, priority, deviceTags);
 }
 
+int32_t InputManager::AddAxisInputEventFilter(std::shared_ptr<IAxisInputEventFilter> filter, int32_t priority,
+    uint32_t deviceTags)
+{
+    return InputMgrImpl.AddAxisInputEventFilter(filter, priority, deviceTags);
+}
+
 int32_t InputManager::RemoveInputEventFilter(int32_t filterId)
 {
     return InputMgrImpl.RemoveInputEventFilter(filterId);
@@ -1177,5 +1183,12 @@ int32_t InputManager::GetPointerEventRecord(std::vector<std::shared_ptr<PointerE
 {
     return InputMgrImpl.GetPointerEventRecord(pointerList);
 }
+int32_t InputManager::AddMonitor(std::function<void(std::shared_ptr<AxisEvent>)> monitor)
+{
+    // LCOV_EXCL_START
+    return InputMgrImpl.AddMonitor(monitor);
+    // LCOV_EXCL_STOP
+}
+
 } // namespace MMI
 } // namespace OHOS

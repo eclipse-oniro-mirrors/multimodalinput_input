@@ -36,6 +36,19 @@ namespace OHOS {
 namespace MMI {
 namespace {
 constexpr int32_t ACCESSIBILITY_UID { 1103 };
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+bool IsAxisTargetFocused(const std::shared_ptr<AxisEvent> &event, int32_t pid)
+{
+    auto windowManager = IInputWindowsManager::GetInstance();
+    int32_t displayId = event->GetTargetDisplayId();
+    if (displayId < 0) {
+        displayId = windowManager->GetBindDisplayIdByInputDevice(event->GetDeviceId());
+    }
+    WindowInfo focusWindow;
+    return windowManager->GetFocusedWindowInfo(focusWindow, windowManager->FindDisplayGroupId(displayId)) &&
+        focusWindow.pid == pid;
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 } // namespace
 
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
@@ -90,12 +103,28 @@ void EventInterceptorHandler::HandleTouchEvent(const std::shared_ptr<PointerEven
 }
 #endif // OHOS_BUILD_ENABLE_TOUCH
 
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+void EventInterceptorHandler::HandleAxisEvent(const std::shared_ptr<AxisEvent> axisEvent)
+{
+    if (axisEvent == nullptr) {
+        return;
+    }
+    if (OnHandleEvent(axisEvent)) {
+        return;
+    }
+    if (nextHandler_ == nullptr) {
+        return;
+    }
+    nextHandler_->HandleAxisEvent(axisEvent);
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
+
 int32_t EventInterceptorHandler::AddInputHandler(InputHandlerType handlerType,
     HandleEventType eventType, int32_t priority, uint32_t deviceTags, SessionPtr session)
 {
     CALL_DEBUG_ENTER;
     CHKPR(session, RET_ERR);
-    if ((eventType & HANDLE_EVENT_TYPE_ALL) == HANDLE_EVENT_TYPE_NONE) {
+    if ((eventType & (HANDLE_EVENT_TYPE_ALL | HANDLE_EVENT_TYPE_AXIS)) == HANDLE_EVENT_TYPE_NONE) {
         MMI_HILOGE("Invalid event type");
         return RET_ERR;
     }
@@ -140,6 +169,20 @@ bool EventInterceptorHandler::OnHandleEvent(std::shared_ptr<PointerEvent> pointe
     return interceptors_.HandleEvent(pointerEvent);
 }
 #endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
+
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+bool EventInterceptorHandler::OnHandleEvent(std::shared_ptr<AxisEvent> axisEvent)
+{
+    if (axisEvent == nullptr) {
+        return false;
+    }
+    if (axisEvent->HasFlag(InputEvent::EVENT_FLAG_NO_INTERCEPT)) {
+        MMI_HILOGW("This axis event has been tagged as not to be intercepted");
+        return false;
+    }
+    return interceptors_.HandleEvent(axisEvent);
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 
 void EventInterceptorHandler::InitSessionLostCallback()
 {
@@ -222,6 +265,22 @@ void EventInterceptorHandler::SessionHandler::SendToClient(std::shared_ptr<Point
         return;
     }
 }
+
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+bool EventInterceptorHandler::SessionHandler::SendToClient(std::shared_ptr<AxisEvent> axisEvent) const
+{
+    if (axisEvent == nullptr || session_ == nullptr) {
+        return false;
+    }
+    NetPacket pkt(MmiMessageId::REPORT_AXIS_EVENT);
+    pkt << handlerType_ << deviceTags_;
+    if (pkt.ChkRWError() || InputEventDataTransformation::AxisEventToNetPacket(axisEvent, pkt) != RET_OK) {
+        MMI_HILOGE("Packet write axis event failed");
+        return false;
+    }
+    return session_->SendMsg(pkt);
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
 bool EventInterceptorHandler::InterceptorCollection::HandleEvent(std::shared_ptr<KeyEvent> keyEvent)
@@ -367,6 +426,39 @@ bool EventInterceptorHandler::InterceptorCollection::ShouldHandleLocally(
     }
     return false;
 }
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+bool EventInterceptorHandler::InterceptorCollection::HandleEvent(std::shared_ptr<AxisEvent> axisEvent)
+{
+    if (axisEvent == nullptr || interceptors_.empty()) {
+        return false;
+    }
+    auto inputDevice = INPUT_DEV_MGR->GetInputDevice(axisEvent->GetDeviceId(), false);
+    if (inputDevice == nullptr) {
+        return false;
+    }
+    const uint32_t capJoystick = CapabilityToTags(InputDeviceCapability::INPUT_DEV_CAP_JOYSTICK);
+    for (const auto &interceptor : interceptors_) {
+        if ((interceptor.eventType_ & HANDLE_EVENT_TYPE_AXIS) == 0 ||
+            (capJoystick & interceptor.deviceTags_) == 0) {
+            continue;
+        }
+#ifndef OHOS_BUILD_EMULATOR
+        if (!inputDevice->HasCapability(interceptor.deviceTags_)) {
+            continue;
+        }
+#endif // OHOS_BUILD_EMULATOR
+        auto session = interceptor.session_;
+        if (session == nullptr || (session->GetTokenType() == TokenType::TOKEN_HAP &&
+            !IsAxisTargetFocused(axisEvent, session->GetPid()))) {
+            continue;
+        }
+        if (interceptor.SendToClient(axisEvent)) {
+            return true;
+        }
+    }
+    return false;
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 
 int32_t EventInterceptorHandler::InterceptorCollection::AddInterceptor(const SessionHandler& interceptor)
 {

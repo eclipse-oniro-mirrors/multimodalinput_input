@@ -62,6 +62,15 @@ public:
         nextHandler_ = nextHandler;
     };
 
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    virtual void HandleAxisEvent(const std::shared_ptr<AxisEvent> axisEvent)
+    {
+        if (axisEvent != nullptr && nextHandler_ != nullptr) {
+            nextHandler_->HandleAxisEvent(axisEvent);
+        }
+    }
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
+
 protected:
     std::shared_ptr<IInputEventHandler> nextHandler_ { nullptr };
 };

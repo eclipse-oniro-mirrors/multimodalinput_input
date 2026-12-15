@@ -108,6 +108,8 @@ public:
     static void ApplicationBlockInput(const SessionPtr& sess);
     static void CalcKeyDispTimes();
     static void CalcPointerDispTimes();
+    static void CalcGamepadAxisDispTimes();
+    static void ReportGamepadAxisDispTimes();
     static void CalcComboStartTimes(int32_t keyDownDuration);
     static void ReportDispTimes();
     static void ReportComboStartTimes();
@@ -195,6 +197,7 @@ private:
     static inline int64_t dispatchStartTime_ { 0 };
     static inline int64_t comboStartTime_ { 0 };
     static inline DispCastTime dispCastTime_ { 0 };
+    static inline DispCastTime gamepadAxisDispCastTime_ { 0 };
     static inline ComboStartCastTime comboStartCastTime_ { 0 };
 #ifdef OHOS_BUILD_ENABLE_DFX_RADAR
     static inline ApiDurationStatistics apiDurationStatics_;

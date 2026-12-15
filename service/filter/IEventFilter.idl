@@ -15,7 +15,9 @@
 
 sequenceable key_event..OHOS.MMI.KeyEvent;
 sequenceable pointer_event..OHOS.MMI.PointerEvent;
+sequenceable axis_event..OHOS.MMI.AxisEvent;
 interface OHOS.MMI.IEventFilter {
     void HandleKeyEvent([in] sharedptr<KeyEvent> event, [out] boolean resultValue);
     void HandlePointerEvent([in] sharedptr<PointerEvent> event, [out] boolean resultValue);
+    void HandleAxisEvent([in] sharedptr<AxisEvent> event, [out] boolean resultValue);
 }

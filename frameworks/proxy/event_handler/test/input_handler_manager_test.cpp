@@ -1305,5 +1305,49 @@ HWTEST_F(InputHandlerManagerTest, InputHandlerManagerTest_OnInputEvent_other, Te
     uint32_t deviceTags = 0;
     EXPECT_NO_FATAL_FAILURE(manager.OnInputEvent(pointerEvent, deviceTags));
 }
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+/**
+ * @tc.name: InputHandlerManagerTest_AxisRequiresOptIn
+ * @tc.desc: Legacy ALL retains its value; only an explicit AXIS subscription selects consumers.
+ * @tc.type: FUNC
+ */
+HWTEST_F(InputHandlerManagerTest, InputHandlerManagerTest_AxisRequiresOptIn, TestSize.Level1)
+{
+    EXPECT_EQ(HANDLE_EVENT_TYPE_ALL, 0x1FFFu);
+    EXPECT_EQ(HANDLE_EVENT_TYPE_ALL & HANDLE_EVENT_TYPE_AXIS, 0u);
+    MYInputHandlerManager manager;
+    auto consumer = std::make_shared<InputEventConsumer>();
+    const uint32_t joystickTag = CapabilityToTags(INPUT_DEV_CAP_JOYSTICK);
+    EXPECT_EQ(manager.AddLocal(1, InputHandlerType::MONITOR, HANDLE_EVENT_TYPE_ALL,
+        DEFUALT_INTERCEPTOR_PRIORITY, joystickTag, consumer), RET_OK);
+    EXPECT_TRUE(manager.GetAxisConsumers(joystickTag).empty());
+    EXPECT_EQ(manager.AddLocal(2, InputHandlerType::MONITOR, HANDLE_EVENT_TYPE_AXIS,
+        DEFUALT_INTERCEPTOR_PRIORITY, joystickTag, consumer), RET_OK);
+    const auto selected = manager.GetAxisConsumers(joystickTag);
+    ASSERT_EQ(selected.size(), 1u);
+    EXPECT_EQ(selected.cbegin()->first, 2);
+}
+
+/**
+ * @tc.name: InputHandlerManagerTest_AxisInterceptorTags
+ * @tc.desc: An Axis interceptor must explicitly request Axis and match the reported joystick tags.
+ * @tc.type: FUNC
+ */
+HWTEST_F(InputHandlerManagerTest, InputHandlerManagerTest_AxisInterceptorTags, TestSize.Level1)
+{
+    MyInputHandlerManager manager;
+    auto consumer = std::make_shared<InputEventConsumer>();
+    const uint32_t joystickTag = CapabilityToTags(INPUT_DEV_CAP_JOYSTICK);
+    const uint32_t keyboardTag = CapabilityToTags(INPUT_DEV_CAP_KEYBOARD);
+    EXPECT_EQ(manager.AddLocal(1, InputHandlerType::INTERCEPTOR, HANDLE_EVENT_TYPE_AXIS,
+        DEFUALT_INTERCEPTOR_PRIORITY, keyboardTag, consumer), RET_OK);
+    EXPECT_TRUE(manager.GetAxisConsumers(joystickTag).empty());
+    EXPECT_EQ(manager.AddLocal(2, InputHandlerType::INTERCEPTOR, HANDLE_EVENT_TYPE_AXIS,
+        DEFUALT_INTERCEPTOR_PRIORITY, joystickTag, consumer), RET_OK);
+    const auto selected = manager.GetAxisConsumers(joystickTag);
+    ASSERT_EQ(selected.size(), 1u);
+    EXPECT_EQ(selected.cbegin()->first, 2);
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 } // namespace MMI
 } // namespace OHOS

@@ -14,6 +14,13 @@
  */
 
 #include "mmi_service.h"
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+#include "joystick_layout_map.h"
+#endif
+#ifdef OHOS_BUILD_ENABLE_RAW_EVENT
+#include "raw_event_handler.h"
+#include "hdf_device_raw_event_manager.h"
+#endif // OHOS_BUILD_ENABLE_RAW_EVENT
 
 #include <sched.h>
 #include <sys/signalfd.h>
@@ -484,6 +491,9 @@ int32_t MMIService::Init()
         MMI_HILOGE("Delegate tasks init failed");
         return ETASKS_INIT_FAIL;
     }
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    JoystickLayoutMap::PrepareLayouts();
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
     MMI_HILOGD("Libinput service init");
     if (!InitLibinputService()) {
         MMI_HILOGE("Libinput init failed");
@@ -504,6 +514,10 @@ int32_t MMIService::Init()
     CursorDrawingComponent::GetInstance();
     CursorDrawingComponent::GetInstance().RestoreOnServiceStart();
 #endif // OHOS_BUILD_ENABLE_POINTER && OHOS_BUILD_ENABLE_POINTER_DRAWING
+#ifdef OHOS_BUILD_ENABLE_RAW_EVENT
+    RAW_EVENT_HANDLER->Init(*this, delegateInterface_);
+    HdfDeviceRawEventManager::GetInstance().ConnectHDFInit();
+#endif // OHOS_BUILD_ENABLE_RAW_EVENT
     return RET_OK;
     // LCOV_EXCL_STOP
 }

@@ -66,6 +66,7 @@ config("libmmi_server_config") {
     "interceptor/include",
     "dfx/include",
     "libinput_adapter/include",
+    "raw_event",
     "message_handle/include",
     "module_loader/include",
     "window_manager/include",
@@ -347,6 +348,46 @@ ohos_shared_library("libmmi-server-common") {
 
 ohos_shared_library("libmmi-server") {
   sources = libmmi_service_sources
+  if (input_feature_raw_event) {
+    sources += [
+      "raw_event/device_event_lable.cpp",
+      "raw_event/hdf_device_raw_event_manager.cpp",
+      "raw_event/hdf_event_callback.cpp",
+      "raw_event/raw_event_handler.cpp",
+      "raw_event/raw_event_reader.cpp",
+      "raw_event/raw_event_transfer_process.cpp",
+    ]
+    if (input_feature_keyboard) {
+      sources += [ "raw_event/keyboard_input_mapper.cpp" ]
+    }
+    if (input_feature_mouse) {
+      sources += [
+        "raw_event/mouse_input_mapper.cpp",
+        "raw_event/mouse_motion_accumulator.cpp",
+        "raw_event/touch_pad_gesture_recognizer.cpp",
+        "raw_event/touch_pad_mapper.cpp",
+        "raw_event/touch_pad_motion_accumulator.cpp",
+      ]
+    }
+    if (input_feature_mouse || input_feature_touchscreen) {
+      sources += [ "raw_event/multi_touch_motion_accumulator.cpp" ]
+    }
+    if (input_feature_touchscreen) {
+      sources += [
+        "raw_event/multi_touch_input_mapper.cpp",
+        "raw_event/single_touch_input_mapper.cpp",
+        "raw_event/single_touch_motion_accumulator.cpp",
+      ]
+    }
+    if (input_feature_joystick) {
+      sources += [
+        "raw_event/gamepad_input_mapper.cpp",
+        "raw_event/joystick_input_mapper.cpp",
+        "raw_event/raw_gamepad_event.cpp",
+        "raw_event/raw_gamepad_layout.cpp",
+      ]
+    }
+  }
   branch_protector_ret = "pac_ret"
   sanitize = {
     cfi = true
@@ -538,6 +579,12 @@ ohos_shared_library("libmmi-server") {
     "cJSON:cjson",
     "c_utils:utils",
   ]
+  if (input_feature_raw_event) {
+    external_deps += [
+      "drivers_interface_input:libinput_proxy_1.0",
+      "graphic_surface:surface",
+    ]
+  }
 
   if (input_feature_pointer_drawing) {
     external_deps += [ "window_manager:libwm_lite" ]
@@ -5759,5 +5806,3 @@ ohos_unittest("SetCustomCursorInnerTest") {
     "window_manager:libwm",
   ]
 }
-
-

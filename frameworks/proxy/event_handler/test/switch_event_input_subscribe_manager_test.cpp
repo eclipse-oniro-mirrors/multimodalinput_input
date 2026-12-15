@@ -41,6 +41,11 @@ public:
 
 class MyEventFilter : public IRemoteStub<IEventFilter> {
 public:
+    ErrCode HandleAxisEvent(const std::shared_ptr<AxisEvent> &event, bool &resultValue) override
+    {
+        resultValue = true;
+        return ERR_OK;
+    }
     ErrCode HandleKeyEvent(const std::shared_ptr<KeyEvent>& event, bool &resultValue) override
     {
         resultValue = true;

@@ -80,11 +80,7 @@ void MouseDeviceState::MouseBtnStateCounts(uint32_t btnCode, const BUTTON_STATE 
 
 int32_t MouseDeviceState::LibinputChangeToPointer(const uint32_t keyValue)
 {
-    auto it = mapLibinputChangeToPointer.find(keyValue);
-    if (it == mapLibinputChangeToPointer.end()) {
-        return PointerEvent::BUTTON_NONE;
-    }
-    return it->second;
+    return MapMouseButton(keyValue);
 }
 
 void MouseDeviceState::ChangeMouseState(const BUTTON_STATE btnState, int32_t &btnStateCount)

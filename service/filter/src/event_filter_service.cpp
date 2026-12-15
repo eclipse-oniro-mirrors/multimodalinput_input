@@ -35,15 +35,31 @@ int32_t EventFilterService::GetNextId()
 
 ErrCode EventFilterService::HandleKeyEvent(const std::shared_ptr<KeyEvent>& event, bool &resultValue)
 {
-    CHKPF(filter_);
-    resultValue =  filter_->OnInputEvent(event);
+    resultValue = false;
+    if (filter_ == nullptr || event == nullptr) {
+        return ERR_OK;
+    }
+    resultValue = filter_->OnInputEvent(event);
     return ERR_OK;
 }
 
 ErrCode EventFilterService::HandlePointerEvent(const std::shared_ptr<PointerEvent>& event, bool &resultValue)
 {
-    CHKPF(filter_);
+    resultValue = false;
+    if (filter_ == nullptr || event == nullptr) {
+        return ERR_OK;
+    }
     resultValue = filter_->OnInputEvent(event);
+    return ERR_OK;
+}
+
+ErrCode EventFilterService::HandleAxisEvent(const std::shared_ptr<AxisEvent>& event, bool &resultValue)
+{
+    resultValue = false;
+    if (axisFilter_ == nullptr || event == nullptr) {
+        return ERR_OK;
+    }
+    resultValue = axisFilter_->OnInputEvent(event);
     return ERR_OK;
 }
 } // namespace MMI

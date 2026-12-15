@@ -24,7 +24,10 @@ namespace OHOS {
 namespace MMI {
 std::shared_ptr<AxisEvent> AxisEvent::from(std::shared_ptr<InputEvent> inputEvent)
 {
-    return nullptr;
+    if (inputEvent == nullptr || inputEvent->GetEventType() != InputEvent::EVENT_TYPE_AXIS) {
+        return nullptr;
+    }
+    return std::static_pointer_cast<AxisEvent>(inputEvent);
 }
 
 AxisEvent::AxisEvent(int32_t eventType) : InputEvent(eventType) {}
@@ -40,7 +43,7 @@ std::shared_ptr<AxisEvent> AxisEvent::Create()
 
 int32_t AxisEvent::GetAxisAction()
 {
-    return 0;
+    return axisAction_;
 }
 
 void AxisEvent::SetAxisAction(int32_t axisAction)
@@ -50,7 +53,7 @@ void AxisEvent::SetAxisAction(int32_t axisAction)
 
 int32_t AxisEvent::GetAxisType() const
 {
-    return 0;
+    return axisType_;
 }
 
 void AxisEvent::SetAxisType(int32_t axisType)
@@ -60,7 +63,7 @@ void AxisEvent::SetAxisType(int32_t axisType)
 
 int32_t AxisEvent::GetAxisValue() const
 {
-    return 0;
+    return axisValue_;
 }
 
 void AxisEvent::SetAxisValue(int32_t axisValue)
@@ -85,5 +88,42 @@ std::string_view AxisEvent::ActionToShortStr(int32_t action)
             return "A:?:";
     }
 }
+bool AxisEvent::WriteToParcel(Parcel &out) const
+{
+    if (!InputEvent::WriteToParcel(out)) {
+        return false;
+    }
+    WRITEINT32(out, axisAction_);
+    WRITEINT32(out, axisType_);
+    WRITEINT32(out, axisValue_);
+    return true;
+}
+
+bool AxisEvent::Marshalling(Parcel &out) const
+{
+    return WriteToParcel(out);
+}
+
+bool AxisEvent::ReadFromParcel(Parcel &in)
+{
+    if (!InputEvent::ReadFromParcel(in)) {
+        return false;
+    }
+    READINT32(in, axisAction_);
+    READINT32(in, axisType_);
+    READINT32(in, axisValue_);
+    return true;
+}
+
+AxisEvent *AxisEvent::Unmarshalling(Parcel &in)
+{
+    AxisEvent *data = new (std::nothrow) AxisEvent(InputEvent::EVENT_TYPE_AXIS);
+    if (data && !data->ReadFromParcel(in)) {
+        delete data;
+        data = nullptr;
+    }
+    return data;
+}
+
 } // namespace MMI
 } // namespace OHOS

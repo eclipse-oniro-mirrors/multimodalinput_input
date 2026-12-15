@@ -129,6 +129,48 @@ int32_t InputEventDataTransformation::ReadKeyEventBaseInfo(NetPacket &pkt, std::
     return RET_OK;
 }
 
+int32_t InputEventDataTransformation::AxisEventToNetPacket(const std::shared_ptr<AxisEvent> axis, NetPacket &pkt)
+{
+    if (axis == nullptr) {
+        MMI_HILOGE("Axis event is null");
+        return RET_ERR;
+    }
+    if (SerializeInputEvent(axis, pkt) != RET_OK) {
+        MMI_HILOGE("Serialize input event failed");
+        return RET_ERR;
+    }
+    pkt << axis->GetAxisAction() << axis->GetAxisType() << axis->GetAxisValue();
+    if (pkt.ChkRWError()) {
+        MMI_HILOGE("Packet write axis event failed");
+        return RET_ERR;
+    }
+    return RET_OK;
+}
+
+int32_t InputEventDataTransformation::NetPacketToAxisEvent(NetPacket &pkt, std::shared_ptr<AxisEvent> axis)
+{
+    if (axis == nullptr) {
+        MMI_HILOGE("Axis event is null");
+        return RET_ERR;
+    }
+    if (DeserializeInputEvent(pkt, axis) != RET_OK) {
+        MMI_HILOGE("Deserialize input event failed");
+        return RET_ERR;
+    }
+    int32_t action = 0;
+    int32_t type = 0;
+    int32_t value = 0;
+    pkt >> action >> type >> value;
+    if (pkt.ChkRWError()) {
+        MMI_HILOGE("Packet read axis event failed");
+        return RET_ERR;
+    }
+    axis->SetAxisAction(action);
+    axis->SetAxisType(type);
+    axis->SetAxisValue(value);
+    return RET_OK;
+}
+
 void InputEventDataTransformation::ReadFunctionKeys(NetPacket &pkt, std::shared_ptr<KeyEvent> key)
 {
     CHKPV(key);
