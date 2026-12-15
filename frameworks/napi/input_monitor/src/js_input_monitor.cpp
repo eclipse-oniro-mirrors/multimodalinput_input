@@ -2268,24 +2268,20 @@ void JsInputMonitor::CallJsQueryTouchEventsPromise(uv_work_t *work, int32_t stat
     CHKPV(scope);
     napi_value callResult = nullptr;
     if (cb->errCode != RET_OK) {
-        if (cb->errCode == RET_ERR) {
-            napi_close_handle_scope(cb->env, scope);
-            MMI_HILOGE("Other errors");
-            return;
-        }
-        NapiError codeMsg;
+        NapiError codeMsg { INPUT_SERVICE_EXCEPTION,
+            "Failed to query touch events due to an input service exception." };
         if (!UtilNapiError::GetApiError(cb->errCode, codeMsg)) {
-            napi_close_handle_scope(cb->env, scope);
-            MMI_HILOGE("Error code %{public}d not found", cb->errCode);
-            return;
+            MMI_HILOGE("QueryTouchEvents errCode:%{public}d unmapped, use default", cb->errCode);
         }
-        callResult = GreateBusinessError(cb->env, cb->errCode, codeMsg.msg);
+        if (codeMsg.errorCode == COMMON_PERMISSION_CHECK_ERROR) {
+            codeMsg.msg = "Permission verification failed. The application does not have the permission "
+                "required to call the API.";
+        }
+        callResult = GreateBusinessError(cb->env, codeMsg.errorCode, codeMsg.msg);
         if (callResult == nullptr) {
-            napi_close_handle_scope(cb->env, scope);
             MMI_HILOGE("The callResult is nullptr");
-            return;
+            napi_get_undefined(cb->env, &callResult);
         }
-        MMI_HISTOGRAM_ERROR("InputKit.inputMonitor.queryTouchEvents.Error", cb->errCode);
         CHKRV_SCOPE(cb->env, napi_reject_deferred(cb->env, cb->deferred, callResult), REJECT_DEFERRED, scope);
     } else {
         JsQueryTouchEventsResolveDeferred(cb, scope, callResult);
@@ -2297,6 +2293,7 @@ void JsInputMonitor::JsQueryTouchEventsResolveDeferred(
     sptr<CallbackInfo> cb, napi_handle_scope scope, napi_value callResult)
 {
     CHKRV_SCOPE(cb->env, napi_create_array(cb->env, &callResult), CREATE_ARRAY, scope);
+    uint32_t outIdx = 0;
     for (size_t i = 0; i < cb->data.touchEventList.size(); ++i) {
         std::shared_ptr<PointerEvent> pointerEventItem = cb->data.touchEventList[i];
         napi_value touchEvent = nullptr;
@@ -2311,13 +2308,13 @@ void JsInputMonitor::JsQueryTouchEventsResolveDeferred(
         }
         if (ret != RET_OK || touchEvent == nullptr) {
             MMI_HILOGE("The TransformPointerEvent is failed");
-            napi_close_handle_scope(cb->env, scope);
-            return;
+            continue;
         }
         CHKRV_SCOPE(cb->env,
-            napi_set_element(cb->env, callResult, static_cast<uint32_t>(i), touchEvent),
+            napi_set_element(cb->env, callResult, outIdx, touchEvent),
             SET_ELEMENT,
             scope);
+        ++outIdx;
     }
     CHKRV_SCOPE(cb->env, napi_resolve_deferred(cb->env, cb->deferred, callResult), RESOLVE_DEFERRED, scope);
 }
