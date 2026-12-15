@@ -19,6 +19,12 @@
         IsScreenCaptureWorking;
         RegisterListener;
         IsMusicActivate;
+        extern "C++" {
+            OHOS::MMI::*;
+            "vtable for OHOS::MMI::*";
+            "typeinfo for OHOS::MMI::*";
+            "VTT for OHOS::MMI::*";
+        };
     local:
         *;
 };
