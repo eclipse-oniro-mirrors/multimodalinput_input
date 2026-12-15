@@ -2285,21 +2285,29 @@ void JsInputMonitor::CallJsQueryTouchEventsPromise(uv_work_t *work, int32_t stat
         MMI_HISTOGRAM_ERROR("InputKit.inputMonitor.queryTouchEvents.Error", codeMsg.errorCode);
         CHKRV_SCOPE(cb->env, napi_reject_deferred(cb->env, cb->deferred, callResult), REJECT_DEFERRED, scope);
     } else {
-        JsQueryTouchEventsResolveDeferred(cb, scope, callResult);
+        JsQueryTouchEventsResolveDeferred(cb, callResult);
     }
     napi_close_handle_scope(cb->env, scope);
 }
 
-void JsInputMonitor::JsQueryTouchEventsResolveDeferred(
-    sptr<CallbackInfo> cb, napi_handle_scope scope, napi_value callResult)
+void JsInputMonitor::JsQueryTouchEventsResolveDeferred(sptr<CallbackInfo> cb, napi_value callResult)
 {
-    CHKRV_SCOPE(cb->env, napi_create_array(cb->env, &callResult), CREATE_ARRAY, scope);
+    if (napi_create_array(cb->env, &callResult) != napi_ok) {
+        MMI_HILOGE("Create array failed");
+        napi_value undefined = nullptr;
+        napi_get_undefined(cb->env, &undefined);
+        napi_reject_deferred(cb->env, cb->deferred, undefined);
+        return;
+    }
     uint32_t outIdx = 0;
     for (size_t i = 0; i < cb->data.touchEventList.size(); ++i) {
         std::shared_ptr<PointerEvent> pointerEventItem = cb->data.touchEventList[i];
         napi_value touchEvent = nullptr;
-        CHECK_SCOPE_BEFORE_BREAK(
-            cb->env, napi_create_object(cb->env, &touchEvent), CREATE_OBJECT, scope, pointerEventItem);
+        if (napi_create_object(cb->env, &touchEvent) != napi_ok) {
+            MMI_HILOGE("Create object failed");
+            pointerEventItem->MarkProcessed();
+            continue;
+        }
         int32_t ret = TransformPointerEvent(cb->env, pointerEventItem, touchEvent);
         if (SetNameProperty(
                 cb->env, touchEvent, "isInject", 
@@ -2311,13 +2319,13 @@ void JsInputMonitor::JsQueryTouchEventsResolveDeferred(
             MMI_HILOGE("The TransformPointerEvent is failed");
             continue;
         }
-        CHKRV_SCOPE(cb->env,
-            napi_set_element(cb->env, callResult, outIdx, touchEvent),
-            SET_ELEMENT,
-            scope);
+        if (napi_set_element(cb->env, callResult, outIdx, touchEvent) != napi_ok) {
+            MMI_HILOGE("Set element failed");
+            continue;
+        }
         ++outIdx;
     }
-    CHKRV_SCOPE(cb->env, napi_resolve_deferred(cb->env, cb->deferred, callResult), RESOLVE_DEFERRED, scope);
+    CHKRV(napi_resolve_deferred(cb->env, cb->deferred, callResult), RESOLVE_DEFERRED);
 }
 
 napi_value JsInputMonitor::GreateBusinessError(napi_env env, int32_t errCode, std::string errMessage)
