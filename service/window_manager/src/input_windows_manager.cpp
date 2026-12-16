@@ -9685,9 +9685,8 @@ void InputWindowsManager::CancelAllTouches(std::shared_ptr<PointerEvent> event, 
         }
         int32_t pointerId = item.GetPointerId();
         int32_t action = PointerEvent::POINTER_ACTION_CANCEL;
-        bool isDragging = extraData_.appended && extraData_.sourceType == PointerEvent::SOURCE_TYPE_TOUCHSCREEN &&
-                          (item.GetToolType() == PointerEvent::TOOL_TYPE_FINGER && extraData_.pointerId == pointerId) &&
-                          IsSameDragUser(event->GetTargetDisplayId()) && event->GetTargetDisplayId() == extraData_.displayId;
+        bool isDragging = IsTouchDragging(event->GetTargetDisplayId()) &&
+                          (item.GetToolType() == PointerEvent::TOOL_TYPE_FINGER && extraData_.pointerId == pointerId);
         if (isDragging) {
             action = PointerEvent::POINTER_ACTION_PULL_CANCEL;
         }
