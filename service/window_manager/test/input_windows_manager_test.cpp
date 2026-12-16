@@ -18875,6 +18875,30 @@ HWTEST_F(InputWindowsManagerTest, InputWindowsManagerTest_AppendExtraData_Displa
 }
 
 /**
+ * @tc.name: InputWindowsManagerTest_IsTouchDragging_001
+ * @tc.desc: IsTouchDragging matches display user against drag user; unknown ids fail back to true.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputWindowsManagerTest, InputWindowsManagerTest_IsTouchDragging_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    InputWindowsManager manager;
+    manager.extraData_.appended = true;
+    manager.extraData_.sourceType = PointerEvent::SOURCE_TYPE_TOUCHSCREEN;
+    manager.extraData_.pointerId = 1;
+    manager.extraData_.pullId = 1;
+    manager.extraData_.userId = 100;
+
+    manager.extraData_.displayId = -1;
+    EXPECT_TRUE(manager.IsTouchDragging(77));
+
+    manager.extraData_.displayId = 100;
+    EXPECT_TRUE(manager.IsTouchDragging(999));
+    EXPECT_TRUE(manager.IsTouchDragging(100));
+}
+
+/**
  * @tc.name: InputWindowsManagerTest_IsSameDragUser_001
  * @tc.desc: IsSameDragUser matches display user against drag user; unknown ids fall back to true.
  * @tc.type: FUNC
