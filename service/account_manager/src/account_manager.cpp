@@ -89,6 +89,16 @@ void AccountManager::DetachAtExit()
     std::lock_guard<std::mutex> guard { lock_ };
     subscriber_ = nullptr;
     edmSubscriber_ = nullptr;
+    handlers_.clear();
+    for (auto &entry : accounts_) {
+        auto &setting = entry.second;
+        if (setting != nullptr) {
+            setting->switchObserver_ = nullptr;
+            setting->onScreenLockedSwitchObserver_ = nullptr;
+            setting->configObserver_ = nullptr;
+            setting->timerId_ = -1;
+        }
+    }
     accounts_.clear();
     observerCallbacks_.clear();
     timerId_ = -1;

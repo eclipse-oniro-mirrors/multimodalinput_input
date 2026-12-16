@@ -56,6 +56,7 @@ public:
         int32_t GetAccShortcutTimeout() const;
 
     private:
+        friend class AccountManager;
         static void AccShortcutTimeout(int32_t accountId, const std::string &key);
         static void AccShortcutEnabled(int32_t accountId, const std::string &key);
         static void AccShortcutEnabledOnScreenLocked(int32_t accountId, const std::string &key);
