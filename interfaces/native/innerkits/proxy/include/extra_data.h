@@ -76,6 +76,12 @@ struct ExtraData : public Parcelable {
      * @since 26
      */
     int32_t userId { -1 };
+    /*
+     * 拖拽发起方所属displayId，用于多屏场景区分拖拽归属
+     *
+     * @since 26
+     */
+    int32_t displayId { -1 };
 
     static bool UnmarshalVector(Parcel &parcel, std::vector<uint8_t> &buffer)
     {
@@ -107,7 +113,8 @@ struct ExtraData : public Parcelable {
             parcel.ReadInt32(pullId) &&
             parcel.ReadInt32(eventId) &&
             parcel.ReadBool(drawCursor) &&
-            parcel.ReadInt32(userId)
+            parcel.ReadInt32(userId) &&
+            parcel.ReadInt32(displayId)
         );
     }
 
@@ -140,6 +147,9 @@ struct ExtraData : public Parcelable {
             return false;
         }
         if (!parcel.WriteInt32(userId)) {
+            return false;
+        }
+        if (!parcel.WriteInt32(displayId)) {
             return false;
         }
         return true;
