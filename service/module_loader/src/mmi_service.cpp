@@ -31,6 +31,7 @@
 #include "product_name_definition_parser.h"
 #include "json_parser.h"
 #include "bytrace_adapter.h"
+#include "error_multimodal.h"
 #ifdef OHOS_BUILD_ENABLE_KEY_HOOK
 #include "key_event_hook_manager.h"
 #endif // OHOS_BUILD_ENABLE_KEY_HOOK
@@ -243,6 +244,15 @@ typedef int32_t (*GET_LIBINPUT_EVENT_FOR_VPEN_TYPE)(
 GET_LIBINPUT_EVENT_FOR_VPEN_TYPE getLibinputEventForVPen_ = nullptr;
 #endif // OHOS_BUILD_ENABLE_VKEYBOARD
 constexpr int32_t MMI_PRIORITY { 2 };
+
+// DelegateTasks::PostSyncTask may return before the posted task completes (post failure or wait
+// timeout). Any other return value comes from the task body, which implies the task has finished
+// and the shared output it wrote is valid to read back.
+bool IsTaskExecuted(int32_t ret)
+{
+    return (ret != ETASKS_POST_SYNCTASK_FAIL) && (ret != ETASKS_WAIT_TIMEOUT) &&
+           (ret != ETASKS_WAIT_TIMEOUT_BUT_RUNNING) && (ret != ETASKS_WAIT_DEFERRED);
+}
 } // namespace
 
 const bool REGISTER_RESULT = SystemAbility::MakeAndRegisterAbility(MMIService::GetInstance());
@@ -669,16 +679,24 @@ ErrCode MMIService::AllocSocketFd(const std::string &programName, const int32_t 
     MMI_HILOGI("Enter, programName:{%{public}s:%{public}d}, moduleType:%{public}d, pid:%{public}d",
         processName.c_str(), isRealProcessName, moduleType, pid);
     std::shared_ptr<SocketPairFlag> socketPairClosedFlag = std::make_shared<SocketPairFlag>();
+    auto serverFdData = std::make_shared<int32_t>(serverFd);
+    auto clientFdData = std::make_shared<int32_t>(toReturnClientFd);
+    auto tokenTypeData = std::make_shared<int32_t>(tokenType);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, processName, moduleType, uid, pid, &serverFd, &toReturnClientFd, &tokenType,
+        [this, processName, moduleType, uid, pid, serverFdData, clientFdData, tokenTypeData,
             tokenId, isRealProcessName, socketPairClosedFlag] {
             if (GetSessionByPid(pid) != nullptr) {
                 MMI_HILOGW("%{public}d has session already", pid);
             }
-            return this->AddSocketPairInfo(processName, moduleType, uid, pid, serverFd, toReturnClientFd,
-                tokenType, tokenId, isRealProcessName, socketPairClosedFlag);
+            return this->AddSocketPairInfo(processName, moduleType, uid, pid, *serverFdData, *clientFdData,
+                *tokenTypeData, tokenId, isRealProcessName, socketPairClosedFlag);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        serverFd = *serverFdData;
+        toReturnClientFd = *clientFdData;
+        tokenType = *tokenTypeData;
+    }
     AllocSocketFdResult(ret, pid, uid, moduleType, processName, socketPairClosedFlag);
     return ret;
 }
@@ -1076,11 +1094,15 @@ ErrCode MMIService::GetMouseScrollRows(int32_t &rows)
     rows = TOUCHPAD_SCROLL_ROWS;
 #ifdef OHOS_BUILD_ENABLE_POINTER
     int32_t userId = GetCallingUser();
+    auto rowsData = std::make_shared<int32_t>(rows);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &rows] {
-            return this->ReadMouseScrollRows(userId, rows);
+        [this, userId, rowsData] {
+            return this->ReadMouseScrollRows(userId, *rowsData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        rows = *rowsData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get the number of mouse scrolling rows failed, ret:%{public}d", ret);
         return ret;
@@ -1141,11 +1163,15 @@ ErrCode MMIService::GetPointerSize(int32_t &size)
 #if defined(OHOS_BUILD_ENABLE_POINTER) && defined(OHOS_BUILD_ENABLE_POINTER_DRAWING)
     CursorDrawingComponent::GetInstance();
     int32_t userId = GetCallingUser();
+    auto sizeData = std::make_shared<int32_t>(size);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &size] {
-            return this->ReadPointerSize(userId, size);
+        [this, userId, sizeData] {
+            return this->ReadPointerSize(userId, *sizeData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        size = *sizeData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get pointer size failed, return:%{public}d", ret);
         return ret;
@@ -1168,10 +1194,14 @@ ErrCode MMIService::GetCursorSurfaceId(uint64_t &surfaceId)
     surfaceId = 0;
 #ifdef OHOS_BUILD_ENABLE_POINTER
     CursorDrawingComponent::GetInstance();
+    auto surfaceIdData = std::make_shared<uint64_t>(surfaceId);
     auto ret = delegateTasks_.PostSyncTask(
-        [&surfaceId] {
-            return CursorDrawingComponent::GetInstance().GetCursorSurfaceId(surfaceId);
+        [surfaceIdData] {
+            return CursorDrawingComponent::GetInstance().GetCursorSurfaceId(*surfaceIdData);
         });
+    if (IsTaskExecuted(ret)) {
+        surfaceId = *surfaceIdData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("GetCursorSurfaceId fail, error:%{public}d", ret);
         return ret;
@@ -1222,11 +1252,15 @@ ErrCode MMIService::GetMousePrimaryButton(int32_t &primaryButton)
     primaryButton = -1;
 #ifdef OHOS_BUILD_ENABLE_POINTER
     int32_t userId = GetCallingUser();
+    auto primaryButtonData = std::make_shared<int32_t>(primaryButton);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &primaryButton] {
-            return this->ReadMousePrimaryButton(userId, primaryButton);
+        [this, userId, primaryButtonData] {
+            return this->ReadMousePrimaryButton(userId, *primaryButtonData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        primaryButton = *primaryButtonData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get mouse primary button failed, return:%{public}d", ret);
         return ret;
@@ -1278,11 +1312,15 @@ ErrCode MMIService::IsPointerVisible(bool &visible)
     visible = false;
 #if defined(OHOS_BUILD_ENABLE_POINTER) && defined(OHOS_BUILD_ENABLE_POINTER_DRAWING)
     CursorDrawingComponent::GetInstance();
+    auto visibleData = std::make_shared<bool>(visible);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, &visible] {
-            return this->CheckPointerVisible(visible);
+        [this, visibleData] {
+            return this->CheckPointerVisible(*visibleData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        visible = *visibleData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Is pointer visible failed, return:%{public}d", ret);
         return ret;
@@ -1368,11 +1406,15 @@ ErrCode MMIService::GetPointerColor(int32_t &color)
 #if defined(OHOS_BUILD_ENABLE_POINTER) && defined(OHOS_BUILD_ENABLE_POINTER_DRAWING)
     CursorDrawingComponent::GetInstance();
     int32_t userId = GetCallingUser();
+    auto colorData = std::make_shared<int32_t>(color);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &color] {
-            return this->ReadPointerColor(userId, color);
+        [this, userId, colorData] {
+            return this->ReadPointerColor(userId, *colorData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        color = *colorData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get pointer color failed, return:%{public}d", ret);
         return ret;
@@ -1423,11 +1465,15 @@ ErrCode MMIService::GetPointerSpeed(int32_t &speed)
     speed = 0;
 #ifdef OHOS_BUILD_ENABLE_POINTER
     int32_t userId = GetCallingUser();
+    auto speedData = std::make_shared<int32_t>(speed);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &speed] {
-            return this->ReadPointerSpeed(userId, speed);
+        [this, userId, speedData] {
+            return this->ReadPointerSpeed(userId, *speedData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        speed = *speedData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get pointer speed failed, return:%{public}d", ret);
         return ret;
@@ -1553,12 +1599,16 @@ ErrCode MMIService::GetPointerStyleInner(int32_t windowId, PointerStyle& pointer
 #ifdef OHOS_BUILD_ENABLE_POINTER
     int32_t clientPid = GetCallingPid();
     int32_t userId = GetCallingUser();
+    auto pointerStyleData = std::make_shared<PointerStyle>(pointerStyle);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [userId, clientPid, windowId, &pointerStyle, token] {
+        [userId, clientPid, windowId, pointerStyleData, token] {
             return CursorDrawingComponent::GetInstance().GetPointerStyle(
-                userId, clientPid, windowId, pointerStyle, token);
+                userId, clientPid, windowId, *pointerStyleData, token);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        pointerStyle = *pointerStyleData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get pointer style failed, return:%{public}d", ret);
         return ret;
@@ -1609,11 +1659,15 @@ ErrCode MMIService::GetHoverScrollState(bool &state)
     state = true;
 #ifdef OHOS_BUILD_ENABLE_POINTER
     int32_t userId = GetCallingUser();
+    auto stateData = std::make_shared<bool>(state);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &state] {
-            return this->ReadHoverScrollState(userId, state);
+        [this, userId, stateData] {
+            return this->ReadHoverScrollState(userId, *stateData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        state = *stateData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get mouse hover scroll state, return:%{public}d", ret);
         return ret;
@@ -1658,11 +1712,13 @@ ErrCode MMIService::SupportKeys(int32_t deviceId, const std::vector<int32_t>& ke
             return this->OnSupportKeys(deviceId, *keyCode, *keystrokeData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        keystroke = *keystrokeData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Support keys info process failed, ret:%{public}d", ret);
         return ret;
     }
-    keystroke = *keystrokeData;
     return RET_OK;
 }
 
@@ -1676,11 +1732,15 @@ int32_t MMIService::OnGetDeviceIds(std::vector<int32_t> &ids)
 ErrCode MMIService::GetDeviceIds(std::vector<int32_t> &ids)
 {
     CALL_DEBUG_ENTER;
+    auto idsData = std::make_shared<std::vector<int32_t>>(ids);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, &ids] {
-            return this->OnGetDeviceIds(ids);
+        [this, idsData] {
+            return this->OnGetDeviceIds(*idsData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        ids = *idsData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get deviceids failed, ret:%{public}d", ret);
         return ret;
@@ -1808,17 +1868,19 @@ ErrCode MMIService::GetKeyboardType(int32_t deviceId, int32_t &keyboardType)
     // owned by shared_ptr instead of a stack reference; it is copied back only when the task
     // has finished successfully.
     keyboardType = 0;
-    auto keyboardTypeData = std::make_shared<int32_t>(0);
+    auto keyboardTypeData = std::make_shared<int32_t>(keyboardType);
     int32_t ret = delegateTasks_.PostSyncTask(
         [this, deviceId, keyboardTypeData] {
             return this->OnGetKeyboardType(deviceId, *keyboardTypeData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        keyboardType = *keyboardTypeData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGD("Get keyboard type failed, ret:%{public}d", ret);
         return ret;
     }
-    keyboardType = *keyboardTypeData;
     return ret;
 }
 
@@ -1897,11 +1959,15 @@ ErrCode MMIService::GetKeyboardRepeatDelay(int32_t &delay)
     delay = 0;
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
     int32_t userId = GetCallingUser();
+    auto delayData = std::make_shared<int32_t>(delay);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [userId, &delay] {
-            return ::OHOS::DelayedSingleton<KeyAutoRepeat>::GetInstance()->GetKeyboardRepeatDelay(userId, delay);
+        [userId, delayData] {
+            return ::OHOS::DelayedSingleton<KeyAutoRepeat>::GetInstance()->GetKeyboardRepeatDelay(userId, *delayData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        delay = *delayData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get keyboard repeat delay failed, ret:%{public}d", ret);
         return ret;
@@ -1924,11 +1990,15 @@ ErrCode MMIService::GetKeyboardRepeatRate(int32_t &rate)
     rate = 0;
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
     int32_t userId = GetCallingUser();
+    auto rateData = std::make_shared<int32_t>(rate);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [userId, &rate] {
-            return ::OHOS::DelayedSingleton<KeyAutoRepeat>::GetInstance()->GetKeyboardRepeatRate(userId, rate);
+        [userId, rateData] {
+            return ::OHOS::DelayedSingleton<KeyAutoRepeat>::GetInstance()->GetKeyboardRepeatRate(userId, *rateData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        rate = *rateData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get keyboard repeat rate failed, ret:%{public}d", ret);
         return ret;
@@ -3139,11 +3209,15 @@ ErrCode MMIService::QuerySwitchStatus(int32_t switchType, int32_t& state)
     }
     state = 0;
 #ifdef OHOS_BUILD_ENABLE_SWITCH
+    auto stateData = std::make_shared<int32_t>(state);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, switchType, &state] {
-            return sMsgHandler_.OnQuerySwitchStatus(switchType, state);
+        [this, switchType, stateData] {
+            return sMsgHandler_.OnQuerySwitchStatus(switchType, *stateData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        state = *stateData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("The query switch state processed failed, ret:%{public}d", ret);
         return ret;
@@ -3296,11 +3370,15 @@ ErrCode MMIService::GetDisplayBindInfo(std::vector<DisplayBindInfo>& infos)
         return MMISERVICE_NOT_RUNNING;
     }
     infos.clear();
+    auto infosData = std::make_shared<std::vector<DisplayBindInfo>>();
     int32_t ret = delegateTasks_.PostSyncTask(
-        [&infos] {
-            return ::OHOS::MMI::IInputWindowsManager::GetInstance()->GetDisplayBindInfo(infos);
+        [infosData] {
+            return ::OHOS::MMI::IInputWindowsManager::GetInstance()->GetDisplayBindInfo(*infosData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        infos = *infosData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("GetDisplayBindInfo pid failed, ret:%{public}d", ret);
         return ret;
@@ -3377,11 +3455,15 @@ ErrCode MMIService::SetDisplayBind(int32_t deviceId, int32_t displayId, std::str
         MMI_HILOGE("Service is not running");
         return MMISERVICE_NOT_RUNNING;
     }
+    auto msgData = std::make_shared<std::string>(msg);
     ret = delegateTasks_.PostSyncTask(
-        [deviceId, displayId, &msg] {
-            return ::OHOS::MMI::IInputWindowsManager::GetInstance()->SetDisplayBind(deviceId, displayId, msg);
+        [deviceId, displayId, msgData] {
+            return ::OHOS::MMI::IInputWindowsManager::GetInstance()->SetDisplayBind(deviceId, displayId, *msgData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        msg = *msgData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("SetDisplayBind pid failed, ret:%{public}d", ret);
         return ret;
@@ -3448,11 +3530,15 @@ ErrCode MMIService::GetFunctionKeyState(int32_t funcKey, bool &state)
     }
     state = false;
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
+    auto stateData = std::make_shared<bool>(state);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, funcKey, &state] {
-            return sMsgHandler_.OnGetFunctionKeyState(funcKey, state);
+        [this, funcKey, stateData] {
+            return sMsgHandler_.OnGetFunctionKeyState(funcKey, *stateData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        state = *stateData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Failed to get the keyboard status, ret:%{public}d", ret);
         return ret;
@@ -3538,8 +3624,11 @@ ErrCode MMIService::GetPointerLocation(int32_t &displayId, double &displayX, dou
         }
     }
     int32_t clientPid = GetCallingPid();
+    auto displayIdData = std::make_shared<int32_t>(displayId);
+    auto displayXData = std::make_shared<double>(displayX);
+    auto displayYData = std::make_shared<double>(displayY);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [&displayId, &displayX, &displayY, clientPid, isPC] {
+        [displayIdData, displayXData, displayYData, clientPid, isPC] {
             if (!INPUT_DEV_MGR->HasPointerDeviceIncludingVirtual()) {
                 MMI_HILOGE("There hasn't any pointer device");
                 return ERROR_DEVICE_NO_POINTER;
@@ -3550,8 +3639,13 @@ ErrCode MMIService::GetPointerLocation(int32_t &displayId, double &displayX, dou
                     return ERROR_NO_PERMISSION;
                 }
             }
-            return MouseEventHdr->GetPointerLocation(displayId, displayX, displayY);
+            return MouseEventHdr->GetPointerLocation(*displayIdData, *displayXData, *displayYData);
         });
+    if (IsTaskExecuted(ret)) {
+        displayId = *displayIdData;
+        displayX = *displayXData;
+        displayY = *displayYData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get pointer location failed, ret:%{public}d", ret);
         return ret;
@@ -3805,11 +3899,15 @@ ErrCode MMIService::GetWindowPid(int32_t windowId, int32_t &windowPid)
         return ERROR_NOT_SYSAPI;
     }
     windowPid = INVALID_PID;
+    auto windowPidData = std::make_shared<int32_t>(windowPid);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, windowId, &windowPid] {
-            return this->OnGetWindowPid(windowId, windowPid);
+        [this, windowId, windowPidData] {
+            return this->OnGetWindowPid(windowId, *windowPidData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        windowPid = *windowPidData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("OnGetWindowPid failed, ret:%{public}d", ret);
         return ret;
@@ -4127,11 +4225,15 @@ ErrCode MMIService::GetTouchpadScrollSwitch(bool &switchFlag)
     switchFlag = true;
 #ifdef OHOS_BUILD_ENABLE_POINTER
     int32_t userId = GetCallingUser();
+    auto switchFlagData = std::make_shared<bool>(switchFlag);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &switchFlag] {
-            return this->ReadTouchpadScrollSwich(userId, switchFlag);
+        [this, userId, switchFlagData] {
+            return this->ReadTouchpadScrollSwich(userId, *switchFlagData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        switchFlag = *switchFlagData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get touchpad scroll switch failed, return:%{public}d", ret);
         return ret;
@@ -4176,11 +4278,15 @@ ErrCode MMIService::GetTouchpadScrollDirection(bool &state)
     state = true;
 #ifdef OHOS_BUILD_ENABLE_POINTER
     int32_t userId = GetCallingUser();
+    auto stateData = std::make_shared<bool>(state);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &state] {
-            return this->ReadTouchpadScrollDirection(userId, state);
+        [this, userId, stateData] {
+            return this->ReadTouchpadScrollDirection(userId, *stateData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        state = *stateData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get touchpad scroll direction switch failed, return:%{public}d", ret);
         return ret;
@@ -4229,11 +4335,15 @@ ErrCode MMIService::GetTouchpadTapSwitch(bool &switchFlag)
     switchFlag = true;
 #ifdef OHOS_BUILD_ENABLE_POINTER
     int32_t userId = GetCallingUser();
+    auto switchFlagData = std::make_shared<bool>(switchFlag);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &switchFlag] {
-            return this->ReadTouchpadTapSwitch(userId, switchFlag);
+        [this, userId, switchFlagData] {
+            return this->ReadTouchpadTapSwitch(userId, *switchFlagData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        switchFlag = *switchFlagData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get touchpad tap switch failed, return:%{public}d", ret);
         return ret;
@@ -4287,11 +4397,15 @@ ErrCode MMIService::GetTouchpadPointerSpeed(int32_t &speed)
     speed = 1;
 #ifdef OHOS_BUILD_ENABLE_POINTER
     int32_t userId = GetCallingUser();
+    auto speedData = std::make_shared<int32_t>(speed);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &speed] {
-            return this->ReadTouchpadPointerSpeed(userId, speed);
+        [this, userId, speedData] {
+            return this->ReadTouchpadPointerSpeed(userId, *speedData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        speed = *speedData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get touchpad speed failed, return:%{public}d", ret);
         return ret;
@@ -4316,11 +4430,15 @@ ErrCode MMIService::GetTouchpadCDG(TouchpadCDG &touchpadCDG)
     touchpadCDG.speed = 0;
     touchpadCDG.frequency = 0;
 #if defined(OHOS_BUILD_ENABLE_POINTER) || defined(OHOS_BUILD_ENABLE_TOUCH)
+    auto touchpadCDGData = std::make_shared<TouchpadCDG>(touchpadCDG);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, &touchpadCDG] {
-            return this->ReadTouchpadCDG(touchpadCDG);
+        [this, touchpadCDGData] {
+            return this->ReadTouchpadCDG(*touchpadCDGData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        touchpadCDG = *touchpadCDGData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get touchpad option failed, return:%{public}d", ret);
         return ret;
@@ -4370,11 +4488,15 @@ ErrCode MMIService::GetTouchpadPinchSwitch(bool &switchFlag)
     switchFlag = true;
 #ifdef OHOS_BUILD_ENABLE_TOUCHPAD
     int32_t userId = GetCallingUser();
+    auto switchFlagData = std::make_shared<bool>(switchFlag);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &switchFlag] {
-            return this->ReadTouchpadPinchSwitch(userId, switchFlag);
+        [this, userId, switchFlagData] {
+            return this->ReadTouchpadPinchSwitch(userId, *switchFlagData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        switchFlag = *switchFlagData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get touch pad pinch switch failed, return:%{public}d", ret);
         return ret;
@@ -4424,11 +4546,15 @@ ErrCode MMIService::GetTouchpadSwipeSwitch(bool &switchFlag)
     switchFlag = true;
 #ifdef OHOS_BUILD_ENABLE_TOUCHPAD
     int32_t userId = GetCallingUser();
+    auto switchFlagData = std::make_shared<bool>(switchFlag);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &switchFlag] {
-            return this->ReadTouchpadSwipeSwitch(userId, switchFlag);
+        [this, userId, switchFlagData] {
+            return this->ReadTouchpadSwipeSwitch(userId, *switchFlagData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        switchFlag = *switchFlagData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get touchpad swipe switch failed, return:%{public}d", ret);
         return ret;
@@ -4493,11 +4619,15 @@ ErrCode MMIService::GetTouchpadRightClickType(int32_t &type)
     type = 1;
 #ifdef OHOS_BUILD_ENABLE_POINTER
     int32_t userId = GetCallingUser();
+    auto typeData = std::make_shared<int32_t>(type);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &type] {
-            return this->ReadTouchpadRightMenuType(userId, type);
+        [this, userId, typeData] {
+            return this->ReadTouchpadRightMenuType(userId, *typeData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        type = *typeData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get touchpad right button menu type failed, return:%{public}d", ret);
         return ret;
@@ -4547,11 +4677,15 @@ ErrCode MMIService::GetTouchpadRotateSwitch(bool &rotateSwitch)
     rotateSwitch = true;
 #ifdef OHOS_BUILD_ENABLE_TOUCHPAD
     int32_t userId = GetCallingUser();
+    auto rotateSwitchData = std::make_shared<bool>(rotateSwitch);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &rotateSwitch] {
-            return this->ReadTouchpadRotateSwitch(userId, rotateSwitch);
+        [this, userId, rotateSwitchData] {
+            return this->ReadTouchpadRotateSwitch(userId, *rotateSwitchData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        rotateSwitch = *rotateSwitchData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get touchpad rotate switch failed, ret:%{public}d", ret);
         return ret;
@@ -4599,11 +4733,15 @@ ErrCode MMIService::GetTouchpadDoubleTapAndDragState(bool &switchFlag)
     switchFlag = true;
 #ifdef OHOS_BUILD_ENABLE_TOUCHPAD
     int32_t userId = GetCallingUser();
+    auto switchFlagData = std::make_shared<bool>(switchFlag);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &switchFlag] {
-            return this->ReadTouchpadDoubleTapAndDragState(userId, switchFlag);
+        [this, userId, switchFlagData] {
+            return this->ReadTouchpadDoubleTapAndDragState(userId, *switchFlagData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        switchFlag = *switchFlagData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Failed to GetTouchpadDoubleTapAndDragState status, ret:%{public}d", ret);
         return ret;
@@ -4658,11 +4796,15 @@ ErrCode MMIService::GetShieldStatus(int32_t shieldMode, bool &isShield)
     }
     isShield = false;
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
+    auto isShieldData = std::make_shared<bool>(isShield);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, shieldMode, &isShield] {
-            return sMsgHandler_.GetShieldStatus(shieldMode, isShield);
+        [this, shieldMode, isShieldData] {
+            return sMsgHandler_.GetShieldStatus(shieldMode, *isShieldData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        isShield = *isShieldData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Failed to set shield event interception status, ret:%{public}d", ret);
         return ret;
@@ -4676,11 +4818,17 @@ ErrCode MMIService::GetKeyState(std::vector<int32_t>& pressedKeys,
 {
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
+    auto pressedKeysData = std::make_shared<std::vector<int32_t>>(pressedKeys);
+    auto specialKeysStateData = std::make_shared<std::unordered_map<int32_t, int32_t>>(specialKeysState);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, &pressedKeys, &specialKeysState] {
-            return this->OnGetKeyState(pressedKeys, specialKeysState);
+        [this, pressedKeysData, specialKeysStateData] {
+            return this->OnGetKeyState(*pressedKeysData, *specialKeysStateData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        pressedKeys = *pressedKeysData;
+        specialKeysState = *specialKeysStateData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get pressed keys failed, return:%{public}d", ret);
         return ret;
@@ -4759,11 +4907,17 @@ ErrCode MMIService::HasIrEmitter(bool &hasIrEmitter)
 ErrCode MMIService::RequestInjection(int32_t &status, int32_t &reqId)
 {
     int32_t pid = GetCallingPid();
+    auto statusData = std::make_shared<int32_t>(status);
+    auto reqIdData = std::make_shared<int32_t>(reqId);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, pid, &status, &reqId] {
-            return sMsgHandler_.RequestInjection(pid, status, reqId);
+        [this, pid, statusData, reqIdData] {
+            return sMsgHandler_.RequestInjection(pid, *statusData, *reqIdData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        status = *statusData;
+        reqId = *reqIdData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("RequestInjection failed, ret:%{public}d", ret);
         return ret;
@@ -4774,11 +4928,15 @@ ErrCode MMIService::RequestInjection(int32_t &status, int32_t &reqId)
 ErrCode MMIService::QueryAuthorizedStatus(int32_t &status)
 {
     int32_t pid = GetCallingPid();
+    auto statusData = std::make_shared<int32_t>(status);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, pid, &status] {
-            return sMsgHandler_.QueryAuthorizedStatus(pid, status);
+        [this, pid, statusData] {
+            return sMsgHandler_.QueryAuthorizedStatus(pid, *statusData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        status = *statusData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("QueryAuthorizedStatus failed, ret:%{public}d", ret);
         return ret;
@@ -4873,11 +5031,15 @@ ErrCode MMIService::CreateVKeyboardDevice(sptr<IRemoteObject> &vkeyboardDevice)
         MMI_HILOGE("VKeyboard handler is nullptr");
         return RET_ERR;
     } else {
+        auto vkeyboardDeviceData = std::make_shared<sptr<IRemoteObject>>(vkeyboardDevice);
         ret = delegateTasks_.PostSyncTask(
-            [this, &vkeyboardDevice] {
-                return this->OnCreateVKeyboardDevice(vkeyboardDevice);
+            [this, vkeyboardDeviceData] {
+                return this->OnCreateVKeyboardDevice(*vkeyboardDeviceData);
             }
             );
+        if (IsTaskExecuted(ret)) {
+            vkeyboardDevice = *vkeyboardDeviceData;
+        }
         if (ret != RET_OK) {
             MMI_HILOGE("Failed to create vkeyboard device, ret:%{public}d", ret);
         }
@@ -5133,12 +5295,16 @@ ErrCode MMIService::GetTouchpadThreeFingersTapSwitch(bool &switchFlag)
     switchFlag = true;
 #ifdef OHOS_BUILD_ENABLE_TOUCHPAD
     int32_t userId = GetCallingUser();
+    auto switchFlagData = std::make_shared<bool>(switchFlag);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [userId, &switchFlag] {
+        [userId, switchFlagData] {
             return ::OHOS::DelayedSingleton<TouchEventNormalize>::GetInstance()->GetTouchpadThreeFingersTapSwitch(
-                userId, switchFlag);
+                userId, *switchFlagData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        switchFlag = *switchFlagData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Failed to GetTouchpadThreeFingersTapSwitch status, ret:%{public}d", ret);
         return ret;
@@ -5157,11 +5323,15 @@ ErrCode MMIService::AddVirtualInputDevice(const InputDevice& device, int32_t& de
     deviceId = -1;
     auto devicePtr = std::make_shared<InputDevice>(device);
     CHKPR(devicePtr, ERROR_NULL_POINTER);
+    auto deviceIdData = std::make_shared<int32_t>(deviceId);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [devicePtr, &deviceId] {
-            return ::OHOS::MMI::InputDeviceManager::GetInstance()->AddVirtualInputDevice(devicePtr, deviceId);
+        [devicePtr, deviceIdData] {
+            return ::OHOS::MMI::InputDeviceManager::GetInstance()->AddVirtualInputDevice(devicePtr, *deviceIdData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        deviceId = *deviceIdData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("AddVirtualInputDevice failed:%{public}d", ret);
     }
@@ -5207,9 +5377,13 @@ ErrCode MMIService::GetPointerSnapshot(CursorPixelMap& pixelMapPtr)
     std::shared_ptr<Media::PixelMap> pixelMap;
 #if defined OHOS_BUILD_ENABLE_POINTER
     MMI_HILOGI("Get pointer snapshot from process(%{public}d)", GetCallingPid());
-    int32_t ret = delegateTasks_.PostSyncTask(std::bind(
-        std::bind(&IPointerDrawingManager::GetPointerSnapshot,
-            IPointerDrawingManager::GetInstance(), &pixelMap)));
+    auto pixelMapData = std::make_shared<std::shared_ptr<Media::PixelMap>>(pixelMap);
+    int32_t ret = delegateTasks_.PostSyncTask([pixelMapData] {
+        return IPointerDrawingManager::GetInstance()->GetPointerSnapshot(pixelMapData.get());
+    });
+    if (IsTaskExecuted(ret)) {
+        pixelMap = *pixelMapData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get the pointer snapshot failed, ret:%{public}d", ret);
         return ret;
@@ -5272,11 +5446,15 @@ ErrCode MMIService::GetTouchpadScrollRows(int32_t &rows)
     rows = TOUCHPAD_SCROLL_ROWS;
 #ifdef OHOS_BUILD_ENABLE_TOUCHPAD
     int32_t userId = GetCallingUser();
+    auto rowsData = std::make_shared<int32_t>(rows);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, userId, &rows] {
-            return this->ReadTouchpadScrollRows(userId, rows);
+        [this, userId, rowsData] {
+            return this->ReadTouchpadScrollRows(userId, *rowsData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        rows = *rowsData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get the number of touchpad scrolling rows failed, return %{public}d, pid:%{public}d", ret,
             GetCallingPid());
@@ -5306,7 +5484,7 @@ ErrCode MMIService::SetMouseScrollDirection(bool state)
     }
 #ifdef OHOS_BUILD_ENABLE_POINTER
     int32_t userId = GetCallingUser();
-    int32_t ret = delegateTasks_.PostSyncTask([userId, &state] {
+    int32_t ret = delegateTasks_.PostSyncTask([userId, state] {
         return MouseEventHdr->SetMouseScrollDirection(userId, state);
     });
     if (ret != RET_OK) {
@@ -5335,9 +5513,13 @@ ErrCode MMIService::GetMouseScrollDirection(bool &state)
     state = true;
 #ifdef OHOS_BUILD_ENABLE_POINTER
     int32_t userId = GetCallingUser();
-    int32_t ret = delegateTasks_.PostSyncTask([userId, &state] {
-        return MouseEventHdr->GetMouseScrollDirection(userId, state);
+    auto stateData = std::make_shared<bool>(state);
+    int32_t ret = delegateTasks_.PostSyncTask([userId, stateData] {
+        return MouseEventHdr->GetMouseScrollDirection(userId, *stateData);
     });
+    if (IsTaskExecuted(ret)) {
+        state = *stateData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("Get mouse scroll direction switch failed, return:%{public}d", ret);
         return ret;
@@ -5528,8 +5710,13 @@ ErrCode MMIService::GetIntervalSinceLastInput(int64_t &timeInterval)
 {
     CALL_DEBUG_ENTER;
     timeInterval = 0;
-    int32_t ret = delegateTasks_.PostSyncTask(std::bind(&InputEventHandler::GetIntervalSinceLastInput,
-        InputHandler, std::ref(timeInterval)));
+    auto timeIntervalData = std::make_shared<int64_t>(timeInterval);
+    int32_t ret = delegateTasks_.PostSyncTask([timeIntervalData] {
+        return InputHandler->GetIntervalSinceLastInput(*timeIntervalData);
+    });
+    if (IsTaskExecuted(ret)) {
+        timeInterval = *timeIntervalData;
+    }
     MMI_HILOGD("timeInterval:%{public}" PRId64, timeInterval);
     if (ret != RET_OK) {
         MMI_HILOGE("Failed to GetIntervalSinceLastInput, ret:%{public}d", ret);
@@ -5557,17 +5744,17 @@ ErrCode MMIService::GetLastInputEventTimeByDisplay(int32_t displayId, int64_t &l
 ErrCode MMIService::GetAllSystemHotkeys(std::vector<KeyOption>& keyOptions)
 {
     CALL_DEBUG_ENTER;
-    std::vector<std::unique_ptr<KeyOption>> options {};
+    auto optionsData = std::make_shared<std::vector<std::unique_ptr<KeyOption>>>();
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, &options] {
-            return this->OnGetAllSystemHotkey(options);
+        [this, optionsData] {
+            return this->OnGetAllSystemHotkey(*optionsData);
         });
     if (ret != RET_OK) {
         MMI_HILOGD("Get all system hot key, ret:%{public}d", ret);
         return ret;
     }
     keyOptions.clear();
-    for (const auto &item : options) {
+    for (const auto &item : *optionsData) {
         keyOptions.push_back(std::move(*item));
     }
     return RET_OK;
@@ -5964,7 +6151,7 @@ ErrCode MMIService::SetMultiWindowScreenId(uint64_t screenId, uint64_t displayNo
         return ERROR_NOT_SYSAPI;
     }
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, &screenId, &displayNodeScreenId] {
+        [this, screenId, displayNodeScreenId] {
             return this->SetMultiWindowScreenIdInner(screenId, displayNodeScreenId);
         }
     );
@@ -6010,11 +6197,15 @@ ErrCode MMIService::GetKnuckleSwitch(bool &knuckleSwitch)
         return ERROR_NOT_SYSAPI;
     }
 #ifdef OHOS_BUILD_KNUCKLE
+    auto knuckleSwitchData = std::make_shared<bool>(knuckleSwitch);
     int32_t ret = delegateTasks_.PostSyncTask(
-        [callingUid, &knuckleSwitch] {
-            return KnuckleHandlerComponent::GetInstance().GetKnuckleSwitch(callingUid, knuckleSwitch);
+        [callingUid, knuckleSwitchData] {
+            return KnuckleHandlerComponent::GetInstance().GetKnuckleSwitch(callingUid, *knuckleSwitchData);
         }
         );
+    if (IsTaskExecuted(ret)) {
+        knuckleSwitch = *knuckleSwitchData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("GetKnuckleSwitch failed, return:%{public}d", ret);
         return ret;
@@ -6046,14 +6237,18 @@ ErrCode MMIService::LaunchAiScreenAbility()
 ErrCode MMIService::GetMaxMultiTouchPointNum(int32_t &pointNum)
 {
     pointNum = -1;
+    auto pointNumData = std::make_shared<int32_t>(pointNum);
     int ret = delegateTasks_.PostSyncTask(
-        [&pointNum] () {
+        [pointNumData] () {
             auto productDeviceType = PRODUCT_DEVICE_TYPE;
             MMI_HILOGI("ProductDeviceType:%{public}s", productDeviceType.c_str());
-            pointNum = MAX_MULTI_TOUCH_POINT_NUM;
+            *pointNumData = MAX_MULTI_TOUCH_POINT_NUM;
             return RET_OK;
         }
     );
+    if (IsTaskExecuted(ret)) {
+        pointNum = *pointNumData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("GetMaxMultiTouchPointNum failed, return:%{public}d", ret);
     }
@@ -6321,11 +6516,15 @@ ErrCode MMIService::QueryPointerRecord(int32_t count, std::vector<std::shared_pt
         MMI_HILOGE("Verify Request From Monitor failed");
         return ERROR_NO_PERMISSION;
     }
+    auto pointerListData = std::make_shared<std::vector<std::shared_ptr<PointerEvent>>>();
     int32_t ret = delegateTasks_.PostSyncTask(
-        [count, &pointerList] {
-            return EventStatistic::QueryPointerRecord(count, pointerList);
+        [count, pointerListData] {
+            return EventStatistic::QueryPointerRecord(count, *pointerListData);
         }
     );
+    if (IsTaskExecuted(ret)) {
+        pointerList = *pointerListData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("query pointerRecord failed, return:%{public}d", ret);
         return ret;
@@ -6342,15 +6541,19 @@ ErrCode MMIService::AddKeyEventHook(int32_t &hookId)
         return ERROR_NO_PERMISSION;
     }
     int32_t pid = GetCallingPid();
-    int32_t ret = delegateTasks_.PostSyncTask([this, pid, &hookId] () -> int32_t {
+    auto hookIdData = std::make_shared<int32_t>(hookId);
+    int32_t ret = delegateTasks_.PostSyncTask([this, pid, hookIdData] () -> int32_t {
         auto session = GetSessionByPid(pid);
         CHKPR(session, ERROR_NULL_POINTER);
-        if (int32_t result = KEY_EVENT_HOOK_MGR.AddKeyEventHook(pid, session, hookId); result != RET_OK) {
+        if (int32_t result = KEY_EVENT_HOOK_MGR.AddKeyEventHook(pid, session, *hookIdData); result != RET_OK) {
             MMI_HILOGE("AddKeyEventHook failed, ret:%{public}d", result);
             return result;
         }
         return RET_OK;
     });
+    if (IsTaskExecuted(ret)) {
+        hookId = *hookIdData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("PostSyncTask AddKeyEventHook failed, ret:%{public}d", ret);
         return ret;
@@ -6550,9 +6753,15 @@ ErrCode MMIService::GetCurrentCursorInfo(bool& visible, PointerStyle& pointerSty
 {
     CALL_DEBUG_ENTER;
     CursorDrawingComponent::GetInstance();
-    int32_t ret = delegateTasks_.PostSyncTask([&visible, &pointerStyle]() {
-        return CursorDrawingComponent::GetInstance().GetCurrentCursorInfo(visible, pointerStyle);
+    auto visibleData = std::make_shared<bool>(visible);
+    auto pointerStyleData = std::make_shared<PointerStyle>(pointerStyle);
+    int32_t ret = delegateTasks_.PostSyncTask([visibleData, pointerStyleData]() {
+        return CursorDrawingComponent::GetInstance().GetCurrentCursorInfo(*visibleData, *pointerStyleData);
     });
+    if (IsTaskExecuted(ret)) {
+        visible = *visibleData;
+        pointerStyle = *pointerStyleData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("PostSyncTask GetCurrentCursorInfo failed, ret:%{public}d", ret);
     }
@@ -6563,9 +6772,13 @@ ErrCode MMIService::GetUserDefinedCursorPixelMap(std::shared_ptr<PixelMap>& pixe
 {
     CALL_DEBUG_ENTER;
     CursorDrawingComponent::GetInstance();
-    int32_t ret = delegateTasks_.PostSyncTask([&pixelMap]() {
-        return CursorDrawingComponent::GetInstance().GetUserDefinedCursorPixelMap(&pixelMap);
+    auto pixelMapData = std::make_shared<std::shared_ptr<PixelMap>>(pixelMap);
+    int32_t ret = delegateTasks_.PostSyncTask([pixelMapData]() {
+        return CursorDrawingComponent::GetInstance().GetUserDefinedCursorPixelMap(pixelMapData.get());
     });
+    if (IsTaskExecuted(ret)) {
+        pixelMap = *pixelMapData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("PostSyncTask GetUserDefinedCursorPixelMap failed, ret:%{public}d", ret);
     }
@@ -6583,10 +6796,14 @@ int32_t MMIService::IsPointerInit(bool &status)
         MMI_HILOGE("Verify system APP failed");
         return ERROR_NOT_SYSAPI;
     }
-    int32_t ret = delegateTasks_.PostSyncTask([&status] {
-        status = POINTER_DEV_MGR.isInit;
+    auto statusData = std::make_shared<bool>(status);
+    int32_t ret = delegateTasks_.PostSyncTask([statusData] {
+        *statusData = POINTER_DEV_MGR.isInit;
         return RET_OK;
     });
+    if (IsTaskExecuted(ret)) {
+        status = *statusData;
+    }
     if (ret != RET_OK) {
         MMI_HILOGE("PostSyncTask IsPointerInit failed, ret:%{public}d", ret);
         return ret;
@@ -6863,7 +7080,7 @@ ErrCode MMIService::UpdateUIExtensionInfo(const std::vector<UIExtensionInfo> &ui
         return ERROR_NO_PERMISSION;
     }
 
-    int32_t ret = delegateTasks_.PostSyncTask([&uiExtensionInfos] {
+    int32_t ret = delegateTasks_.PostSyncTask([uiExtensionInfos] {
         WIN_MGR->UpdateUIExtensionInfo(uiExtensionInfos);
         return RET_OK;
     });
