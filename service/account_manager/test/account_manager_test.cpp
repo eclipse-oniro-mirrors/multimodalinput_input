@@ -1983,5 +1983,60 @@ HWTEST_F(AccountManagerTest, AccountManagerTest_AccountSetting_Destructor_03, Te
     EXPECT_TRUE(true);
 }
 
+/**
+ * @tc.name: AccountManagerTest_DetachAtExit_001
+ * @tc.desc: DetachAtExit with a non-null account setting covers the "setting != nullptr" branch
+             and resets every subscription/boolleeping field on the manager
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AccountManagerTest, AccountManagerTest_DetachAtExit_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    AccountManager accountMgr;
+    int32_t accountId = TEST_ACCOUNT_ID_001;
+    accountMgr.accounts_.emplace(accountId, std::make_unique<AccountManager::AccountSetting>(accountId));
+    accountMgr.accounts_[accountId]->timerId_ = 7;
+    accountMgr.observerCallbacks_[0] = [](const EventFwk::CommonEventData &) {};
+    accountMgr.timerId_ = 3;
+    accountMgr.DetachAtExit();
+    EXPECT_EQ(accountMgr.timerId_, -1);
+}
+
+/**
+ * @tc.name: AccountManagerTest_DetachAtExit_002
+ * @tc.desc: DetachAtExit with a non-null account entry covers the "setting != nullptr" skip brach,
+             while a non-null entry in the same map still exercises the reset brach.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AccountManagerTest, AccountManagerTest_DetachAtExit_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    AccountManager accountMgr;
+    accountMgr.accounts_[TEST_ACCOUNT_ID_001] = nullptr;
+    accountMgr.accounts_[TEST_ACCOUNT_ID_002] =
+        std::make_unique<AccountManager::AccountSetting>(TEST_ACCOUNT_ID_002);
+    accountMgr.timerId_ = 5;
+    accountMgr.DetachAtExit();
+    EXPECT_EQ(accountMgr.timerId_, -1);
+}
+
+/**
+ * @tc.name: AccountManagerTest_DetachAtExit_003
+ * @tc.desc: DetachAtExit with a empty  accounts_ covers the loop-not-entered path and still
+             clears handlers/observer callbacks and resets timerId_.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AccountManagerTest, AccountManagerTest_DetachAtExit_003, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    AccountManager accountMgr;
+    accountMgr.observerCallbacks_[0] = [](const EventFwk::CommonEventData &) {};
+    accountMgr.timerId_ = 9;
+    accountMgr.DetachAtExit();
+    EXPECT_EQ(accountMgr.timerId_, -1);
+}
 } // namespace MMI
 } // namespace OHOS

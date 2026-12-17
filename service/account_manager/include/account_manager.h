@@ -42,6 +42,8 @@ class AccountManager final {
     };
 
 public:
+    void DetachAtExit();
+
     class AccountSetting final {
     public:
         AccountSetting(int32_t accountId);
@@ -56,7 +58,8 @@ public:
         int32_t GetAccShortcutTimeout() const;
 
     private:
-        friend class AccountManager;
+        friend void AccountManager::DetachAtExit();
+        void Detach();
         static void AccShortcutTimeout(int32_t accountId, const std::string &key);
         static void AccShortcutEnabled(int32_t accountId, const std::string &key);
         static void AccShortcutEnabledOnScreenLocked(int32_t accountId, const std::string &key);
@@ -94,7 +97,6 @@ public:
     bool UnRegisterCommonEventCallback(int32_t callbackId);
     void InitEdmCommonEventSubscriber();
     static std::shared_ptr<AccountManager> GetInstanceIfCreated();
-    void DetachAtExit();
 
     AccountManager();
     ~AccountManager();

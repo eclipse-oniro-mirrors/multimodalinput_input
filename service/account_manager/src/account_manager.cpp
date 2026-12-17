@@ -93,10 +93,7 @@ void AccountManager::DetachAtExit()
     for (auto &entry : accounts_) {
         auto &setting = entry.second;
         if (setting != nullptr) {
-            setting->switchObserver_ = nullptr;
-            setting->onScreenLockedSwitchObserver_ = nullptr;
-            setting->configObserver_ = nullptr;
-            setting->timerId_ = -1;
+            setting->Detach();
         }
     }
     accounts_.clear();
@@ -125,6 +122,14 @@ AccountManager::AccountSetting::AccountSetting(int32_t accountId)
     : accountId_(accountId)
 {
     InitializeSetting();
+}
+
+void AccountManager::AccountSetting::Detach()
+{
+    setting->switchObserver_ = nullptr;
+    setting->onScreenLockedSwitchObserver_ = nullptr;
+    setting->configObserver_ = nullptr;
+    setting->timerId_ = -1;
 }
 
 AccountManager::AccountSetting::~AccountSetting()
