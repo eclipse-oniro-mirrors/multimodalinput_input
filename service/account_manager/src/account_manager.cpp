@@ -126,10 +126,10 @@ AccountManager::AccountSetting::AccountSetting(int32_t accountId)
 
 void AccountManager::AccountSetting::Detach()
 {
-    setting->switchObserver_ = nullptr;
-    setting->onScreenLockedSwitchObserver_ = nullptr;
-    setting->configObserver_ = nullptr;
-    setting->timerId_ = -1;
+    switchObserver_ = nullptr;
+    onScreenLockedSwitchObserver_ = nullptr;
+    configObserver_ = nullptr;
+    timerId_ = -1;
 }
 
 AccountManager::AccountSetting::~AccountSetting()
