@@ -402,7 +402,10 @@ int32_t OH_Input_InjectKeyEvent(const struct Input_KeyEvent* keyEvent)
 struct Input_KeyEvent* OH_Input_CreateKeyEvent()
 {
     Input_KeyEvent* keyEvent = new (std::nothrow) Input_KeyEvent();
-    CHKPL(keyEvent);
+    if (keyEvent == nullptr) {
+        MMI_HILOGE("Memory allocation failed");
+        return nullptr;
+    }
     keyEvent->base.type = OH_INPUT_EVENT_KEY;
     return keyEvent;
 }
@@ -682,7 +685,10 @@ struct Input_MouseEvent* OH_Input_CreateMouseEvent()
 {
     CALL_DEBUG_ENTER;
     Input_MouseEvent* mouseEvent = new (std::nothrow) Input_MouseEvent();
-    CHKPL(mouseEvent);
+    if (mouseEvent == nullptr) {
+        MMI_HILOGE("Memory allocation failed");
+        return nullptr;
+    }
     mouseEvent->base.type = OH_INPUT_EVENT_MOUSE;
     return mouseEvent;
 }
@@ -1044,7 +1050,10 @@ struct Input_TouchEvent* OH_Input_CreateTouchEvent()
 {
     CALL_DEBUG_ENTER;
     Input_TouchEvent* touchEvent = new (std::nothrow) Input_TouchEvent();
-    CHKPL(touchEvent);
+    if (touchEvent == nullptr) {
+        MMI_HILOGE("Memory allocation failed");
+        return nullptr;
+    }
     touchEvent->base.type = OH_INPUT_EVENT_TOUCH;
     return touchEvent;
 }
