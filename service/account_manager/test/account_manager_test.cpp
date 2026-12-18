@@ -55,7 +55,6 @@ public:
     }
     static void TearDownTestCase(void)
     {
-        int32_t accountId = ACCOUNT_MGR->currentAccountId_;
         auto mgr = AccountManager::GetInstanceIfCreated();
         if (mgr != nullptr) {
             mgr->AccountManagerUnregister();
