@@ -97,8 +97,7 @@ public:
     static void CallJsQueryTouchEventsTask(uv_work_t *work);
     static void CallJsQueryTouchEventsPromise(uv_work_t *work, int32_t status);
     static napi_value GreateBusinessError(napi_env env, int32_t errCode, std::string errMessage);
-    static void JsQueryTouchEventsResolveDeferred(
-        sptr<CallbackInfo> cb, napi_handle_scope scope, napi_value callResult);
+    static void JsQueryTouchEventsResolveDeferred(sptr<CallbackInfo> cb, napi_value callResult);
     template <typename T>
     static void DeletePtr(T &ptr)
     {
