@@ -23,6 +23,7 @@
 #include "input_device_manager.h"
 #include "input_event_data_transformation.h"
 #include "input_event_handler.h"
+#include "multimodal_input_plugin_manager.h"
 #include "net_packet.h"
 #include "proto.h"
 #include "util_ex.h"
@@ -66,6 +67,27 @@ void EventInterceptorHandler::HandleKeyEvent(const std::shared_ptr<KeyEvent> key
 void EventInterceptorHandler::HandlePointerEvent(const std::shared_ptr<PointerEvent> pointerEvent)
 {
     CHKPV(pointerEvent);
+    // INPUT_BEFORE_INTERCEPT mount point: consumed (RET_DO) skips interception.
+    // The snapshot decouples plugin data from the in-flight pipeline object.
+    auto pluginMgr = InputPluginManager::GetInstance();
+    if (pluginMgr != nullptr) {
+        std::shared_ptr<IPluginData> data = std::make_shared<IPluginData>();
+        data->stage = InputPluginStage::INPUT_BEFORE_INTERCEPT;
+        // Re-dispatch hook: ctx->DispatchEvent falls back to callback_ when no
+        // plugin consumes; without it the event is silently dropped. Routes
+        // into the interceptor chain (OnHandleEvent is internal, no recursion).
+        auto callback = [this](PluginEventType pluginEvent, int64_t frameTime) {
+            auto event = std::get_if<std::shared_ptr<PointerEvent>>(&pluginEvent);
+            if (!event) return;
+            this->OnHandleEvent(*event);
+        };
+        pluginMgr->PluginAssignmentCallBack(callback, InputPluginStage::INPUT_BEFORE_INTERCEPT);
+        auto snapshot = std::make_shared<PointerEvent>(*pointerEvent);
+        if (pluginMgr->HandleEvent(snapshot, data) == RET_DO) {
+            MMI_HILOGD("Plugin consumed the pointer event before intercept");
+            return;
+        }
+    }
     if (OnHandleEvent(pointerEvent)) {
         BytraceAdapter::StartBytrace(pointerEvent, BytraceAdapter::TRACE_STOP);
         MMI_HILOGD("Interception is succeeded");
@@ -80,6 +102,27 @@ void EventInterceptorHandler::HandlePointerEvent(const std::shared_ptr<PointerEv
 void EventInterceptorHandler::HandleTouchEvent(const std::shared_ptr<PointerEvent> pointerEvent)
 {
     CHKPV(pointerEvent);
+    // INPUT_BEFORE_INTERCEPT mount point: primary path for accessibility
+    // gesture plugins. The snapshot decouples plugin data from the in-flight
+    // pipeline object (server-owned, safe DispatchEvent round-trip).
+    auto pluginMgr = InputPluginManager::GetInstance();
+    if (pluginMgr != nullptr) {
+        std::shared_ptr<IPluginData> data = std::make_shared<IPluginData>();
+        data->stage = InputPluginStage::INPUT_BEFORE_INTERCEPT;
+        // Re-dispatch hook: routes a plugin's ctx->DispatchEvent into the
+        // interceptor chain; without it the event is silently dropped.
+        auto callback = [this](PluginEventType pluginEvent, int64_t frameTime) {
+            auto event = std::get_if<std::shared_ptr<PointerEvent>>(&pluginEvent);
+            if (!event) return;
+            this->OnHandleEvent(*event);
+        };
+        pluginMgr->PluginAssignmentCallBack(callback, InputPluginStage::INPUT_BEFORE_INTERCEPT);
+        auto snapshot = std::make_shared<PointerEvent>(*pointerEvent);
+        if (pluginMgr->HandleEvent(snapshot, data) == RET_DO) {
+            MMI_HILOGD("Plugin consumed the touch event before intercept");
+            return;
+        }
+    }
     if (OnHandleEvent(pointerEvent)) {
         BytraceAdapter::StartBytrace(pointerEvent, BytraceAdapter::TRACE_STOP);
         MMI_HILOGD("Interception is succeeded");

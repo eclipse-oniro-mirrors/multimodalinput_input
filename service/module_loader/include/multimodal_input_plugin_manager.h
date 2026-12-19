@@ -22,6 +22,7 @@
 #include <future>
 #include <map>
 #include <set>
+#include <vector>
 #include "plugin_lifecycle.h"
 #include "plugin_stage.h"
 #include "timer_manager.h"
@@ -68,6 +69,10 @@ public:
     virtual ~InputPlugin();
     int32_t Init(std::shared_ptr<IInputPlugin> pin);
     void UnInit();
+    // Unregisters this plugin's recorded ids from the global managers.
+    // Runtime-unload paths ONLY (singletons alive); the process-exit path
+    // must not call it (static destruction order is unspecified).
+    void CleanupFrameworkResources();
     std::string GetName() override;
     int32_t GetPriority() override;
     std::shared_ptr<IInputPlugin> GetPlugin() override;
@@ -125,6 +130,7 @@ public:
     int32_t SendPluginMessage(const sptr<IRemoteObject> &target, const AppExecFwk::PacMap &data) override;
     // Framework-internal delivery entry (main thread; not part of IPluginContext).
     int32_t DeliverMessage(const AppExecFwk::PacMap &data, const sptr<IRemoteObject> &reply);
+    int32_t GetWindowTypeById(int32_t windowId, int32_t displayId, int32_t &windowType) override;
 
     int32_t prio_ = 200;
     std::function<void(PluginEventType, int64_t)> callback_;
@@ -132,6 +138,12 @@ public:
     std::shared_ptr<IInputPlugin> plugin_;
     std::string name_;
     IPluginContext::PluginMessageCallback messageCallback_ { nullptr };
+    // Framework-held resource ids owned by this plugin; cleared by
+    // CleanupFrameworkResources(). keyMonitorCallbackIds_ is mutable
+    // (registration API is const).
+    std::vector<int32_t> commonEventCallbackIds_;
+    std::vector<int32_t> timerIds_;
+    mutable std::vector<int32_t> keyMonitorCallbackIds_;
 
 private:
     bool IsDataShareReady();

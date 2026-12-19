@@ -16,6 +16,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
+#include "define_multimodal.h"
 #include "plugin_lifecycle.h"
 #include "plugin_proxy.h"
 #include "plugin_recovery_manager.h"

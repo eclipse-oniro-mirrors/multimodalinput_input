@@ -248,6 +248,28 @@ struct IPluginContext {
     {
         return ERR_PLUGIN_MESSAGE_SEND_FAILED; // -101
     }
+
+    /**
+     * @brief Query the window type of a window by its id and display.
+     *
+     * The type value is assigned by the window manager when the window info
+     * is pushed to mmi; this call is a pure lookup that passes the value
+     * through. The lookup covers the main windows AND their UIExtension
+     * sub-windows of that display.
+     * @param windowId Window id (already resolved by the normalization
+     *        stage when queried from the event-handling path).
+     * @param displayId Target display — REQUIRED, pass the event's
+     *        PointerEvent::GetTargetDisplayId(); an invalid display falls
+     *        back to the default display group.
+     * @param windowType Output: the WMS-assigned window type.
+     * @return 0 on success; PARAM_INPUT_INVALID when the window id is
+     *         unknown on that display.
+     * @since 26.1.0
+     */
+    virtual int32_t GetWindowTypeById(int32_t windowId, int32_t displayId, int32_t &windowType)
+    {
+        return PARAM_INPUT_INVALID;
+    }
 };
 
 inline bool checkPluginEventNull(PluginEventType &event)

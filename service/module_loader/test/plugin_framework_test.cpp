@@ -187,5 +187,23 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_InputPluginSendPluginMessage_0
     // Local binder dispatch is synchronous in-process: the handler has run.
     EXPECT_EQ(received, 7);
 }
+
+/**
+ * @tc.name: PluginFrameworkTest_InputPluginGetWindowTypeById_001
+ * @tc.desc: Window-id lookup of an unknown window returns PARAM_INPUT_INVALID
+ *           (the WMS-assigned windowType is a pure passthrough; with an empty
+ *           window table in the test environment the lookup must fail cleanly).
+ *           displayId is required (from the event); an unknown display falls
+ *           back to the default group and still fails cleanly.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_InputPluginGetWindowTypeById_001, TestSize.Level1)
+{
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    ASSERT_NE(plugin, nullptr);
+    int32_t windowType = 0;
+    EXPECT_EQ(plugin->GetWindowTypeById(-1, 0, windowType), PARAM_INPUT_INVALID);
+    EXPECT_EQ(plugin->GetWindowTypeById(12345, 0, windowType), PARAM_INPUT_INVALID);
+    EXPECT_EQ(plugin->GetWindowTypeById(12345, 1, windowType), PARAM_INPUT_INVALID);
+}
 } // namespace MMI
 } // namespace OHOS

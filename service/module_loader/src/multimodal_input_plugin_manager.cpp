@@ -16,6 +16,8 @@
 #include <iostream>
 #include <memory>
 #include <filesystem>
+#include <algorithm>
+#include <vector>
 
 #include "multimodal_input_plugin_manager.h"
 
@@ -547,10 +549,10 @@ int32_t InputPluginManager::LoadDynamicPlugin(int32_t uid, const std::string &uu
         MMI_HILOGE("Plugin uuid is empty");
         return PARAM_INPUT_INVALID;
     }
-    if (!IsAuthorizedCaller(uid)) {
-        MMI_HILOGE("Caller uid=%{private}d is not authorized for any plugin", uid);
-        return ERROR_NO_PERMISSION;
-    }
+    // Legacy channel keeps its historical error-code semantics (BR-9):
+    // param validation first — an undeclared uuid stays PARAM_INPUT_INVALID
+    // for any caller; the per-plugin uid match below still rejects
+    // unauthorized callers on declared plugins (AC-B3.1 core case).
     auto config = FindPluginConfig(uuid);
     if (config == nullptr) {
         MMI_HILOGE("Plugin config not found for uuid: %{private}s", uuid.c_str());
@@ -583,7 +585,9 @@ int32_t InputPluginManager::LoadDynamicPlugin(int32_t uid, const std::string &uu
         auto pluginMgr = InputPluginManager::GetInstance();
         if (pluginMgr == nullptr) {
             MMI_HILOGE("InputPluginManager is null");
-            session->Settle(PARAM_INPUT_INVALID); // no-op for null session
+            if (session != nullptr) {
+                session->Settle(PARAM_INPUT_INVALID);
+            }
             return;
         }
         if (pluginMgr->loading_.load()) {
@@ -906,6 +910,7 @@ int32_t InputPluginManager::DisablePluginById(int32_t uid, const std::string &uu
     // constraint — event handling on the main thread calls plugin code).
     auto &plugin = it->second;
     RemovePluginFromStages(plugin);
+    plugin->CleanupFrameworkResources();
     plugin->UnInit();
     dynamicPlugins_.erase(it);
     TransitionState(uuid, PluginState::DISABLED); // write-back point 3
@@ -954,10 +959,8 @@ int32_t InputPluginManager::UnloadDynamicPlugin(int32_t uid, const std::string &
         MMI_HILOGE("Plugin uuid is empty");
         return PARAM_INPUT_INVALID;
     }
-    if (!IsAuthorizedCaller(uid)) {
-        MMI_HILOGE("Caller uid=%{private}d is not authorized for any plugin", uid);
-        return ERROR_NO_PERMISSION;
-    }
+    // Legacy channel keeps its historical error-code semantics (BR-9),
+    // same as LoadDynamicPlugin above.
     auto config = FindPluginConfig(uuid);
     if (config == nullptr) {
         MMI_HILOGE("Plugin config not found for uuid: %{private}s", uuid.c_str());
@@ -974,6 +977,7 @@ int32_t InputPluginManager::UnloadDynamicPlugin(int32_t uid, const std::string &
     }
     auto &plugin = it->second;
     RemovePluginFromStages(plugin);
+    plugin->CleanupFrameworkResources();
     plugin->UnInit();
     dynamicPlugins_.erase(it);
     // State-mirror write-back (point 3, shared by BOTH unload channels):
@@ -1171,10 +1175,34 @@ void InputPlugin::UnInit()
     // LCOV_EXCL_START
     CHKPV(plugin_);
     MMI_HILOGI("InputPlugin UnInit Start name:%{public}s.", name_.c_str());
+    // Clear before dlclose (target dangles otherwise); callback_ needs no
+    // clear — its only consumer DispatchEvent dies with the plugin.
+    messageCallback_ = nullptr;
     if (unintPlugin_) {
         unintPlugin_(plugin_);
     }
     // LCOV_EXCL_STOP
+}
+
+void InputPlugin::CleanupFrameworkResources()
+{
+    // Runtime-unload-only (see header); must run BEFORE UnInit/dlclose.
+    for (int32_t id : timerIds_) {
+        TimerMgr->RemoveTimer(id, name_);
+    }
+    timerIds_.clear();
+    for (int32_t id : commonEventCallbackIds_) {
+        ACCOUNT_MGR->UnRegisterCommonEventCallback(id);
+    }
+    commonEventCallbackIds_.clear();
+#ifdef OHOS_BUILD_ENABLE_KEY_PRESSED_HANDLER
+    if (KEY_MONITOR_MGR != nullptr) {
+        for (int32_t id : keyMonitorCallbackIds_) {
+            KEY_MONITOR_MGR->UnregisterKeyMonitorCallback(id);
+        }
+    }
+    keyMonitorCallbackIds_.clear();
+#endif
 }
 
 int32_t InputPlugin::RegisterMessageCallback(const IPluginContext::PluginMessageCallback &callback)
@@ -1222,6 +1250,24 @@ int32_t InputPlugin::SendPluginMessage(const sptr<IRemoteObject> &target, const 
         return ERR_PLUGIN_MESSAGE_SEND_FAILED;
     }
     MMI_HILOGD("Forwarded message from plugin %{public}s", name_.c_str());
+    return RET_OK;
+}
+
+int32_t InputPlugin::GetWindowTypeById(int32_t windowId, int32_t displayId, int32_t &windowType)
+{
+    if (WIN_MGR == nullptr) {
+        MMI_HILOGE("Window manager is null");
+        return RET_ERR;
+    }
+    // Pure lookup of the WMS-assigned value; GetWindowAndDisplayInfo covers
+    // main windows and UIExtension sub-windows of the display with no
+    // dispatch-ability filters (metadata semantics).
+    std::optional<WindowInfo> info = WIN_MGR->GetWindowAndDisplayInfo(windowId, displayId);
+    if (!info) {
+        MMI_HILOGE("Window not found, windowId:%{public}d, displayId:%{public}d", windowId, displayId);
+        return PARAM_INPUT_INVALID;
+    }
+    windowType = info->windowType;
     return RET_OK;
 }
 
@@ -1357,6 +1403,7 @@ int32_t InputPlugin::AddTimer(std::function<void()> func, int32_t intervalMs, in
     int32_t timerId = TimerMgr->AddTimerInternal(intervalMs, repeatCount, func, name_);
     if (timerId != -1) {
         timerCnt_++;
+        timerIds_.push_back(timerId);
     }
     return timerId;
 }
@@ -1367,6 +1414,7 @@ int32_t InputPlugin::RemoveTimer(int32_t id)
     if (timerCnt_ > 0) {
         timerCnt_--;
     }
+    timerIds_.erase(std::remove(timerIds_.begin(), timerIds_.end(), id), timerIds_.end());
     return result;
 }
 
@@ -1519,7 +1567,11 @@ int32_t InputPlugin::RegisterCommonEventCallback(
         MMI_HILOGE("Get account manager failed");
         return RET_ERR;
     }
-    return ACCOUNT_MGR->RegisterCommonEventCallback(callback);
+    int32_t callbackId = ACCOUNT_MGR->RegisterCommonEventCallback(callback);
+    if (callbackId >= 0) {
+        commonEventCallbackIds_.push_back(callbackId);
+    }
+    return callbackId;
 }
 
 bool InputPlugin::UnRegisterCommonEventCallback(int32_t callbackId)
@@ -1731,7 +1783,11 @@ int32_t InputPlugin::RegisterKeyMonitorCallback(
         MMI_HILOGE("RegisterKeyMonitorCallback failed: key monitor manager is null");
         return -1;
     }
-    return KEY_MONITOR_MGR->RegisterKeyMonitorCallback(callback);
+    int32_t callbackId = KEY_MONITOR_MGR->RegisterKeyMonitorCallback(callback);
+    if (callbackId >= 0) {
+        keyMonitorCallbackIds_.push_back(callbackId);
+    }
+    return callbackId;
 }
  
 bool InputPlugin::UnregisterKeyMonitorCallback(int32_t callbackId) const
@@ -1740,7 +1796,11 @@ bool InputPlugin::UnregisterKeyMonitorCallback(int32_t callbackId) const
         MMI_HILOGE("UnregisterKeyMonitorCallback failed: key monitor manager is null");
         return false;
     }
-    return KEY_MONITOR_MGR->UnregisterKeyMonitorCallback(callbackId);
+    bool result = KEY_MONITOR_MGR->UnregisterKeyMonitorCallback(callbackId);
+    keyMonitorCallbackIds_.erase(
+        std::remove(keyMonitorCallbackIds_.begin(), keyMonitorCallbackIds_.end(), callbackId),
+        keyMonitorCallbackIds_.end());
+    return result;
 }
 #endif // OHOS_BUILD_ENABLE_KEY_PRESSED_HANDLER
 
