@@ -71,7 +71,9 @@ public:
     void UnInit();
     // Unregisters this plugin's recorded ids from the global managers.
     // Runtime-unload paths ONLY (singletons alive); the process-exit path
-    // must not call it (static destruction order is unspecified).
+    // must not call it (static destruction order is unspecified). Must run
+    // AFTER UnInit (UnintPlugin stops the plugin's threads, so cleanup sees
+    // no concurrent registration) and BEFORE dlclose.
     void CleanupFrameworkResources();
     std::string GetName() override;
     int32_t GetPriority() override;
@@ -198,6 +200,11 @@ public:
     int32_t Init(UDSServer &udsServer);
     void Dump(int fd);
     void PluginAssignmentCallBack(std::function<void(PluginEventType, int64_t)> callback, InputPluginStage stage);
+    // Cheap stage-occupancy query for high-frequency mount points: lets the
+    // caller skip the snapshot copy and IPluginData allocation entirely when
+    // no plugin is registered at the stage. Main-thread access like all
+    // plugins_ users.
+    bool HasStagePlugins(InputPluginStage stage) const;
     void PrintPlugins();
     std::shared_ptr<IPluginData> GetPluginDataFromLibInput(libinput_event *event);
     PluginResult ProcessEvent(

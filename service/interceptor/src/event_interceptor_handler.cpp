@@ -68,18 +68,17 @@ void EventInterceptorHandler::HandlePointerEvent(const std::shared_ptr<PointerEv
 {
     CHKPV(pointerEvent);
     // INPUT_BEFORE_INTERCEPT mount point: consumed (RET_DO) skips interception.
-    // The snapshot decouples plugin data from the in-flight pipeline object.
+    // Stage check first: with no plugin registered the whole block (snapshot
+    // copy + IPluginData) is skipped — zero per-event overhead. The snapshot
+    // decouples plugin data from the in-flight pipeline object.
     auto pluginMgr = InputPluginManager::GetInstance();
-    if (pluginMgr != nullptr) {
+    if (pluginMgr != nullptr && pluginMgr->HasStagePlugins(InputPluginStage::INPUT_BEFORE_INTERCEPT)) {
         std::shared_ptr<IPluginData> data = std::make_shared<IPluginData>();
         data->stage = InputPluginStage::INPUT_BEFORE_INTERCEPT;
-        // Re-dispatch hook: ctx->DispatchEvent falls back to callback_ when no
-        // plugin consumes; without it the event is silently dropped. Routes
-        // into the interceptor chain (OnHandleEvent is internal, no recursion).
+        // Re-dispatch hook: without it ctx->DispatchEvent silently drops the
+        // event on a null callback_.
         auto callback = [this](PluginEventType pluginEvent, int64_t frameTime) {
-            auto event = std::get_if<std::shared_ptr<PointerEvent>>(&pluginEvent);
-            if (!event) return;
-            this->OnHandleEvent(*event);
+            this->OnPluginReDispatchEvent(pluginEvent, frameTime);
         };
         pluginMgr->PluginAssignmentCallBack(callback, InputPluginStage::INPUT_BEFORE_INTERCEPT);
         auto snapshot = std::make_shared<PointerEvent>(*pointerEvent);
@@ -103,18 +102,17 @@ void EventInterceptorHandler::HandleTouchEvent(const std::shared_ptr<PointerEven
 {
     CHKPV(pointerEvent);
     // INPUT_BEFORE_INTERCEPT mount point: primary path for accessibility
-    // gesture plugins. The snapshot decouples plugin data from the in-flight
-    // pipeline object (server-owned, safe DispatchEvent round-trip).
+    // gesture plugins. Stage check first — zero per-event overhead when no
+    // plugin is registered. The snapshot decouples plugin data from the
+    // in-flight pipeline object (server-owned, safe DispatchEvent round-trip).
     auto pluginMgr = InputPluginManager::GetInstance();
-    if (pluginMgr != nullptr) {
+    if (pluginMgr != nullptr && pluginMgr->HasStagePlugins(InputPluginStage::INPUT_BEFORE_INTERCEPT)) {
         std::shared_ptr<IPluginData> data = std::make_shared<IPluginData>();
         data->stage = InputPluginStage::INPUT_BEFORE_INTERCEPT;
-        // Re-dispatch hook: routes a plugin's ctx->DispatchEvent into the
-        // interceptor chain; without it the event is silently dropped.
+        // Re-dispatch hook: without it ctx->DispatchEvent silently drops the
+        // event on a null callback_.
         auto callback = [this](PluginEventType pluginEvent, int64_t frameTime) {
-            auto event = std::get_if<std::shared_ptr<PointerEvent>>(&pluginEvent);
-            if (!event) return;
-            this->OnHandleEvent(*event);
+            this->OnPluginReDispatchEvent(pluginEvent, frameTime);
         };
         pluginMgr->PluginAssignmentCallBack(callback, InputPluginStage::INPUT_BEFORE_INTERCEPT);
         auto snapshot = std::make_shared<PointerEvent>(*pointerEvent);
@@ -181,6 +179,35 @@ bool EventInterceptorHandler::OnHandleEvent(std::shared_ptr<PointerEvent> pointe
         return false;
     }
     return interceptors_.HandleEvent(pointerEvent);
+}
+
+void EventInterceptorHandler::OnPluginReDispatchEvent(PluginEventType pluginEvent, int64_t frameTime)
+{
+    (void)frameTime;
+    auto event = std::get_if<std::shared_ptr<PointerEvent>>(&pluginEvent);
+    if (!event) {
+        MMI_HILOGW("Re-dispatched event type not supported at this stage");
+        return;
+    }
+    // Mirror the inline mount continuation: interception, then the next
+    // handler routed by source type (same switch the normalize layer uses).
+    if (OnHandleEvent(*event)) {
+        BytraceAdapter::StartBytrace(*event, BytraceAdapter::TRACE_STOP);
+        MMI_HILOGD("Interception is succeeded");
+        return;
+    }
+    if (nextHandler_ == nullptr) {
+        return;
+    }
+    if ((*event)->GetSourceType() == PointerEvent::SOURCE_TYPE_TOUCHSCREEN) {
+#ifdef OHOS_BUILD_ENABLE_TOUCH
+        nextHandler_->HandleTouchEvent(*event);
+#endif // OHOS_BUILD_ENABLE_TOUCH
+    } else {
+#ifdef OHOS_BUILD_ENABLE_POINTER
+        nextHandler_->HandlePointerEvent(*event);
+#endif // OHOS_BUILD_ENABLE_POINTER
+    }
 }
 #endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
 

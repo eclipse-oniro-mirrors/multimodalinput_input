@@ -291,6 +291,12 @@ void InputPluginManager::PluginAssignmentCallBack(
     }
 }
 
+bool InputPluginManager::HasStagePlugins(InputPluginStage stage) const
+{
+    auto it = plugins_.find(stage);
+    return (it != plugins_.end()) && !it->second.empty();
+}
+
 PluginResult InputPluginManager::ProcessEvent(
     PluginEventType event, std::shared_ptr<IPluginContext> iplugin, std::shared_ptr<IPluginData> data)
 {
@@ -910,8 +916,11 @@ int32_t InputPluginManager::DisablePluginById(int32_t uid, const std::string &uu
     // constraint — event handling on the main thread calls plugin code).
     auto &plugin = it->second;
     RemovePluginFromStages(plugin);
-    plugin->CleanupFrameworkResources();
+    // Order: UnInit first (UnintPlugin is the plugin's contractual
+    // thread-stop barrier), then cleanup — a plugin thread still running
+    // before UnintPlugin returns would race the id vectors otherwise.
     plugin->UnInit();
+    plugin->CleanupFrameworkResources();
     dynamicPlugins_.erase(it);
     TransitionState(uuid, PluginState::DISABLED); // write-back point 3
     MMI_HILOGI("Plugin %{private}s disabled by new channel", uuid.c_str());
@@ -977,8 +986,10 @@ int32_t InputPluginManager::UnloadDynamicPlugin(int32_t uid, const std::string &
     }
     auto &plugin = it->second;
     RemovePluginFromStages(plugin);
-    plugin->CleanupFrameworkResources();
+    // Same ordering as the new channel: UnInit (thread-stop barrier) before
+    // cleanup — see DisablePluginById.
     plugin->UnInit();
+    plugin->CleanupFrameworkResources();
     dynamicPlugins_.erase(it);
     // State-mirror write-back (point 3, shared by BOTH unload channels):
     // best-effort only — legacy return value and table behavior stay
@@ -1175,12 +1186,14 @@ void InputPlugin::UnInit()
     // LCOV_EXCL_START
     CHKPV(plugin_);
     MMI_HILOGI("InputPlugin UnInit Start name:%{public}s.", name_.c_str());
-    // Clear before dlclose (target dangles otherwise); callback_ needs no
-    // clear — its only consumer DispatchEvent dies with the plugin.
-    messageCallback_ = nullptr;
+    // UnintPlugin is the plugin's contractual thread-stop barrier: run it
+    // first, then null the message callback so the clear is final against
+    // registrations made by a still-running plugin thread. Must precede
+    // dlclose (the target dangles after unload).
     if (unintPlugin_) {
         unintPlugin_(plugin_);
     }
+    messageCallback_ = nullptr;
     // LCOV_EXCL_STOP
 }
 
@@ -1191,8 +1204,10 @@ void InputPlugin::CleanupFrameworkResources()
         TimerMgr->RemoveTimer(id, name_);
     }
     timerIds_.clear();
-    for (int32_t id : commonEventCallbackIds_) {
-        ACCOUNT_MGR->UnRegisterCommonEventCallback(id);
+    if (ACCOUNT_MGR != nullptr) {
+        for (int32_t id : commonEventCallbackIds_) {
+            ACCOUNT_MGR->UnRegisterCommonEventCallback(id);
+        }
     }
     commonEventCallbackIds_.clear();
 #ifdef OHOS_BUILD_ENABLE_KEY_PRESSED_HANDLER
@@ -1444,6 +1459,16 @@ InputPlugin::InputPlugin(void *handle)
 InputPlugin::~InputPlugin()
 {
     // LCOV_EXCL_START
+    // Reset every member that references plugin-.so code BEFORE dlclose:
+    // member destructors run after this body, so a live plugin_ would
+    // destroy the plugin object (control-block vtable and derived dtor
+    // live in the .so) after the code is unmapped — same for std::function
+    // members holding plugin-side targets. plugin_ goes first: its dtor may
+    // still call ctx APIs, and the resets below catch re-registrations.
+    plugin_.reset();
+    unintPlugin_ = nullptr;
+    messageCallback_ = nullptr;
+    callback_ = nullptr;
     // Cleanup all observers before destruction
     {
         std::lock_guard<std::mutex> lock(observersMutex_);
