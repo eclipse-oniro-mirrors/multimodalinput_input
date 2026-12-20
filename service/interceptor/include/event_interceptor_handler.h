@@ -55,9 +55,7 @@ public:
 #endif // OHOS_BUILD_ENABLE_KEYBOARD
 #if defined(OHOS_BUILD_ENABLE_POINTER) || defined(OHOS_BUILD_ENABLE_TOUCH)
     bool OnHandleEvent(std::shared_ptr<PointerEvent> pointerEvent);
-    // Continuation for a plugin re-dispatched event (ctx->DispatchEvent):
-    // same path as the inline mount flow — interception first, then
-    // nextHandler_ routed by the event's source type.
+    // Continuation for a plugin re-dispatched event (ctx->DispatchEvent).
     void OnPluginReDispatchEvent(PluginEventType pluginEvent, int64_t frameTime);
 #endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
     void Dump(int32_t fd, const std::vector<std::string> &args);

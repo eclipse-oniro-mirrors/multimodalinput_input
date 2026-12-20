@@ -67,16 +67,12 @@ void EventInterceptorHandler::HandleKeyEvent(const std::shared_ptr<KeyEvent> key
 void EventInterceptorHandler::HandlePointerEvent(const std::shared_ptr<PointerEvent> pointerEvent)
 {
     CHKPV(pointerEvent);
-    // INPUT_BEFORE_INTERCEPT mount point: consumed (RET_DO) skips interception.
-    // Stage check first: with no plugin registered the whole block (snapshot
-    // copy + IPluginData) is skipped — zero per-event overhead. The snapshot
-    // decouples plugin data from the in-flight pipeline object.
+    // INPUT_BEFORE_INTERCEPT mount point: consumed (RET_DO) ends the event here.
     auto pluginMgr = InputPluginManager::GetInstance();
     if (pluginMgr != nullptr && pluginMgr->HasStagePlugins(InputPluginStage::INPUT_BEFORE_INTERCEPT)) {
         std::shared_ptr<IPluginData> data = std::make_shared<IPluginData>();
         data->stage = InputPluginStage::INPUT_BEFORE_INTERCEPT;
-        // Re-dispatch hook: without it ctx->DispatchEvent silently drops the
-        // event on a null callback_.
+        // Re-dispatch hook: without it ctx->DispatchEvent silently drops the event.
         auto callback = [this](PluginEventType pluginEvent, int64_t frameTime) {
             this->OnPluginReDispatchEvent(pluginEvent, frameTime);
         };
@@ -101,16 +97,12 @@ void EventInterceptorHandler::HandlePointerEvent(const std::shared_ptr<PointerEv
 void EventInterceptorHandler::HandleTouchEvent(const std::shared_ptr<PointerEvent> pointerEvent)
 {
     CHKPV(pointerEvent);
-    // INPUT_BEFORE_INTERCEPT mount point: primary path for accessibility
-    // gesture plugins. Stage check first — zero per-event overhead when no
-    // plugin is registered. The snapshot decouples plugin data from the
-    // in-flight pipeline object (server-owned, safe DispatchEvent round-trip).
+    // INPUT_BEFORE_INTERCEPT mount point: primary path for accessibility plugins.
     auto pluginMgr = InputPluginManager::GetInstance();
     if (pluginMgr != nullptr && pluginMgr->HasStagePlugins(InputPluginStage::INPUT_BEFORE_INTERCEPT)) {
         std::shared_ptr<IPluginData> data = std::make_shared<IPluginData>();
         data->stage = InputPluginStage::INPUT_BEFORE_INTERCEPT;
-        // Re-dispatch hook: without it ctx->DispatchEvent silently drops the
-        // event on a null callback_.
+        // Re-dispatch hook: without it ctx->DispatchEvent silently drops the event.
         auto callback = [this](PluginEventType pluginEvent, int64_t frameTime) {
             this->OnPluginReDispatchEvent(pluginEvent, frameTime);
         };
@@ -189,8 +181,7 @@ void EventInterceptorHandler::OnPluginReDispatchEvent(PluginEventType pluginEven
         MMI_HILOGW("Re-dispatched event type not supported at this stage");
         return;
     }
-    // Mirror the inline mount continuation: interception, then the next
-    // handler routed by source type (same switch the normalize layer uses).
+    // Mirror the inline continuation: interception, then nextHandler_ by source type.
     if (OnHandleEvent(*event)) {
         BytraceAdapter::StartBytrace(*event, BytraceAdapter::TRACE_STOP);
         MMI_HILOGD("Interception is succeeded");

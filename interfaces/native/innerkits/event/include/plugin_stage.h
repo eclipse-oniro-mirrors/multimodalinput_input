@@ -220,10 +220,8 @@ struct IPluginContext {
     // PacMap forward-declared to avoid ability_base dependency in this core header.
 
     /**
-     * @brief Register the plugin-side message callback; the framework invokes it
-     * on the main thread when a business message arrives. Register inside
-     * InitPlugin (before any message can arrive). Unregistered means the plugin
-     * does not support messages.
+     * @brief Register the plugin-side message callback (main thread, on
+     *        message arrival); register inside InitPlugin.
      * @param callback Invoked with (data, reply); reply may be null (one-way).
      * @return 0 on success; PARAM_INPUT_INVALID on null callback.
      * @since 26.1.0
@@ -250,20 +248,13 @@ struct IPluginContext {
     }
 
     /**
-     * @brief Query the window type of a window by its id and display.
-     *
-     * The type value is assigned by the window manager when the window info
-     * is pushed to mmi; this call is a pure lookup that passes the value
-     * through. The lookup covers the main windows AND their UIExtension
-     * sub-windows of that display.
-     * @param windowId Window id (already resolved by the normalization
-     *        stage when queried from the event-handling path).
+     * @brief Query the WMS-assigned window type by window id and display
+     * (pure lookup; covers main windows and UIExtension sub-windows).
+     * @param windowId Window id.
      * @param displayId Target display — REQUIRED, pass the event's
-     *        PointerEvent::GetTargetDisplayId(); an invalid display falls
-     *        back to the default display group.
+     *        PointerEvent::GetTargetDisplayId().
      * @param windowType Output: the WMS-assigned window type.
-     * @return 0 on success; PARAM_INPUT_INVALID when the window id is
-     *         unknown on that display.
+     * @return 0 on success; PARAM_INPUT_INVALID when the window id is unknown.
      * @since 26.1.0
      */
     virtual int32_t GetWindowTypeById(int32_t windowId, int32_t displayId, int32_t &windowType)

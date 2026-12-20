@@ -162,8 +162,7 @@ constexpr int32_t PRINT_INTERVAL_TIME { 30000 };
 constexpr int32_t RETRY_CHECK_TIMES { 5 };
 constexpr int32_t CHECK_EEVENT_INTERVAL_TIME { 4000 };
 constexpr int32_t MAX_MULTI_TOUCH_POINT_NUM { 10 };
-// Dumb-pipe message cap: binder single-transfer limit is 1MB (kernel), the
-// 512KB cap leaves headroom for the parcel header.
+// Dumb-pipe message cap (binder limit is 1MB; headroom for the parcel header).
 constexpr int32_t MAX_PLUGIN_MSG_SIZE { 512 * 1024 };
 const int32_t DEFAULT_POINTER_COLOR { 0x000000 };
 constexpr int32_t MAX_SPEED { 20 };
@@ -5708,8 +5707,7 @@ ErrCode MMIService::EnableInputExtension(const std::string &uuid, bool enabled)
         MMI_HILOGE("Service is not running");
         return MMISERVICE_NOT_RUNNING;
     }
-    // D-03: the uid whitelist is the single gate (checked inside the plugin
-    // manager against the config); the system-app layer check is removed.
+    // The uid whitelist is the single gate; no system-app layer check.
     auto uid = GetCallingUid();
     int32_t ret = delegateTasks_.PostSyncTask(
         [this, uid, uuid, enabled] {
@@ -5731,12 +5729,7 @@ ErrCode MMIService::GetPluginPolicies(const std::string &uuid, int32_t &enablePo
     }
     enablePolicy = -1;
     int32_t callingUid = GetCallingUid();
-    // Main-thread execution: pluginConfigs_ is written during Init() AFTER
-    // Publish(this) makes binder reachable, so a binder-thread direct read
-    // races the startup window. Posting to the main (worker) thread matches
-    // every other config-reading entry and is ordered after Init by design.
-    // The out value goes through a task-owned buffer for the same timeout
-    // reason as the message copy (never touch a frame-local reference).
+    // Main thread (pluginConfigs_ written post-Publish); out value via task-owned buffer.
     auto policyOut = std::make_shared<int32_t>(-1);
     int32_t ret = delegateTasks_.PostSyncTask([this, callingUid, uuid, policyOut]() {
         return sMsgHandler_.GetPluginPolicies(callingUid, uuid, *policyOut);
@@ -5759,8 +5752,7 @@ ErrCode MMIService::EnablePluginById(const std::string &uuid)
         return MMISERVICE_NOT_RUNNING;
     }
     int32_t callingUid = GetCallingUid();
-    // Two-stage enable (D-05): stage 1 posted to the main thread (zero-wait),
-    // the binder thread waits on the result promise with a 5s timeout.
+    // Two-stage enable: stage 1 zero-wait on the main thread, binder waits on the promise (5s).
     constexpr auto WAIT_TIMEOUT = std::chrono::seconds(5);
     auto result = std::make_shared<std::promise<int32_t>>();
     auto future = result->get_future();
@@ -5773,8 +5765,7 @@ ErrCode MMIService::EnablePluginById(const std::string &uuid)
         return post;
     }
     if (future.wait_for(WAIT_TIMEOUT) == std::future_status::timeout) {
-        // Result unknown (not failed): stage 2 may still land; retry is safe
-        // (idempotent) and in-flight keeps rejecting concurrent operations.
+        // Result unknown: stage 2 may still land; retry is safe (idempotent).
         MMI_HILOGE("EnablePluginById timeout, uuid:%{private}s", uuid.c_str());
         return ERR_PLUGIN_OPERATION_TIMEOUT;
     }
@@ -5789,8 +5780,7 @@ ErrCode MMIService::DisablePluginById(const std::string &uuid)
         return MMISERVICE_NOT_RUNNING;
     }
     int32_t callingUid = GetCallingUid();
-    // Single stage on the main thread: unstage + dlclose are synchronous
-    // (dlclose ownership constraint — main thread owns plugin code lifetime).
+    // Single synchronous main-thread stage for the whole unload (plugin code is main-thread-owned).
     int32_t ret = delegateTasks_.PostSyncTask([this, callingUid, uuid]() {
         return sMsgHandler_.DisablePluginById(callingUid, uuid);
     });
@@ -5821,8 +5811,7 @@ ErrCode MMIService::SendPluginMessageInner(const std::string &uuid, const OHOS::
         return MMISERVICE_NOT_RUNNING;
     }
     int32_t callingUid = GetCallingUid();
-    // Dumb-pipe control point: carrier validity / size cap (512KB), checked
-    // on the binder thread before touching the main thread.
+    // Dumb-pipe control point: carrier validity / size cap, checked before the main thread.
     MessageParcel sizeProbe;
     if (!sizeProbe.WriteParcelable(&msgData)) {
         MMI_HILOGE("Message data marshalling failed");
@@ -5832,9 +5821,7 @@ ErrCode MMIService::SendPluginMessageInner(const std::string &uuid, const OHOS::
         MMI_HILOGE("Message too large: %{public}zu bytes", sizeProbe.GetDataSize());
         return ERR_PLUGIN_MESSAGE_SEND_FAILED;
     }
-    // Delivery on the main thread. The task owns its message copy: a 5s
-    // PostSyncTask timeout can leave the task discarded-or-running after
-    // this frame returns, so capturing &msgData would be a dangling read.
+    // Main-thread delivery; the task owns its message copy (timeout may outlive this frame).
     auto msgCopy = std::make_shared<OHOS::AppExecFwk::PacMap>(msgData);
     int32_t ret = delegateTasks_.PostSyncTask([this, callingUid, uuid, msgCopy, msgReply]() {
         return sMsgHandler_.SendPluginMessage(callingUid, uuid, *msgCopy, msgReply);

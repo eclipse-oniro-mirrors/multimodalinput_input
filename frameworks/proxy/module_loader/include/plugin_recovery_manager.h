@@ -28,12 +28,8 @@ namespace OHOS {
 namespace MMI {
 /**
  * @brief Per-process lazy singleton that re-enables plugins after mmi SA restart.
- *
- * Business code never touches this class directly: PluginProxy::Enable tracks
- * the uuid here, Disable/dtor untracks it. On OnServiceDied a detached retry
- * thread re-enables every tracked plugin with backoff (bounded). Processes
- * that never enable a plugin pay zero cost: the singleton is created and the
- * watcher registered only on the first successful Enable.
+ * PluginProxy::Enable/Disable/dtor track/untrack the uuid; on service death
+ * a detached thread re-enables every tracked plugin with bounded backoff.
  */
 class PluginRecoveryManager final : public IInputServiceWatcher,
     public std::enable_shared_from_this<PluginRecoveryManager> {

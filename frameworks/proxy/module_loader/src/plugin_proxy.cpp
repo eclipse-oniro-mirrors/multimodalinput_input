@@ -27,9 +27,7 @@
 namespace OHOS {
 namespace MMI {
 namespace {
-// The connect manager reports "no service connection" with its internal
-// sentinel INVALID_HANDLER_ID; the public proxy surface maps it to the
-// standard service-exception code so callers never see the sentinel.
+// Map the connect manager's INVALID_HANDLER_ID sentinel to ERR_SERVICE_EXCEPTION.
 int32_t TranslateConnectError(int32_t ret)
 {
     return (ret == INVALID_HANDLER_ID) ? ERR_SERVICE_EXCEPTION : ret;

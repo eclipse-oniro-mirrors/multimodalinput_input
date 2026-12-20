@@ -69,11 +69,7 @@ public:
     virtual ~InputPlugin();
     int32_t Init(std::shared_ptr<IInputPlugin> pin);
     void UnInit();
-    // Unregisters this plugin's recorded ids from the global managers.
-    // Runtime-unload paths ONLY (singletons alive); the process-exit path
-    // must not call it (static destruction order is unspecified). Must run
-    // AFTER UnInit (UnintPlugin stops the plugin's threads, so cleanup sees
-    // no concurrent registration) and BEFORE dlclose.
+    // Runtime-unload only: after UnInit, before dlclose; never at process exit.
     void CleanupFrameworkResources();
     std::string GetName() override;
     int32_t GetPriority() override;
@@ -126,8 +122,7 @@ public:
     int32_t EnableInputDeviceForPlugin(int32_t deviceId) override;
     int32_t DisableInputDeviceForPlugin(int32_t deviceId) override;
     double ConvertVPToPX(double vp) const override;
-    // Plugin message channel (dumb pipe): receive via registered callback,
-    // reply/emit via framework oneway forwarding to the target binder.
+    // Plugin message channel (dumb pipe): receive via callback, oneway-forward replies.
     int32_t RegisterMessageCallback(const IPluginContext::PluginMessageCallback &callback) override;
     int32_t SendPluginMessage(const sptr<IRemoteObject> &target, const AppExecFwk::PacMap &data) override;
     // Framework-internal delivery entry (main thread; not part of IPluginContext).
@@ -140,9 +135,7 @@ public:
     std::shared_ptr<IInputPlugin> plugin_;
     std::string name_;
     IPluginContext::PluginMessageCallback messageCallback_ { nullptr };
-    // Framework-held resource ids owned by this plugin; cleared by
-    // CleanupFrameworkResources(). keyMonitorCallbackIds_ is mutable
-    // (registration API is const).
+    // Framework-held resource ids owned by this plugin; mutable: registration API is const.
     std::vector<int32_t> commonEventCallbackIds_;
     std::vector<int32_t> timerIds_;
     mutable std::vector<int32_t> keyMonitorCallbackIds_;
@@ -166,9 +159,7 @@ private:
 
 class InputPluginManager final {
 private:
-    // Result channel shared by the two-stage enable flow: binder thread waits
-    // on the promise, stage 2 (OnPluginLoaded) or a failure branch settles it
-    // exactly once (settled guard covers the 5s-timeout-then-finish race).
+    // Enable result channel: the binder thread waits on the promise; settled exactly once.
     struct LoadSession {
         std::shared_ptr<std::promise<int32_t>> result { nullptr };
         std::shared_ptr<std::atomic_bool> settled { nullptr };
@@ -200,10 +191,7 @@ public:
     int32_t Init(UDSServer &udsServer);
     void Dump(int fd);
     void PluginAssignmentCallBack(std::function<void(PluginEventType, int64_t)> callback, InputPluginStage stage);
-    // Cheap stage-occupancy query for high-frequency mount points: lets the
-    // caller skip the snapshot copy and IPluginData allocation entirely when
-    // no plugin is registered at the stage. Main-thread access like all
-    // plugins_ users.
+    // Cheap stage-occupancy check for high-frequency mount points (main-thread access).
     bool HasStagePlugins(InputPluginStage stage) const;
     void PrintPlugins();
     std::shared_ptr<IPluginData> GetPluginDataFromLibInput(libinput_event *event);
@@ -223,12 +211,7 @@ public:
         const std::shared_ptr<struct LoadSession> &session = nullptr);
     int32_t UnloadDynamicPlugin(int32_t uid, const std::string &uuid);
     int32_t GetPluginPolicy(int32_t uid, const std::string &uuid, int32_t &enablePolicy);
-    // New-channel orchestration. Both run on the main thread (posted from the
-    // binder thread by MMIService). Enable is two-stage: this call is stage 1
-    // (auth / consistency / state / in-flight, zero-wait submit of ffrt dlopen);
-    // stage 2 (registration + state write-back + in-flight clear + promise set)
-    // lands back on the main thread via OnPluginLoaded. Disable is single-stage
-    // synchronous on the main thread.
+    // New-channel orchestration: Enable two-stage (promise settled in stage 2), Disable synchronous.
     int32_t EnablePluginById(int32_t uid, const std::string &uuid,
         const std::shared_ptr<std::promise<int32_t>> &result);
     int32_t DisablePluginById(int32_t uid, const std::string &uuid);
@@ -252,12 +235,7 @@ private:
     bool ReadStringField(cJSON *obj, const char *field, std::string &out);
     bool ReadNumberField(cJSON *obj, const char *field, int32_t &out);
     PluginConfig* FindPluginConfig(const std::string &uuid);
-    // Caller-level gate (BR-4 probe-surface closure, AC-B3.1): a uid not
-    // declared in ANY plugin config is outside the new-API domain entirely
-    // and gets ERROR_NO_PERMISSION before any uuid validation — otherwise an
-    // unauthorized caller could probe uuid validity via PARAM_INPUT_INVALID.
-    // pluginConfigs_ is read-only after startup; callers run on the main
-    // thread (or the startup thread during Init).
+    // Caller gate: a uid in no plugin config fails auth before uuid validation (no probing).
     bool IsAuthorizedCaller(int32_t uid) const;
     void LoadPluginAsync(std::shared_ptr<IDelegateInterface> delegate,
         const std::string &uuid, const std::string &pluginPath,
@@ -266,15 +244,11 @@ private:
         const std::shared_ptr<struct LoadSession> &session);
     void AddCallbackToPlugin(const std::shared_ptr<IPluginContext> &cPin);
     void CheckAndLoadEdmPluginAtStartup();
-    // State machine helpers: TransitionState validates the requested target
-    // state (idempotent transitions return RET_OK), FindLoadedPlugin is the
-    // single lookup point guarding message delivery (dynamicPlugins_ union
-    // autorunPlugins_) against a dlclose'd plugin.
+    // State machine helpers; FindLoadedPlugin guards delivery against a dlclose'd plugin.
     int32_t TransitionState(const std::string &uuid, PluginState target);
     void RegisterAutorunPlugin(const std::string &soName, const std::shared_ptr<InputPlugin> &plugin);
     std::shared_ptr<InputPlugin> FindLoadedPlugin(const std::string &uuid);
-    // Main-thread in-flight cleanup, reposted from failure paths that run on
-    // the ffrt worker (in-flight state is main-thread data).
+    // Reposted to the main thread (in-flight state is main-thread data).
     void ClearInFlight(const std::string &uuid);
 
     std::weak_ptr<IDelegateInterface> delegate_;
@@ -283,8 +257,7 @@ private:
     std::map<InputPluginStage, std::list<std::shared_ptr<IPluginContext>>> plugins_;
     std::map<std::string, std::shared_ptr<InputPlugin>> dynamicPlugins_;
     std::map<std::string, PluginConfig> pluginConfigs_;
-    // New-channel state: declared autorun plugins (Init write point, Z plan),
-    // observable state machine and in-flight operations (main thread only).
+    // New-channel state: autorun registry, state machine, in-flight set (main thread only).
     std::map<std::string, std::shared_ptr<InputPlugin>> autorunPlugins_;
     std::map<std::string, PluginState> pluginStates_;
     std::set<std::string> inFlightPlugins_;

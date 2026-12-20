@@ -33,8 +33,7 @@ constexpr int32_t RECOVERY_RETRY_INTERVAL_MS { 1000 };
 
 std::shared_ptr<PluginRecoveryManager>& PluginRecoveryManager::GetInstance()
 {
-    // Lazy init: the object (and the death watcher registration below) only
-    // comes alive when the first plugin in this process is enabled.
+    // Lazy init: alive only after the first plugin in this process is enabled.
     static std::shared_ptr<PluginRecoveryManager> instance = std::make_shared<PluginRecoveryManager>(
         ConstructorTag());
     return instance;
@@ -52,8 +51,7 @@ void PluginRecoveryManager::Track(const std::string &uuid)
 
 void PluginRecoveryManager::Untrack(const std::string &uuid)
 {
-    // Keep the watcher registered once started: the singleton is tiny and
-    // the tracked set check below keeps OnServiceDied O(1) when empty.
+    // Keep the watcher registered once started; the empty-set check keeps OnServiceDied cheap.
     GetInstance()->Erase(uuid);
 }
 
@@ -75,8 +73,7 @@ void PluginRecoveryManager::OnServiceDied()
     if (trackedPlugins_.empty()) {
         return;
     }
-    // The connect manager is already reconnecting in its own thread; the
-    // recovery thread only re-enables plugins once the connection is back.
+    // The connect manager reconnects in its own thread; this thread only re-enables.
     std::thread([self = shared_from_this()]() { self->RecoverAll(); }).detach();
 }
 
