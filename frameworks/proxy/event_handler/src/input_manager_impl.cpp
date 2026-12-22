@@ -72,6 +72,37 @@ static const std::string g_foldScreenType = system::GetParameter("const.window.f
 const std::string PRODUCT_TYPE = system::GetParameter("const.product.devicetype", "unknown");
 constexpr char PRODUCT_TYPE_PC[] { "2in1" };
 constexpr char PRODUCT_TYPE_TABLET[] { "tablet" };
+
+// 事件在本层被丢弃（判空返回/PostTask 失败）时，必须代下游向服务端回执已消费，
+// 否则服务端 ANR_DISPATCH 定时器超时会误报 ANR。MarkProcessed 为一次性回执并自动
+// 清空处理回调（天然防重），与 ClientMsgHandler 的兜底回执（按键 OnKeyEvent 尾部、
+// JOYSTICK 源）互斥，不会双发；markEnabled=false 或非 HAP 进程时自动跳过，与服务端
+// AddTimer 的条件严格对应。正常派发路径需 Release，回执权仍归下游消费者。
+class EventProcessedGuard final {
+public:
+    explicit EventProcessedGuard(const std::shared_ptr<InputEvent> &event) : event_(event) {}
+    EventProcessedGuard(const EventProcessedGuard &) = delete;
+    EventProcessedGuard &operator=(const EventProcessedGuard &) = delete;
+    EventProcessedGuard(EventProcessedGuard &&) = delete;
+    EventProcessedGuard &operator=(EventProcessedGuard &&) = delete;
+    ~EventProcessedGuard()
+    {
+        if (!released_ && event_ != nullptr) {
+            MMI_HILOGE("Event dropped before dispatch, send processed receipt to server. eventId:%{public}d",
+                event_->GetId());
+            event_->MarkProcessed();
+        }
+    }
+
+    void Release()
+    {
+        released_ = true;
+    }
+
+private:
+    std::shared_ptr<InputEvent> event_;
+    bool released_ { false };
+};
 } // namespace
 
 struct MonitorEventConsumer : public IInputEventConsumer {
@@ -668,6 +699,7 @@ void InputManagerImpl::OnKeyEvent(std::shared_ptr<KeyEvent> keyEvent)
 {
     CHK_PID_AND_TID();
     CHKPV(keyEvent);
+    EventProcessedGuard processedGuard(keyEvent);
     std::shared_ptr<AppExecFwk::EventHandler> eventHandler = nullptr;
     std::shared_ptr<IInputEventConsumer> inputConsumer = nullptr;
     {
@@ -697,6 +729,7 @@ void InputManagerImpl::OnKeyEvent(std::shared_ptr<KeyEvent> keyEvent)
             return;
         }
         BytraceAdapter::StopPostTaskEvent();
+        processedGuard.Release();
     } else {
         MarkLastDispatched(keyEvent->GetId());
         BytraceAdapter::StartConsumer(keyEvent);
@@ -704,6 +737,7 @@ void InputManagerImpl::OnKeyEvent(std::shared_ptr<KeyEvent> keyEvent)
         pendingGuard->Release();
         BytraceAdapter::StopConsumer();
         MarkLastProcessed(keyEvent->GetId());
+        processedGuard.Release();
     }
     MMI_HILOG_DISPATCHD("Key event keyCode:%{private}d", keyEvent->GetKeyCode());
 }
@@ -730,6 +764,7 @@ void InputManagerImpl::OnPointerEvent(std::shared_ptr<PointerEvent> pointerEvent
     CALL_DEBUG_ENTER;
     CHK_PID_AND_TID();
     CHKPV(pointerEvent);
+    EventProcessedGuard processedGuard(pointerEvent);
     std::shared_ptr<AppExecFwk::EventHandler> eventHandler = nullptr;
     std::shared_ptr<IInputEventConsumer> inputConsumer = nullptr;
     {
@@ -770,6 +805,7 @@ void InputManagerImpl::OnPointerEvent(std::shared_ptr<PointerEvent> pointerEvent
             return;
         }
         BytraceAdapter::StopPostTaskEvent();
+        processedGuard.Release();
     } else {
         MarkLastDispatched(pointerEvent->GetId());
         BytraceAdapter::StartConsumer(pointerEvent);
@@ -777,6 +813,7 @@ void InputManagerImpl::OnPointerEvent(std::shared_ptr<PointerEvent> pointerEvent
         pendingGuard->Release();
         BytraceAdapter::StopConsumer();
         MarkLastProcessed(pointerEvent->GetId());
+        processedGuard.Release();
     }
     MMI_HILOG_DISPATCHD("Pointer event pointerId:%{public}d", pointerEvent->GetPointerId());
 }
