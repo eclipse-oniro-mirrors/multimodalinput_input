@@ -253,6 +253,16 @@ bool IsTaskExecuted(int32_t ret)
     return (ret != ETASKS_POST_SYNCTASK_FAIL) && (ret != ETASKS_WAIT_TIMEOUT) &&
            (ret != ETASKS_WAIT_TIMEOUT_BUT_RUNNING) && (ret != ETASKS_WAIT_DEFERRED);
 }
+
+// Takes ownership of the raw PixelMap delivered by IPC (CustomCursorParcel::pixelMap /
+// CursorPixelMap::pixelMap). The posted delegate task may still run after PostSyncTask times
+// out (ETASKS_WAIT_TIMEOUT*), so the shared_ptr keeps the pixel map alive until the task
+// finishes. Callers must never delete the raw pointer by themselves.
+std::shared_ptr<Media::PixelMap> TakePixelMapOwnership(void* raw)
+{
+    return std::shared_ptr<Media::PixelMap>(
+        static_cast<Media::PixelMap*>(raw), [](Media::PixelMap* p) { delete p; });
+}
 } // namespace
 
 const bool REGISTER_RESULT = SystemAbility::MakeAndRegisterAbility(MMIService::GetInstance());
@@ -893,6 +903,8 @@ int32_t MMIService::SetCustomCursorPixelMapInner(int32_t windowId, int32_t focus
     const CursorPixelMap& curPixelMap)
 {
     CALL_DEBUG_ENTER;
+    // Own the IPC pixel map before any early return so all exits release it via shared_ptr.
+    auto img = TakePixelMapOwnership(curPixelMap.pixelMap);
     if (!IsRunning()) {
         MMI_HILOGE("Service is not running");
         return MMISERVICE_NOT_RUNNING;
@@ -928,8 +940,10 @@ int32_t MMIService::SetCustomCursorPixelMapInner(int32_t windowId, int32_t focus
     }
     CursorDrawingComponent::GetInstance();
     ret = delegateTasks_.PostSyncTask(std::bind(
-        [curPixelMap, pid, windowId, focusX, focusY] {
-            return CursorDrawingComponent::GetInstance().SetCustomCursor(curPixelMap,
+        [img, pid, windowId, focusX, focusY] {
+            CursorPixelMap borrowed {};
+            borrowed.pixelMap = img.get();
+            return CursorDrawingComponent::GetInstance().SetCustomCursor(borrowed,
                 pid, windowId, focusX, focusY);
         }
         ));
@@ -946,11 +960,9 @@ ErrCode MMIService::SetCustomCursorPixelMap(int32_t windowId, int32_t focusX, in
 {
     int32_t ret = SetCustomCursorPixelMapInner(windowId, focusX, focusY, curPixelMap);
     if (ret != RET_OK) {
-        if (ret != ERROR_PIXELMAP_MANAGED) {
-            Media::PixelMap* pixelMap = static_cast<Media::PixelMap*>(curPixelMap.pixelMap);
-            delete pixelMap;
-            MMI_HILOGE("SetCustomCursorPixelMap failed, release resource");
-        } else {
+        // The pixel map is kept alive by the posted task via shared_ptr (TakePixelMapOwnership),
+        // which may still run after PostSyncTask times out. Never delete curPixelMap.pixelMap here.
+        if (ret == ERROR_PIXELMAP_MANAGED) {
             MMI_HILOGE("SetCustomCursorPixelMap failed after pixelMap managed, no need to release");
             ret = RET_ERR;  // Convert back to RET_ERR for client compatibility
         }
@@ -962,6 +974,8 @@ ErrCode MMIService::SetCustomCursorPixelMap(int32_t windowId, int32_t focusX, in
 int32_t MMIService::SetMouseIconInner(int32_t windowId, const CursorPixelMap& curPixelMap)
 {
     CALL_DEBUG_ENTER;
+    // Own the IPC pixel map before any early return so all exits release it via shared_ptr.
+    auto img = TakePixelMapOwnership(curPixelMap.pixelMap);
     if (!PER_HELPER->VerifySystemApp()) {
         MMI_HILOGE("Verify system APP failed");
         return ERROR_NOT_SYSAPI;
@@ -984,8 +998,10 @@ int32_t MMIService::SetMouseIconInner(int32_t windowId, const CursorPixelMap& cu
     }
     int32_t userId = GetCallingUser();
     ret = delegateTasks_.PostSyncTask(std::bind(
-        [userId, pid, windowId, curPixelMap] {
-            return CursorDrawingComponent::GetInstance().SetMouseIcon(userId, pid, windowId, curPixelMap);
+        [userId, pid, windowId, img] {
+            CursorPixelMap borrowed {};
+            borrowed.pixelMap = img.get();
+            return CursorDrawingComponent::GetInstance().SetMouseIcon(userId, pid, windowId, borrowed);
         }
         ));
     if (ret != RET_OK) {
@@ -1001,11 +1017,9 @@ ErrCode MMIService::SetMouseIcon(int32_t windowId, const CursorPixelMap& curPixe
     CALL_DEBUG_ENTER;
     int32_t ret = SetMouseIconInner(windowId, curPixelMap);
     if (ret != RET_OK) {
-        if (ret != ERROR_PIXELMAP_MANAGED) {
-            Media::PixelMap* pixelMap = static_cast<Media::PixelMap*>(curPixelMap.pixelMap);
-            delete pixelMap;
-            MMI_HILOGE("SetMouseIcon failed, release resource");
-        } else {
+        // The pixel map is kept alive by the posted task via shared_ptr (TakePixelMapOwnership),
+        // which may still run after PostSyncTask times out. Never delete curPixelMap.pixelMap here.
+        if (ret == ERROR_PIXELMAP_MANAGED) {
             MMI_HILOGE("SetMouseIcon failed after pixelMap managed, no need to release");
             ret = RET_ERR;  // Convert back to RET_ERR for client compatibility
         }
@@ -5126,6 +5140,8 @@ void MMIService::InitVKeyboardFuncHandler()
 int32_t MMIService::SetPixelMapDataInner(int32_t infoId, const CursorPixelMap& curPixelMap)
 {
     CALL_DEBUG_ENTER;
+    // Own the IPC pixel map before any early return so all exits release it via shared_ptr.
+    auto img = TakePixelMapOwnership(curPixelMap.pixelMap);
     if (!PER_HELPER->VerifySystemApp()) {
         MMI_HILOGE("Verify system APP failed");
         return ERROR_NOT_SYSAPI;
@@ -5139,10 +5155,9 @@ int32_t MMIService::SetPixelMapDataInner(int32_t infoId, const CursorPixelMap& c
         return RET_ERR;
     }
     CHKPR(curPixelMap.pixelMap, ERROR_NULL_POINTER);
-    void* pixelMap = curPixelMap.pixelMap;
     int32_t ret = delegateTasks_.PostSyncTask(
-        [this, infoId, pixelMap] {
-            return sMsgHandler_.SetPixelMapData(infoId, pixelMap);
+        [this, infoId, img] {
+            return sMsgHandler_.SetPixelMapData(infoId, img.get());
         }
         );
     if (ret != RET_OK) {
@@ -5156,11 +5171,9 @@ ErrCode MMIService::SetPixelMapData(int32_t infoId, const CursorPixelMap& curPix
 {
     int32_t ret = SetPixelMapDataInner(infoId, curPixelMap);
     if (ret != RET_OK) {
-        if (ret != ERROR_PIXELMAP_MANAGED) {
-            Media::PixelMap* pixelMap = static_cast<Media::PixelMap*>(curPixelMap.pixelMap);
-            delete pixelMap;
-            MMI_HILOGE("SetPixelMapData failed, release resource");
-        } else {
+        // The pixel map is kept alive by the posted task via shared_ptr (TakePixelMapOwnership),
+        // which may still run after PostSyncTask times out. Never delete curPixelMap.pixelMap here.
+        if (ret == ERROR_PIXELMAP_MANAGED) {
             MMI_HILOGE("SetPixelMapData failed after pixelMap managed, no need to release");
             ret = RET_ERR;  // Convert back to RET_ERR for client compatibility
         }
@@ -5954,11 +5967,9 @@ ErrCode MMIService::SetCustomCursor(int32_t windowId, const CustomCursorParcel& 
     CALL_DEBUG_ENTER;
     int32_t ret = SetCustomCursorInner(windowId, curParcel, cOptionParcel, nullptr);
     if (ret != RET_OK) {
-        if (ret != ERROR_PIXELMAP_MANAGED) {
-            Media::PixelMap *pixelMap = static_cast<Media::PixelMap*>(curParcel.pixelMap);
-            delete pixelMap;
-            MMI_HILOGE("SetCustomCursor failed, release resource");
-        } else {
+        // The pixel map is kept alive by the posted task via shared_ptr (TakePixelMapOwnership),
+        // which may still run after PostSyncTask times out. Never delete curParcel.pixelMap here.
+        if (ret == ERROR_PIXELMAP_MANAGED) {
             MMI_HILOGE("SetCustomCursor failed after pixelMap managed, no need to release");
             ret = RET_ERR;  // Convert back to RET_ERR for client compatibility
         }
@@ -5973,11 +5984,9 @@ ErrCode MMIService::SetUIExtensionCustomCursor(int32_t windowId, const CustomCur
     CALL_DEBUG_ENTER;
     int32_t ret = SetCustomCursorInner(windowId, curParcel, cOptionParcel, token);
     if (ret != RET_OK) {
-        if (ret != ERROR_PIXELMAP_MANAGED) {
-            Media::PixelMap *pixelMap = static_cast<Media::PixelMap*>(curParcel.pixelMap);
-            delete pixelMap;
-            MMI_HILOGE("SetCustomCursorInner failed, release resource");
-        } else {
+        // The pixel map is kept alive by the posted task via shared_ptr (TakePixelMapOwnership),
+        // which may still run after PostSyncTask times out. Never delete curParcel.pixelMap here.
+        if (ret == ERROR_PIXELMAP_MANAGED) {
             MMI_HILOGE("SetCustomCursorInner failed after pixelMap managed, no need to release");
             ret = RET_ERR;  // Convert back to RET_ERR for client compatibility
         }
@@ -5990,6 +5999,8 @@ int32_t MMIService::SetCustomCursorInner(int32_t windowId, const CustomCursorPar
     const CursorOptionsParcel& cOptionParcel, const sptr<IRemoteObject> &token)
 {
     CALL_DEBUG_ENTER;
+    // Own the IPC pixel map before any early return so all exits release it via shared_ptr.
+    auto img = TakePixelMapOwnership(curParcel.pixelMap);
     if (!IsRunning()) {
         MMI_HILOGE("Service is not running");
         return MMISERVICE_NOT_RUNNING;
@@ -6017,8 +6028,10 @@ int32_t MMIService::SetCustomCursorInner(int32_t windowId, const CustomCursorPar
 #if defined OHOS_BUILD_ENABLE_POINTER
     CursorDrawingComponent::GetInstance();
     ret = delegateTasks_.PostSyncTask(std::bind(
-        [pid, windowId, cursor, options, token] {
-            return CursorDrawingComponent::GetInstance().SetCustomCursor(pid, windowId, cursor, options, token);
+        [pid, windowId, cursor, options, token, img] {
+            CustomCursor borrowed = cursor;
+            borrowed.pixelMap = img.get();
+            return CursorDrawingComponent::GetInstance().SetCustomCursor(pid, windowId, borrowed, options, token);
         }
         ));
     if (ret != RET_OK) {
@@ -6032,6 +6045,8 @@ int32_t MMIService::SetCustomCursorInner(int32_t windowId, const CustomCursorPar
 ErrCode MMIService::SetGlobalPriorityCursor(const CustomCursorParcel& curParcel)
 {
     CALL_DEBUG_ENTER;
+    // Own the IPC pixel map before any early return so all exits release it via shared_ptr.
+    auto img = TakePixelMapOwnership(curParcel.pixelMap);
     if (!PER_HELPER->VerifySystemApp()) {
         MMI_HILOGE("Verify system APP failed");
         return ERROR_NOT_SYSAPI;
@@ -6051,8 +6066,10 @@ ErrCode MMIService::SetGlobalPriorityCursor(const CustomCursorParcel& curParcel)
     int32_t pid = IPCSkeleton::GetCallingPid();
     CursorDrawingComponent::GetInstance();
     int32_t ret = delegateTasks_.PostSyncTask(std::bind(
-        [pid, cursor] {
-            return CursorDrawingComponent::GetInstance().SetGlobalPriorityCursor(cursor, pid);
+        [img, pid, cursor] {
+            CustomCursor borrowed = cursor;
+            borrowed.pixelMap = img.get();
+            return CursorDrawingComponent::GetInstance().SetGlobalPriorityCursor(borrowed, pid);
         }
         ));
     if (ret != RET_OK) {

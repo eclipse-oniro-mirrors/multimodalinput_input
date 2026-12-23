@@ -9061,10 +9061,10 @@ int32_t InputWindowsManager::SetPixelMapData(int32_t infoId, void *pixelMap)
         MMI_HILOGE("The infoId is invalid or pixelMap is nullptr");
         return ERR_INVALID_VALUE;
     }
-    std::unique_ptr<OHOS::Media::PixelMap> pixelMapSource(
-        static_cast<OHOS::Media::PixelMap*>(pixelMap));
+    // Borrowed pointer: the caller-side shared_ptr (MMIService::TakePixelMapOwnership) keeps the
+    // pixel map alive for the whole task. Clone it into transparentWins_, never free it here.
     Media::InitializationOptions opts;
-    auto pixelMapPtr = OHOS::Media::PixelMap::Create(*pixelMapSource, opts);
+    auto pixelMapPtr = OHOS::Media::PixelMap::Create(*static_cast<OHOS::Media::PixelMap*>(pixelMap), opts);
     if (pixelMapPtr == nullptr) {
         MMI_HILOGE("PixelMap::Create failed");
         return ERROR_PIXELMAP_MANAGED;

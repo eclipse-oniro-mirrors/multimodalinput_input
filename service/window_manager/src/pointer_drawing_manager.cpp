@@ -4408,6 +4408,10 @@ int32_t PointerDrawingManager::SetGlobalPriorityCursor(const CustomCursor &curso
     if (GlobalPriorityCursorPersistence::Save(globalPriorityCursor_) != RET_OK) {
         MMI_HILOGE("Persist global priority cursor failed, pid:%{private}d", pid);
     }
+    // The pixel map is owned by the delegate task's shared_ptr (MMIService::TakePixelMapOwnership)
+    // and is released when the task ends, so the raw pointer stored above would dangle. The
+    // persisted file and the userIcon_ clone carry the cursor state; drop the borrowed pointer.
+    globalPriorityCursor_.cursor.pixelMap = nullptr;
     MMI_HILOGD("Set global priority cursor, pid:%{private}d", pid);
     return RET_OK;
 }
