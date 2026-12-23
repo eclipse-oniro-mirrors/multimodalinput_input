@@ -2542,7 +2542,6 @@ HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_Inpu
 {
     CALL_TEST_DEBUG;
     std::shared_ptr<InputPlugin> inputPluginContext = std::make_shared<InputPlugin>(nullptr);
-    inputPluginContext->timerCnt_ = 1;
     int32_t result = inputPluginContext->RemoveTimer(1);
     EXPECT_GE(result, 0);
 }
@@ -3060,21 +3059,6 @@ HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_DoHa
     int32_t result = manager->DoHandleEvent(keyEvent, data, mockPlugin1.get());
     EXPECT_EQ(result, RET_NOTDO);
     manager->plugins_.clear();
-}
-/**
- * @tc.name: MultimodalInputPluginManagerTest_InputPlugin_AddTimer_Overflow_001
- * @tc.desc: Verify AddTimer returns RET_ERR when timerCnt_ reaches MAX_TIMER
- * @tc.require:
- */
-HWTEST_F(MultimodalInputPluginManagerTest,
-    MultimodalInputPluginManagerTest_InputPlugin_AddTimer_Overflow_001, TestSize.Level1)
-{
-    CALL_TEST_DEBUG;
-    std::shared_ptr<InputPlugin> inputPlugin = std::make_shared<InputPlugin>(nullptr);
-    inputPlugin->timerCnt_ = 3;
-    std::function<void()> func = []() {};
-    int32_t result = inputPlugin->AddTimer(func, 1000, 1);
-    EXPECT_EQ(result, RET_ERR);
 }
 
 /**

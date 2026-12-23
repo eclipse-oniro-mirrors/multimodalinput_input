@@ -4188,5 +4188,72 @@ HWTEST_F(InputManagerImplTest, InputManagerImplTest_GetKeyboardRepeatDelay_001, 
     int32_t ret = InputMgrImpl.GetKeyboardRepeatDelay(nullptr);
     EXPECT_EQ(ret, RET_ERR);
 }
+
+/**
+ * @tc.name: InputManagerImplTest_OnPointerEvent_DropReceipt_001
+ * @tc.desc: OnPointerEvent sends processed receipt when the event is dropped by null-check,
+ * to avoid false ANR from the server-side ANR_DISPATCH timer
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerImplTest, InputManagerImplTest_OnPointerEvent_DropReceipt_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    auto eventHandler = std::make_shared<AppExecFwk::EventHandler>();
+    std::shared_ptr<IInputEventConsumer> consumer;
+    int32_t ret = InputMgrImpl.SetWindowInputEventConsumer(consumer, eventHandler);
+    EXPECT_EQ(ret, RET_ERR);
+
+    std::shared_ptr<PointerEvent> pointerEvent = PointerEvent::Create();
+    ASSERT_NE(pointerEvent, nullptr);
+    pointerEvent->SetId(2100);
+    pointerEvent->SetPointerId(1);
+    pointerEvent->SetPointerAction(PointerEvent::POINTER_ACTION_DOWN);
+    pointerEvent->SetSourceType(PointerEvent::SOURCE_TYPE_TOUCHSCREEN);
+    pointerEvent->SetMarkEnabled(true);
+
+    int32_t receiptId = -1;
+    int32_t receiptCount = 0;
+    pointerEvent->SetProcessedCallback([&receiptId, &receiptCount](int32_t eventId, int64_t actionTime) {
+        receiptId = eventId;
+        receiptCount++;
+    });
+    InputMgrImpl.OnPointerEvent(pointerEvent);
+    EXPECT_EQ(receiptCount, 1);
+    EXPECT_EQ(receiptId, 2100);
+}
+
+/**
+ * @tc.name: InputManagerImplTest_OnKeyEvent_DropReceipt_001
+ * @tc.desc: OnKeyEvent sends processed receipt when the event is dropped by null-check,
+ * to avoid false ANR from the server-side ANR_DISPATCH timer
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerImplTest, InputManagerImplTest_OnKeyEvent_DropReceipt_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    auto eventHandler = std::make_shared<AppExecFwk::EventHandler>();
+    std::shared_ptr<IInputEventConsumer> consumer;
+    int32_t ret = InputMgrImpl.SetWindowInputEventConsumer(consumer, eventHandler);
+    EXPECT_EQ(ret, RET_ERR);
+
+    std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    keyEvent->SetId(2101);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_C);
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    keyEvent->SetMarkEnabled(true);
+
+    int32_t receiptId = -1;
+    int32_t receiptCount = 0;
+    keyEvent->SetProcessedCallback([&receiptId, &receiptCount](int32_t eventId, int64_t actionTime) {
+        receiptId = eventId;
+        receiptCount++;
+    });
+    InputMgrImpl.OnKeyEvent(keyEvent);
+    EXPECT_EQ(receiptCount, 1);
+    EXPECT_EQ(receiptId, 2101);
+}
 } // namespace MMI
 } // namespace OHOS

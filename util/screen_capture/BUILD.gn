@@ -29,6 +29,7 @@ ohos_shared_library("libmmi-screen_capture") {
     "src/input_screen_capture.cpp",
     "src/input_screen_capture_monitor_listener.cpp",
   ]
+  version_script = "libmmi-screen_capture-map"
   branch_protector_ret = "pac_ret"
   sanitize = {
     integer_overflow = true

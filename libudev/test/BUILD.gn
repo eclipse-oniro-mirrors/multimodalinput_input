@@ -1,0 +1,65 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/test.gni")
+import("//foundation/multimodalinput/input/multimodalinput_mini.gni")
+
+defines = input_default_defines
+output_path = "input/input"
+
+group("test") {
+  testonly = true
+  deps = [
+    ":e2e-libudev-test",
+    ":libudev-test",
+  ]
+}
+
+ohos_unittest("libudev-test") {
+  module_out_path = output_path
+  include_dirs = [ "${mmi_path}/util/common/include" ]
+
+  configs = [
+    "${mmi_path}/libudev:mmi_libudev_config",
+    "${mmi_path}/libudev:mmi_libudev_public_config",
+  ]
+
+  sources = [
+    "../src/udev_device.cpp",
+    "custom_udev_test.cpp",
+  ]
+
+  external_deps = [
+    "googletest:gmock_main",
+    "hilog:libhilog",
+    "libevdev:libevdev",
+  ]
+
+  defines += [ "MMI_DISABLE_LOG_TRACE" ]
+}
+
+ohos_unittest("e2e-libudev-test") {
+  module_out_path = output_path
+
+  sources = [ "e2e_udev_test.cpp" ]
+
+  deps = [ "${mmi_path}/frameworks/proxy:libmmi-client" ]
+
+  external_deps = [
+    "c_utils:utilsbase",
+    "eventhandler:libeventhandler",
+    "googletest:gmock_main",
+    "ipc:ipc_core",
+    "libevdev:libevdev",
+  ]
+}

@@ -611,6 +611,7 @@ int32_t OH_Input_InjectMouseEvent(const struct Input_MouseEvent* mouseEvent)
         OHOS::MMI::PointerEvent::PointerItem item;
         g_mouseEvent->GetPointerItem(MOUSE_INJECT_POINTER_ID, item);
         item.SetDownTime(time);
+        item.SetToolType(PointerEvent::TOOL_TYPE_MOUSE);
         result = HandleMouseAction(mouseEvent, item);
         if (result != 0) {
             return result;
@@ -653,6 +654,7 @@ int32_t OH_Input_InjectMouseEventGlobal(const struct Input_MouseEvent* mouseEven
         OHOS::MMI::PointerEvent::PointerItem item;
         g_mouseEvent->GetPointerItem(MOUSE_INJECT_POINTER_ID, item);
         item.SetDownTime(time);
+        item.SetToolType(PointerEvent::TOOL_TYPE_MOUSE);
         result = HandleMouseAction(mouseEvent, item);
         if (result != 0) {
             return result;

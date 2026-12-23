@@ -193,6 +193,16 @@ ohos_unittest("KeyGestureManagerTest") {
       "graphic_2d:librender_service_client",
     ]
   }
+
+  if (input_feature_sa_launch_on_demand) {
+    defines = [ "OHOS_BUILD_ENABLE_SA_LAUNCH_ON_DEMAND" ]
+    include_dirs += [ "${mmi_path}/service/sa_load_manager/include" ]
+    external_deps += [ "ffrt:libffrt" ]
+    sources += [
+      "${mmi_path}/service/sa_load_manager/src/sa_load_manager.cpp",
+      "${mmi_path}/service/sa_load_manager/test/sa_load_manager_test.cpp",
+    ]
+  }
 }
 
 group("mmi_subscriber_tests") {

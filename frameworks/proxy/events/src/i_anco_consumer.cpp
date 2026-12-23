@@ -285,6 +285,18 @@ bool AncoDisableState::Marshalling(std::vector<uint8_t> &payload) const
     return true;
 }
 
+bool AncoMetaState::Marshalling(std::vector<uint8_t> &payload) const
+{
+    Parcel parcel;
+    if (!parcel.WriteUint32(metaState)) {
+        MMI_HILOGE("Failed to write AncoMetaState, metaState:%{public}u", metaState);
+        return false;
+    }
+    const uint8_t *data = reinterpret_cast<const uint8_t *>(parcel.GetData());
+    payload.assign(data, data + parcel.GetDataSize());
+    return true;
+}
+
 CustomMessage *CustomMessage::Unmarshalling(Parcel &parcel)
 {
     CustomMessage *data = new (std::nothrow) CustomMessage();

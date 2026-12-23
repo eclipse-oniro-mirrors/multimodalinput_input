@@ -20,6 +20,9 @@
 #include "key_event_normalize.h"
 #include "libinput_mock.h"
 #include "key_auto_repeat.h"
+#ifdef OHOS_BUILD_ENABLE_ANCO
+#include "input_windows_manager_mock.h"
+#endif // OHOS_BUILD_ENABLE_ANCO
 
 #undef MMI_LOG_TAG
 #define MMI_LOG_TAG "KeyEventNormalizeWithMockTest"
@@ -417,5 +420,127 @@ HWTEST_F(KeyEventNormalizeWithMockTest,
     KeyEventHdr->SimulatedModifierKeyEventNormalize(keyEvent);
     KeyEventHdr->SetKeyStatusRecord(false, 10000);
 }
+#ifdef OHOS_BUILD_ENABLE_ANCO
+/**
+ * @tc.name: KeyEventNormalizeWithMockTest_SyncMetaStateIfNeed_TriggerKey_001
+ * @tc.desc: Test SyncMetaStateIfNeed with a trigger modifier key
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyEventNormalizeWithMockTest,
+    KeyEventNormalizeWithMockTest_SyncMetaStateIfNeed_TriggerKey_001,
+    TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    auto winmgrMock = InputWindowsManagerMock::GetInstance();
+    ASSERT_NE(winmgrMock, nullptr);
+    EXPECT_CALL(*winmgrMock, SyncMetaStateChange()).Times(1);
+    auto keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_SHIFT_LEFT);
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    KeyEventHdr->SyncMetaStateIfNeed(keyEvent);
+    ASSERT_TRUE(testing::Mock::VerifyAndClearExpectations(winmgrMock.get()));
+}
+
+/**
+ * @tc.name: KeyEventNormalizeWithMockTest_SyncMetaStateIfNeed_NonTriggerKey_002
+ * @tc.desc: Test SyncMetaStateIfNeed with a non-trigger key
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyEventNormalizeWithMockTest,
+    KeyEventNormalizeWithMockTest_SyncMetaStateIfNeed_NonTriggerKey_002,
+    TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    auto winmgrMock = InputWindowsManagerMock::GetInstance();
+    ASSERT_NE(winmgrMock, nullptr);
+    EXPECT_CALL(*winmgrMock, SyncMetaStateChange()).Times(0);
+    auto keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_A);
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    KeyEventHdr->SyncMetaStateIfNeed(keyEvent);
+    ASSERT_TRUE(testing::Mock::VerifyAndClearExpectations(winmgrMock.get()));
+}
+
+/**
+ * @tc.name: KeyEventNormalizeWithMockTest_SyncMetaStateIfNeed_NullEvent_003
+ * @tc.desc: Test SyncMetaStateIfNeed with a null key event
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyEventNormalizeWithMockTest,
+    KeyEventNormalizeWithMockTest_SyncMetaStateIfNeed_NullEvent_003,
+    TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    auto winmgrMock = InputWindowsManagerMock::GetInstance();
+    ASSERT_NE(winmgrMock, nullptr);
+    EXPECT_CALL(*winmgrMock, SyncMetaStateChange()).Times(0);
+    EXPECT_NO_FATAL_FAILURE(KeyEventHdr->SyncMetaStateIfNeed(nullptr));
+    ASSERT_TRUE(testing::Mock::VerifyAndClearExpectations(winmgrMock.get()));
+}
+
+/**
+ * @tc.name: KeyEventNormalizeWithMockTest_SyncMetaStateIfNeed_AllTriggerKeys_004
+ * @tc.desc: Test SyncMetaStateIfNeed hits for every trigger key code
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyEventNormalizeWithMockTest,
+    KeyEventNormalizeWithMockTest_SyncMetaStateIfNeed_AllTriggerKeys_004,
+    TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    auto winmgrMock = InputWindowsManagerMock::GetInstance();
+    ASSERT_NE(winmgrMock, nullptr);
+    const std::vector<int32_t> triggerKeys = {
+        KeyEvent::KEYCODE_ALT_LEFT,
+        KeyEvent::KEYCODE_ALT_RIGHT,
+        KeyEvent::KEYCODE_SHIFT_LEFT,
+        KeyEvent::KEYCODE_SHIFT_RIGHT,
+        KeyEvent::KEYCODE_CTRL_LEFT,
+        KeyEvent::KEYCODE_CTRL_RIGHT,
+        KeyEvent::KEYCODE_META_LEFT,
+        KeyEvent::KEYCODE_META_RIGHT,
+        KeyEvent::KEYCODE_CAPS_LOCK,
+        KeyEvent::KEYCODE_SCROLL_LOCK,
+        KeyEvent::KEYCODE_NUM_LOCK,
+        KeyEvent::KEYCODE_FUNCTION,
+        KeyEvent::KEYCODE_SYM,
+    };
+    EXPECT_CALL(*winmgrMock, SyncMetaStateChange()).Times(static_cast<int32_t>(triggerKeys.size()));
+    for (const auto keyCode : triggerKeys) {
+        auto keyEvent = KeyEvent::Create();
+        ASSERT_NE(keyEvent, nullptr);
+        keyEvent->SetKeyCode(keyCode);
+        KeyEventHdr->SyncMetaStateIfNeed(keyEvent);
+    }
+    ASSERT_TRUE(testing::Mock::VerifyAndClearExpectations(winmgrMock.get()));
+}
+
+/**
+ * @tc.name: KeyEventNormalizeWithMockTest_SyncMetaStateIfNeed_FnKeyBoundary_005
+ * @tc.desc: Test SyncMetaStateIfNeed boundary with Fn key that is not in the trigger set
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyEventNormalizeWithMockTest,
+    KeyEventNormalizeWithMockTest_SyncMetaStateIfNeed_FnKeyBoundary_005,
+    TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    auto winmgrMock = InputWindowsManagerMock::GetInstance();
+    ASSERT_NE(winmgrMock, nullptr);
+    EXPECT_CALL(*winmgrMock, SyncMetaStateChange()).Times(0);
+    auto keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_FN);
+    KeyEventHdr->SyncMetaStateIfNeed(keyEvent);
+    ASSERT_TRUE(testing::Mock::VerifyAndClearExpectations(winmgrMock.get()));
+}
+#endif // OHOS_BUILD_ENABLE_ANCO
 }
 }

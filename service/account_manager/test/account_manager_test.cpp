@@ -18,6 +18,7 @@
 #include <securec.h>
 
 #include "account_manager.h"
+#include "common_event_support.h"
 #include "key_event.h"
 #include "mmi_log.h"
 #include "multimodal_input_plugin_manager.h"
@@ -38,15 +39,27 @@ const std::string SECURE_SETTING_URI_PROXY {""};
 const std::string TEST_STR_DISPLAY_ID { "0" };
 } // namespace
 
+void DisableDataShareReadyDispatch()
+{
+    auto mgr = AccountManager::GetInstance();
+    if (mgr != nullptr) {
+        mgr->handlers_.erase(EventFwk::CommonEventSupport::COMMON_EVENT_DATA_SHARE_READY);
+    }
+}
+
 class AccountManagerTest : public testing::Test {
 public:
-    static void SetUpTestCase(void) {}
+    static void SetUpTestCase(void)
+    {
+        DisableDataShareReadyDispatch();
+    }
     static void TearDownTestCase(void)
     {
-        int32_t accountId = ACCOUNT_MGR->currentAccountId_;
-        ASSERT_NO_FATAL_FAILURE(ACCOUNT_MGR->accounts_[accountId]->switchObserver_ = nullptr);
-        ASSERT_NO_FATAL_FAILURE(ACCOUNT_MGR->accounts_[accountId]->onScreenLockedSwitchObserver_ = nullptr);
-        ASSERT_NO_FATAL_FAILURE(ACCOUNT_MGR->accounts_[accountId]->configObserver_ = nullptr);
+        auto mgr = AccountManager::GetInstanceIfCreated();
+        if (mgr != nullptr) {
+            mgr->AccountManagerUnregister();
+            mgr->DetachAtExit();
+        }
     }
 };
 
@@ -61,6 +74,7 @@ HWTEST_F(AccountManagerTest, AccountManagerTest_GetInstance_01, TestSize.Level1)
     CALL_TEST_DEBUG;
     AccountManager::instance_ = nullptr;
     ASSERT_NE(ACCOUNT_MGR, nullptr);
+    DisableDataShareReadyDispatch();
 }
 
 /**
@@ -72,8 +86,7 @@ HWTEST_F(AccountManagerTest, AccountManagerTest_GetInstance_01, TestSize.Level1)
 HWTEST_F(AccountManagerTest, AccountManagerTest_SubscribeCommonEvent_01, TestSize.Level1)
 {
     CALL_TEST_DEBUG;
-    ACCOUNT_MGR->subscriber_ = nullptr;
-    ACCOUNT_MGR->timerId_ = -1;
+    ACCOUNT_MGR->UnsubscribeCommonEvent();
     ASSERT_NO_FATAL_FAILURE(ACCOUNT_MGR->SubscribeCommonEvent());
 }
 
@@ -86,8 +99,8 @@ HWTEST_F(AccountManagerTest, AccountManagerTest_SubscribeCommonEvent_01, TestSiz
 HWTEST_F(AccountManagerTest, AccountManagerTest_UnsubscribeCommonEvent_01, TestSize.Level1)
 {
     CALL_TEST_DEBUG;
+    ACCOUNT_MGR->UnsubscribeCommonEvent();
     ASSERT_NO_FATAL_FAILURE(ACCOUNT_MGR->SubscribeCommonEvent());
-    ACCOUNT_MGR->subscriber_ = nullptr;
     ASSERT_NO_FATAL_FAILURE(ACCOUNT_MGR->UnsubscribeCommonEvent());
 }
 
@@ -100,8 +113,7 @@ HWTEST_F(AccountManagerTest, AccountManagerTest_UnsubscribeCommonEvent_01, TestS
 HWTEST_F(AccountManagerTest, AccountManagerTest_SubscribeCommonEvent_02, TestSize.Level1)
 {
     CALL_TEST_DEBUG;
-    ACCOUNT_MGR->subscriber_ = nullptr;
-    ACCOUNT_MGR->timerId_ = 1;
+    ACCOUNT_MGR->UnsubscribeCommonEvent();
     ASSERT_NO_FATAL_FAILURE(ACCOUNT_MGR->SubscribeCommonEvent());
 }
 
@@ -1983,5 +1995,60 @@ HWTEST_F(AccountManagerTest, AccountManagerTest_AccountSetting_Destructor_03, Te
     EXPECT_TRUE(true);
 }
 
+/**
+ * @tc.name: AccountManagerTest_DetachAtExit_001
+ * @tc.desc: DetachAtExit with a non-null account setting covers the "setting != nullptr" branch
+             and resets every subscription/boolleeping field on the manager
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AccountManagerTest, AccountManagerTest_DetachAtExit_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    AccountManager accountMgr;
+    int32_t accountId = TEST_ACCOUNT_ID_001;
+    accountMgr.accounts_.emplace(accountId, std::make_unique<AccountManager::AccountSetting>(accountId));
+    accountMgr.accounts_[accountId]->timerId_ = 7;
+    accountMgr.observerCallbacks_[0] = [](const EventFwk::CommonEventData &) {};
+    accountMgr.timerId_ = 3;
+    accountMgr.DetachAtExit();
+    EXPECT_EQ(accountMgr.timerId_, -1);
+}
+
+/**
+ * @tc.name: AccountManagerTest_DetachAtExit_002
+ * @tc.desc: DetachAtExit with a non-null account entry covers the "setting != nullptr" skip brach,
+             while a non-null entry in the same map still exercises the reset brach.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AccountManagerTest, AccountManagerTest_DetachAtExit_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    AccountManager accountMgr;
+    accountMgr.accounts_[TEST_ACCOUNT_ID_001] = nullptr;
+    accountMgr.accounts_[TEST_ACCOUNT_ID_002] =
+        std::make_unique<AccountManager::AccountSetting>(TEST_ACCOUNT_ID_002);
+    accountMgr.timerId_ = 5;
+    accountMgr.DetachAtExit();
+    EXPECT_EQ(accountMgr.timerId_, -1);
+}
+
+/**
+ * @tc.name: AccountManagerTest_DetachAtExit_003
+ * @tc.desc: DetachAtExit with a empty  accounts_ covers the loop-not-entered path and still
+             clears handlers/observer callbacks and resets timerId_.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AccountManagerTest, AccountManagerTest_DetachAtExit_003, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    AccountManager accountMgr;
+    accountMgr.observerCallbacks_[0] = [](const EventFwk::CommonEventData &) {};
+    accountMgr.timerId_ = 9;
+    accountMgr.DetachAtExit();
+    EXPECT_EQ(accountMgr.timerId_, -1);
+}
 } // namespace MMI
 } // namespace OHOS

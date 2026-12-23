@@ -423,6 +423,7 @@ void EventNormalizeHandler::HandleKeyEvent(const std::shared_ptr<KeyEvent> keyEv
     DfxHisysevent::GetDispStartTime();
     CHKPV(keyEvent);
     KeyEventHdr->SimulatedModifierKeyEventNormalize(keyEvent);
+    KeyEventHdr->SyncMetaStateIfNeed(keyEvent);
     MMI_HILOGI("[KC,KA,NL,CL,SL,TDID]:[%{private}d,%{public}d,%{public}d,%{public}d,%{public}d,%{public}d]",
         keyEvent->GetKeyCode(), keyEvent->GetKeyAction(),
         keyEvent->GetFunctionKey(KeyEvent::NUM_LOCK_FUNCTION_KEY),
@@ -574,6 +575,7 @@ int32_t EventNormalizeHandler::HandleKeyboardEvent(libinput_event* event)
         return KEY_EVENT_PKG_FAIL;
     }
     BytraceAdapter::StopPackageEvent();
+    KeyEventHdr->SyncMetaStateIfNeed(keyEvent);
     BytraceAdapter::StartBytrace(keyEvent);
     EventLogHelper::PrintEventData(keyEvent, MMI_LOG_HEADER, [](int32_t deviceId) {
         EventSourceInfo source;

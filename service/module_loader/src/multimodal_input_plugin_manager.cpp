@@ -60,7 +60,6 @@ const char DYNAMIC_FOLDER_PATH[] { "/system/lib64/multimodalinput/dynamic" };
 const char PLUGIN_CONFIG_FILE[] { "etc/multimodalinput/multimodal_input_plugins_config.json" };
 const int32_t TIMEOUT_US = 300;
 const int32_t TIMEOUT_USE_EVENT_US = 2500;
-const int32_t MAX_TIMER = 3;
 const std::string EDM_ADMIN_PLUGIN_UUID { "A1B2C3D4-E5F6-7890-ABCD-EF1234567890" };
 const int32_t EDM_ADMIN_PLUGIN_UID { 6696 };
 const std::string PARAM_EDM_ENABLE { "persist.edm.edm_enable" };
@@ -1342,12 +1341,8 @@ PluginResult InputPlugin::HandleEvent(std::shared_ptr<AxisEvent> axisEvent, std:
 
 int32_t InputPlugin::AddTimer(std::function<void()> func, int32_t intervalMs, int32_t repeatCount)
 {
-    if (timerCnt_ >= MAX_TIMER) {
-        return RET_ERR;
-    }
     int32_t timerId = TimerMgr->AddTimerInternal(intervalMs, repeatCount, func, name_);
     if (timerId != -1) {
-        timerCnt_++;
         timerIds_.push_back(timerId);
     }
     return timerId;
@@ -1356,9 +1351,6 @@ int32_t InputPlugin::AddTimer(std::function<void()> func, int32_t intervalMs, in
 int32_t InputPlugin::RemoveTimer(int32_t id)
 {
     int32_t result = TimerMgr->RemoveTimer(id, name_);
-    if (timerCnt_ > 0) {
-        timerCnt_--;
-    }
     timerIds_.erase(std::remove(timerIds_.begin(), timerIds_.end(), id), timerIds_.end());
     return result;
 }

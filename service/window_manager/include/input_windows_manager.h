@@ -258,6 +258,7 @@ public:
     int32_t AncoAddChannel(sptr<IAncoChannel> channel);
     int32_t AncoRemoveChannel(sptr<IAncoChannel> channel);
     int32_t SyncKnuckleStatus(bool isKnuckleEnable);
+    void SyncMetaStateChange() override;
 #endif // OHOS_BUILD_ENABLE_ANCO
 
     int32_t SetPixelMapData(int32_t infoId, void *pixelMap);
@@ -323,6 +324,7 @@ private:
     void UpdateCustomStyle(int32_t windowId, PointerStyle pointerStyle);
     bool ShouldTransformAction(int32_t sourceType, int32_t toolType);
     bool IsSameDragUser(int32_t displayId) const;
+    bool IsTouchDragging(int32_t displayId) const;
     void UpdatePointerAction(std::shared_ptr<PointerEvent> pointerEvent);
     bool IsNeedDrawPointer(PointerEvent::PointerItem &pointerItem) const;
     bool IsWritePen(PointerEvent::PointerItem &pointerItem) const;
