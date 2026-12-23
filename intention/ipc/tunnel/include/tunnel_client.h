@@ -74,6 +74,9 @@ public:
     static constexpr int64_t RECOVERY_RETRY_BASE_DELAY_MS { 800 };
     // Upper bound of the exponential backoff between recovery rounds.
     static constexpr int64_t RECOVERY_RETRY_MAX_DELAY_MS { 10240 };
+    // Backoff factor between two consecutive recovery rounds (delay is
+    // doubled on every failed round until the upper bound is reached).
+    static constexpr int64_t RECOVERY_BACKOFF_MULTIPLIER { 2 };
     // Callback invoked once the service has restarted and the tunnel is
     // re-established. Rebuilds the server-side states owned by the registrant.
     // Returns RET_OK on success, or an error code to schedule a retry.

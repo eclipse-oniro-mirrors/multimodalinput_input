@@ -522,7 +522,7 @@ void TunnelClient::ScheduleRecoveryRetry()
     // Exponential backoff capped at RECOVERY_RETRY_MAX_DELAY_MS; resets on
     // the next successful round.
     int64_t delay = retryDelayMs_;
-    retryDelayMs_ = std::min(retryDelayMs_ * 2, RECOVERY_RETRY_MAX_DELAY_MS);
+    retryDelayMs_ = std::min(retryDelayMs_ * RECOVERY_BACKOFF_MULTIPLIER, RECOVERY_RETRY_MAX_DELAY_MS);
     if (!recoveryHandler_->PostTask([this] { this->Recover(); }, delay)) {
         FI_HILOGE("Post recovery retry task failed");
         recovering_.store(false);
