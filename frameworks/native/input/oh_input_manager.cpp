@@ -3241,6 +3241,10 @@ Input_Result OH_Input_QueryAuthorizedStatus(Input_InjectionStatus* status)
 Input_Result OH_Input_GetPointerLocation(int32_t *displayId, double *displayX, double *displayY)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("OH_Input_GetPointerLocation return 804 in emulator mode");
+    return static_cast<Input_Result>(804);
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.OH_Input_GetPointerLocation.Call", true);
     CHKPR(displayId, INPUT_PARAMETER_ERROR);
     CHKPR(displayX, INPUT_PARAMETER_ERROR);
@@ -4069,6 +4073,10 @@ Input_Result OH_Input_Event_AsAxisEvent(const OH_Input_Event* event, const Input
 Input_Result OH_Input_SetPointerVisible(bool visible)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("OH_Input_SetPointerVisible return 804 in emulator mode");
+    return static_cast<Input_Result>(804);
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.OH_Input_SetPointerVisible.Call", true);
     int32_t ret = OHOS::MMI::InputManager::GetInstance()->SetPointerVisible(visible);
     if (ret != RET_OK) {
@@ -4081,6 +4089,10 @@ Input_Result OH_Input_SetPointerVisible(bool visible)
 Input_Result OH_Input_GetPointerStyle(int32_t windowId, int32_t *pointerStyle)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("OH_Input_GetPointerStyle return 804 in emulator mode");
+    return static_cast<Input_Result>(804);
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.OH_Input_GetPointerStyle.Call", true);
     CHKPR(pointerStyle, INPUT_PARAMETER_ERROR);
     if (windowId < 0 && windowId != OHOS::MMI::GLOBAL_WINDOW_ID) {
@@ -4100,6 +4112,10 @@ Input_Result OH_Input_GetPointerStyle(int32_t windowId, int32_t *pointerStyle)
 Input_Result OH_Input_SetPointerStyle(int32_t windowId, int32_t pointerStyle)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("OH_Input_SetPointerStyle return 804 in emulator mode");
+    return static_cast<Input_Result>(804);
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.OH_Input_SetPointerStyle.Call", true);
     if (windowId < 0) {
         MMI_HILOGE("Invalid windowid");
@@ -4257,6 +4273,10 @@ Input_Result OH_Input_SetCustomCursor(int32_t windowId, Input_CustomCursor* cust
                                       Input_CursorConfig* cursorConfig)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("OH_Input_SetCustomCursor return 804 in emulator mode");
+    return static_cast<Input_Result>(804);
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.OH_Input_SetCustomCursor.Call", true);
     CHKPR(customCursor, INPUT_PARAMETER_ERROR);
     CHKPR(cursorConfig, INPUT_PARAMETER_ERROR);
@@ -4379,6 +4399,10 @@ Input_Result OH_Input_GetMouseEventCursorInfo(const struct Input_MouseEvent* mou
 Input_Result OH_Input_GetCursorInfo(Input_CursorInfo* cursorInfo, OH_PixelmapNative** pixelmap)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("OH_Input_GetCursorInfo return 804 in emulator mode");
+    return static_cast<Input_Result>(804);
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.OH_Input_GetCursorInfo.Call", true);
     CHKPR(cursorInfo, INPUT_PARAMETER_ERROR);
     Input_CursorInfo info;

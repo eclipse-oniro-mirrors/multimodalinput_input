@@ -158,6 +158,11 @@ static void SetPointerStyle(int32_t windowId, TaihePointerStyle pointerStyle,
 void SetPointerStyleAsync(int32_t windowId, TaihePointerStyle pointerStyle)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("setPointerStyle return 804 in emulator mode");
+    taihe::set_business_error(804, "Not supported on the emulator.");
+    return;
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.setPointerStyle.Call", true);
     auto histogramError = [](int32_t errorCode) {
         MMI_HISTOGRAM_ERROR("InputKit.pointer.setPointerStyle.Error", errorCode);
@@ -168,6 +173,11 @@ void SetPointerStyleAsync(int32_t windowId, TaihePointerStyle pointerStyle)
 void SetPointerVisibleSyncImpl(bool visible)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("setPointerVisibleSync return 804 in emulator mode");
+    taihe::set_business_error(804, "Not supported on the emulator.");
+    return;
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.setPointerVisibleSync.Call", true);
     int32_t ret = OHOS::MMI::InputManager::GetInstance()->SetPointerVisible(visible);
     if (ret == COMMON_PARAMETER_ERROR) {
@@ -184,6 +194,11 @@ void SetPointerVisibleSyncImpl(bool visible)
 TaihePointerStyle GetPointerStyleSyncImpl(int32_t windowId)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("getPointerStyleSync return 804 in emulator mode");
+    taihe::set_business_error(804, "Not supported on the emulator.");
+    return TaihePointerStyle::key_t::DEFAULT;
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.getPointerStyleSync.Call", true);
     OHOS::MMI::PointerStyle pointerStyle;
     if (windowId < 0 && windowId != OHOS::MMI::GLOBAL_WINDOW_ID) {
@@ -210,6 +225,11 @@ TaihePointerStyle GetPointerStyleSyncImpl(int32_t windowId)
 void SetPointerStyleSyncImpl(int32_t windowId, TaihePointerStyle pointerStyle)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("setPointerStyleSync return 804 in emulator mode");
+    taihe::set_business_error(804, "Not supported on the emulator.");
+    return;
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.setPointerStyleSync.Call", true);
     auto histogramError = [](int32_t errorCode) {
         MMI_HISTOGRAM_ERROR("InputKit.pointer.setPointerStyleSync.Error", errorCode);
@@ -220,6 +240,11 @@ void SetPointerStyleSyncImpl(int32_t windowId, TaihePointerStyle pointerStyle)
 void SetPointerVisibleAsync(bool visible)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("setPointerVisible return 804 in emulator mode");
+    taihe::set_business_error(804, "Not supported on the emulator.");
+    return;
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.setPointerVisible.Call", true);
     auto errorCode = InputManager::GetInstance()->SetPointerVisible(visible);
     if (errorCode == COMMON_PARAMETER_ERROR) {
@@ -313,6 +338,11 @@ int32_t GetPointerSpeedAsync()
 bool IsPointerVisibleAsync()
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("isPointerVisible return 804 in emulator mode");
+    taihe::set_business_error(804, "Not supported on the emulator.");
+    return false;
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.isPointerVisible.Call", true);
     bool visible = InputManager::GetInstance()->IsPointerVisible();
     return visible;
@@ -321,6 +351,11 @@ bool IsPointerVisibleAsync()
 TaihePointerStyle GetPointerStyleAsync(int32_t windowId)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("getPointerStyle return 804 in emulator mode");
+    taihe::set_business_error(804, "Not supported on the emulator.");
+    return TaihePointerStyle::key_t::DEFAULT;
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.getPointerStyle.Call", true);
     if (windowId < 0 && windowId != OHOS::MMI::GLOBAL_WINDOW_ID) {
         MMI_HILOGE("Invalid windowid");
@@ -383,6 +418,11 @@ void SetCustomCursorSyncImpl(int32_t windowId, uintptr_t pixelMap,
     ::taihe::optional_view<int32_t> focusX, ::taihe::optional_view<int32_t> focusY)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("setCustomCursorSync return 804 in emulator mode");
+    taihe::set_business_error(804, "Not supported on the emulator.");
+    return;
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.setCustomCursorSync.Call", true);
     if (windowId < 0) {
         MMI_HILOGE("Invalid windowsId");
@@ -420,6 +460,11 @@ void SetCustomCursorPixelMapAsync(int32_t windowId, uintptr_t pixelMap,
     ::taihe::optional_view<int32_t> focusX, ::taihe::optional_view<int32_t> focusY)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("setCustomCursor return 804 in emulator mode");
+    taihe::set_business_error(804, "Not supported on the emulator.");
+    return;
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.setCustomCursor.Call", true);
     if (windowId < 0) {
         MMI_HILOGE("Invalid windowsId");
@@ -461,6 +506,11 @@ void SetCustomCursorAsync(int32_t windowId, ::ohos::multimodalInput::pointer::Cu
     ::ohos::multimodalInput::pointer::CursorConfig const& config)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("setCustomCursor return 804 in emulator mode");
+    taihe::set_business_error(804, "Not supported on the emulator.");
+    return;
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.setCustomCursor.Call", true);
     if (windowId < 0) {
         MMI_HILOGE("Invalid windowsId");
@@ -1039,6 +1089,11 @@ void SetPointerSpeedSyncImpl(int32_t speed)
 bool IsPointerVisibleSyncImpl()
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("isPointerVisibleSync return 804 in emulator mode");
+    taihe::set_business_error(804, "Not supported on the emulator.");
+    return false;
+#endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.isPointerVisibleSync.Call", true);
     bool visible = InputManager::GetInstance()->IsPointerVisible();
     return visible;
