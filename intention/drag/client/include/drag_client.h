@@ -42,6 +42,18 @@ public:
     int32_t RemoveDraglistener(ITunnelClient &tunnel, DragListenerPtr listener);
     int32_t AddSubscriptListener(ITunnelClient &tunnel, SubscriptListenerPtr listener);
     int32_t RemoveSubscriptListener(ITunnelClient &tunnel, SubscriptListenerPtr listener);
+    // Rebuild the server-side drag/subscript listener watches after the
+    // DeviceStatus service restarted. Local listener sets are the source of
+    // truth; the one-shot registration flags are NOT reset, the watches are
+    // re-issued directly so the flags keep guarding the normal register path.
+    // Returns RET_OK only when all watches are rebuilt.
+    int32_t RecoverListeners(ITunnelClient &tunnel);
+    // Fail fast the in-flight drag rounds when the DeviceStatus service
+    // dies: a drag result or an add-selected-pixelmap result can never be
+    // delivered by the dead service, so complete them locally with a
+    // failure instead of leaving the callers pending forever. Runs on the
+    // tunnel recovery thread; must not issue requests.
+    void OnServiceDied();
     int32_t SetDragWindowVisible(ITunnelClient &tunnel, bool visible, bool isForce);
     int32_t UpdateDragStyle(ITunnelClient &tunnel, DragCursorStyle style);
     int32_t UpdateShadowPic(ITunnelClient &tunnel, const ShadowInfo &shadowInfo);

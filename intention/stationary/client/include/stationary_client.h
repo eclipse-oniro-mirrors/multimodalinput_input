@@ -17,6 +17,7 @@
 #define INTENTION_STATIONARY_CLIENT_H
 
 #include <map>
+#include <vector>
 
 #include "nocopyable.h"
 
@@ -37,10 +38,24 @@ public:
     int32_t UnsubscribeCallback(ITunnelClient &tunnel, Type type, ActivityEvent event,
         sptr<IRemoteDevStaCallback> callback);
     Data GetDeviceStatusData(ITunnelClient &tunnel, Type type);
+    // Rebuild the server-side subscriptions after the DeviceStatus service
+    // restarted, replaying the subscription ledger kept on this client.
+    // Returns RET_OK only when every recorded subscription is re-registered.
+    int32_t RecoverSubscriptions(ITunnelClient &tunnel);
 
 private:
+    // One successful SubscribeCallback round: what has been registered on
+    // the service and must be replayed after a service restart.
+    struct SubscriptionRecord {
+        Type type;
+        ActivityEvent event;
+        ReportLatencyNs latency;
+        sptr<IRemoteDevStaCallback> callback;
+    };
+
     std::mutex mtx_;
     std::map<Type, int32_t> typeMap_;
+    std::vector<SubscriptionRecord> subscriptions_;
 };
 } // namespace DeviceStatus
 } // namespace Msdp
