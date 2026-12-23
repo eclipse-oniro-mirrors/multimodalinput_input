@@ -60,6 +60,26 @@ constexpr int32_t TEST_HOT_SPOT_Y { 13 };
 constexpr int32_t DEFAULT_GPC_PID { -1 };
 constexpr uint32_t PIXEL_COLOR { 0xFF };
 constexpr int32_t NORMAL_STYLE_ID { 5 };
+// System cursor size gears used to drive GetPointerSize() through the cached config.
+constexpr int32_t SYSTEM_SIZE_DEFAULT { 1 };
+constexpr int32_t SYSTEM_SIZE_LEVEL2 { 2 };
+constexpr int32_t SYSTEM_SIZE_MAX { 7 };
+constexpr int32_t TEST_USER_ID { 100 };
+// A 200 px icon at gear 7 crosses the 256 px cap, so the axis is clamped to 256 / 200.
+constexpr int32_t CLAMP_ICON_SIZE { 200 };
+constexpr int32_t SA_ICON_SIZE { 40 };
+// 1.22 * 64 -> 78, axis 78 / 64 = 1.21875: 64 -> 78, 7 -> 8, 8 -> 9.
+constexpr int32_t GPC_SCALED_SIZE { 78 };
+constexpr int32_t GPC_SCALED_HOT_SPOT_X { 8 };
+constexpr int32_t GPC_SCALED_HOT_SPOT_Y { 9 };
+// Clamped axis 1.28: 200 -> 256, 7 -> 8, 8 -> 10.
+constexpr int32_t GPC_CLAMPED_SIZE { 256 };
+constexpr int32_t GPC_CLAMPED_HOT_SPOT_X { 8 };
+constexpr int32_t GPC_CLAMPED_HOT_SPOT_Y { 10 };
+// 1.22 * 48 = 58.56 -> 58; 5 * (58 / 48) -> 6, 6 * (58 / 48) -> 7.
+constexpr int32_t THIRD_SCALED_WIDTH { 58 };
+constexpr int32_t THIRD_SCALED_HOT_SPOT_X { 6 };
+constexpr int32_t THIRD_SCALED_HOT_SPOT_Y { 7 };
 
 CustomCursor MakeGpcCursor(const std::shared_ptr<Media::PixelMap> &icon, int32_t focusX, int32_t focusY)
 {
@@ -99,6 +119,11 @@ public:
     }
     void SetUp(void)
     {
+        auto pointerEvent = PointerEvent::Create();
+        if (pointerEvent != nullptr) {
+            EXPECT_CALL(*WIN_MGR_MOCK, GetLastPointerEvent).WillRepeatedly(Return(pointerEvent));
+        }
+        EXPECT_CALL(*WIN_MGR_MOCK, FindDisplayUserId).WillRepeatedly(Return(TEST_USER_ID));
         ResetGpcState();
     }
     void TearDown(void)
@@ -144,6 +169,14 @@ public:
     {
         PidInfo info = { pid, false };
         CursorDrawingInformation::GetInstance().pidInfos_.push_back(info);
+    }
+
+    // Drives GetPointerSize() to the given system cursor size gear through the cached
+    // config, which is the fallback used when the settings provider is unavailable.
+    static void SetSystemPointerSize(PointerDrawingManager &mgr, int32_t size)
+    {
+        mgr.cachedPointerConfig_.size = size;
+        mgr.cachedPointerConfig_.isValid = true;
     }
 };
 
@@ -935,6 +968,278 @@ HWTEST_F(PointerDrawingManagerGpcTest, PointerDrawingManagerGpcTest_Component_On
     component.soHandle_ = nullptr;
     ASSERT_NO_FATAL_FAILURE(component.OnSessionLost(GPC_TEST_PID));
     EXPECT_FALSE(CursorDrawingInformation::GetInstance().globalPriorityActive_);
+}
+
+/**
+ * @tc.name: PointerDrawingManagerGpcTest_GetUserIconCopy_GpcFollowsSystemSize_001
+ * @tc.desc: While the GPC is active its icon follows the system cursor size on its own
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(PointerDrawingManagerGpcTest,
+    PointerDrawingManagerGpcTest_GetUserIconCopy_GpcFollowsSystemSize_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    PointerDrawingManager pointerDrawingManager;
+    SetSystemPointerSize(pointerDrawingManager, SYSTEM_SIZE_LEVEL2);
+    auto gpcIcon = CreateGpcPixelMap(GPC_ICON_SIZE, GPC_ICON_SIZE);
+    ASSERT_NE(gpcIcon, nullptr);
+    ASSERT_EQ(pointerDrawingManager.SetGlobalPriorityCursor(
+        MakeGpcCursor(gpcIcon, GPC_FOCUS_X, GPC_FOCUS_Y), GPC_TEST_PID), RET_OK);
+    auto iconCopy = pointerDrawingManager.GetUserIconCopy();
+    ASSERT_NE(iconCopy, nullptr);
+    // 1.22 * 64 -> 78, axis 78 / 64 = 1.21875, 64 * 1.21875 = 78.
+    EXPECT_EQ(iconCopy->GetWidth(), GPC_SCALED_SIZE);
+    EXPECT_EQ(pointerDrawingManager.cursorWidth_, GPC_SCALED_SIZE);
+    EXPECT_EQ(pointerDrawingManager.cursorHeight_, GPC_SCALED_SIZE);
+    // The hot spot is derived from the GPC's own focus: 7 * 1.21875 -> 8, 8 * 1.21875 -> 9.
+    EXPECT_EQ(pointerDrawingManager.userIconHotSpotX_, GPC_SCALED_HOT_SPOT_X);
+    EXPECT_EQ(pointerDrawingManager.userIconHotSpotY_, GPC_SCALED_HOT_SPOT_Y);
+}
+
+/**
+ * @tc.name: PointerDrawingManagerGpcTest_GetUserIconCopy_GpcSystemSizeDefault_001
+ * @tc.desc: The GPC keeps its natural size and focus at the default system cursor size
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(PointerDrawingManagerGpcTest,
+    PointerDrawingManagerGpcTest_GetUserIconCopy_GpcSystemSizeDefault_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    PointerDrawingManager pointerDrawingManager;
+    SetSystemPointerSize(pointerDrawingManager, SYSTEM_SIZE_DEFAULT);
+    auto gpcIcon = CreateGpcPixelMap(GPC_ICON_SIZE, GPC_ICON_SIZE);
+    ASSERT_NE(gpcIcon, nullptr);
+    ASSERT_EQ(pointerDrawingManager.SetGlobalPriorityCursor(
+        MakeGpcCursor(gpcIcon, GPC_FOCUS_X, GPC_FOCUS_Y), GPC_TEST_PID), RET_OK);
+    auto iconCopy = pointerDrawingManager.GetUserIconCopy();
+    ASSERT_NE(iconCopy, nullptr);
+    EXPECT_EQ(iconCopy->GetWidth(), GPC_ICON_SIZE);
+    EXPECT_EQ(pointerDrawingManager.cursorWidth_, GPC_ICON_SIZE);
+    EXPECT_EQ(pointerDrawingManager.cursorHeight_, GPC_ICON_SIZE);
+    EXPECT_EQ(pointerDrawingManager.userIconHotSpotX_, GPC_FOCUS_X);
+    EXPECT_EQ(pointerDrawingManager.userIconHotSpotY_, GPC_FOCUS_Y);
+}
+
+/**
+ * @tc.name: PointerDrawingManagerGpcTest_GetUserIconCopy_ThirdPartyFollowSystemNotAffectGpc_001
+ * @tc.desc: A third-party cursor selecting follow-system-size never grows the active GPC
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(PointerDrawingManagerGpcTest,
+    PointerDrawingManagerGpcTest_GetUserIconCopy_ThirdPartyFollowSystemNotAffectGpc_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    PointerDrawingManager pointerDrawingManager;
+    SetSystemPointerSize(pointerDrawingManager, SYSTEM_SIZE_LEVEL2);
+    auto gpcIcon = CreateGpcPixelMap(GPC_ICON_SIZE, GPC_ICON_SIZE);
+    ASSERT_NE(gpcIcon, nullptr);
+    ASSERT_EQ(pointerDrawingManager.SetGlobalPriorityCursor(
+        MakeGpcCursor(gpcIcon, GPC_FOCUS_X, GPC_FOCUS_Y), GPC_TEST_PID), RET_OK);
+    auto baseline = pointerDrawingManager.GetUserIconCopy();
+    ASSERT_NE(baseline, nullptr);
+    EXPECT_EQ(baseline->GetWidth(), GPC_SCALED_SIZE);
+    int32_t hotSpotX = pointerDrawingManager.userIconHotSpotX_;
+    int32_t hotSpotY = pointerDrawingManager.userIconHotSpotY_;
+
+    // App A sets a third-party cursor which selects follow-system-size during the active GPC.
+    EXPECT_CALL(*WIN_MGR_MOCK, CheckWindowIdPermissionByPid).WillRepeatedly(Return(RET_OK));
+    auto thirdIcon = CreateGpcPixelMap(THIRD_PARTY_ICON_SIZE, THIRD_PARTY_ICON_SIZE);
+    ASSERT_NE(thirdIcon, nullptr);
+    CursorOptions options;
+    options.followSystem = true;
+    int32_t ret = pointerDrawingManager.SetCustomCursor(GPC_TEST_PID, TEST_WINDOW_ID,
+        MakeGpcCursor(thirdIcon, SLOT_FOCUS_X, SLOT_FOCUS_Y), options, nullptr);
+    EXPECT_NE(ret, RET_ERR);
+
+    // The GPC keeps exactly the same size and hot spot: the third-party followSystem
+    // choice and focus must not make the GPC grow.
+    auto after = pointerDrawingManager.GetUserIconCopy();
+    ASSERT_NE(after, nullptr);
+    EXPECT_EQ(after->GetWidth(), GPC_SCALED_SIZE);
+    EXPECT_EQ(pointerDrawingManager.cursorWidth_, GPC_SCALED_SIZE);
+    EXPECT_EQ(pointerDrawingManager.userIconHotSpotX_, hotSpotX);
+    EXPECT_EQ(pointerDrawingManager.userIconHotSpotY_, hotSpotY);
+    // The shared slot still displays the GPC icon, the third-party icon only reaches the backup.
+    EXPECT_EQ(CursorDrawingInformation::GetInstance().GetUserIconPixelMap()->GetWidth(), GPC_ICON_SIZE);
+}
+
+/**
+ * @tc.name: PointerDrawingManagerGpcTest_GetUserIconCopy_GpcDimensionClamp_001
+ * @tc.desc: The GPC scaling result is clamped to the 256 px custom cursor dimension cap
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(PointerDrawingManagerGpcTest,
+    PointerDrawingManagerGpcTest_GetUserIconCopy_GpcDimensionClamp_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    PointerDrawingManager pointerDrawingManager;
+    SetSystemPointerSize(pointerDrawingManager, SYSTEM_SIZE_MAX);
+    auto gpcIcon = CreateGpcPixelMap(CLAMP_ICON_SIZE, CLAMP_ICON_SIZE);
+    ASSERT_NE(gpcIcon, nullptr);
+    ASSERT_EQ(pointerDrawingManager.SetGlobalPriorityCursor(
+        MakeGpcCursor(gpcIcon, GPC_FOCUS_X, GPC_FOCUS_Y), GPC_TEST_PID), RET_OK);
+    auto iconCopy = pointerDrawingManager.GetUserIconCopy();
+    ASSERT_NE(iconCopy, nullptr);
+    // 1.22^6 * 200 exceeds the 256 px cap, so the axis is clamped to 256 / 200 = 1.28.
+    EXPECT_EQ(pointerDrawingManager.cursorWidth_, GPC_CLAMPED_SIZE);
+    EXPECT_EQ(pointerDrawingManager.cursorHeight_, GPC_CLAMPED_SIZE);
+    EXPECT_EQ(pointerDrawingManager.userIconHotSpotX_, GPC_CLAMPED_HOT_SPOT_X);
+    EXPECT_EQ(pointerDrawingManager.userIconHotSpotY_, GPC_CLAMPED_HOT_SPOT_Y);
+}
+
+/**
+ * @tc.name: PointerDrawingManagerGpcTest_GetUserIconCopy_ThirdPartyFollowSystem_001
+ * @tc.desc: Without the GPC the third-party followSystem choice still scales its own icon
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(PointerDrawingManagerGpcTest,
+    PointerDrawingManagerGpcTest_GetUserIconCopy_ThirdPartyFollowSystem_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    PointerDrawingManager pointerDrawingManager;
+    SetSystemPointerSize(pointerDrawingManager, SYSTEM_SIZE_LEVEL2);
+    auto thirdIcon = CreateGpcPixelMap(THIRD_PARTY_ICON_SIZE, THIRD_PARTY_ICON_SIZE);
+    ASSERT_NE(thirdIcon, nullptr);
+    ASSERT_EQ(pointerDrawingManager.UpdateCursorProperty(
+        MakeGpcCursor(thirdIcon, SLOT_FOCUS_X, SLOT_FOCUS_Y)), RET_OK);
+    pointerDrawingManager.followSystem_ = true;
+    auto iconCopy = pointerDrawingManager.GetUserIconCopy();
+    ASSERT_NE(iconCopy, nullptr);
+    // 1.22 * 48 = 58.56 -> 58; 5 * (58 / 48) -> 6, 6 * (58 / 48) -> 7.
+    EXPECT_EQ(pointerDrawingManager.cursorWidth_, THIRD_SCALED_WIDTH);
+    EXPECT_EQ(pointerDrawingManager.cursorHeight_, THIRD_SCALED_WIDTH);
+    EXPECT_EQ(pointerDrawingManager.userIconHotSpotX_, THIRD_SCALED_HOT_SPOT_X);
+    EXPECT_EQ(pointerDrawingManager.userIconHotSpotY_, THIRD_SCALED_HOT_SPOT_Y);
+}
+
+/**
+ * @tc.name: PointerDrawingManagerGpcTest_GetUserIconCopy_ThirdPartyNoFollowSystem_001
+ * @tc.desc: Without the GPC and the followSystem choice the third-party icon is unscaled
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(PointerDrawingManagerGpcTest,
+    PointerDrawingManagerGpcTest_GetUserIconCopy_ThirdPartyNoFollowSystem_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    PointerDrawingManager pointerDrawingManager;
+    auto thirdIcon = CreateGpcPixelMap(THIRD_PARTY_ICON_SIZE, THIRD_PARTY_ICON_SIZE);
+    ASSERT_NE(thirdIcon, nullptr);
+    ASSERT_EQ(pointerDrawingManager.UpdateCursorProperty(
+        MakeGpcCursor(thirdIcon, SLOT_FOCUS_X, SLOT_FOCUS_Y)), RET_OK);
+    pointerDrawingManager.followSystem_ = false;
+    auto iconCopy = pointerDrawingManager.GetUserIconCopy();
+    ASSERT_NE(iconCopy, nullptr);
+    EXPECT_EQ(iconCopy->GetWidth(), THIRD_PARTY_ICON_SIZE);
+    EXPECT_EQ(pointerDrawingManager.cursorWidth_, THIRD_PARTY_ICON_SIZE);
+    EXPECT_EQ(pointerDrawingManager.userIconHotSpotX_, SLOT_FOCUS_X);
+    EXPECT_EQ(pointerDrawingManager.userIconHotSpotY_, SLOT_FOCUS_Y);
+}
+
+/**
+ * @tc.name: PointerDrawingManagerGpcTest_GetUserIconCopy_NoIcon_001
+ * @tc.desc: GetUserIconCopy returns nullptr when the shared icon slot is empty
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(PointerDrawingManagerGpcTest,
+    PointerDrawingManagerGpcTest_GetUserIconCopy_NoIcon_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    PointerDrawingManager pointerDrawingManager;
+    EXPECT_EQ(pointerDrawingManager.GetUserIconCopy(), nullptr);
+}
+
+/**
+ * @tc.name: PointerDrawingManagerGpcTest_GetUserIconCopy_AfterUnsetThirdPartyFollowsSystem_001
+ * @tc.desc: After the GPC is unset the restored third-party cursor follows the system again
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(PointerDrawingManagerGpcTest,
+    PointerDrawingManagerGpcTest_GetUserIconCopy_AfterUnsetThirdPartyFollowsSystem_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    PointerDrawingManager pointerDrawingManager;
+    SetSystemPointerSize(pointerDrawingManager, SYSTEM_SIZE_LEVEL2);
+    auto gpcIcon = CreateGpcPixelMap(GPC_ICON_SIZE, GPC_ICON_SIZE);
+    ASSERT_NE(gpcIcon, nullptr);
+    ASSERT_EQ(pointerDrawingManager.SetGlobalPriorityCursor(
+        MakeGpcCursor(gpcIcon, GPC_FOCUS_X, GPC_FOCUS_Y), GPC_TEST_PID), RET_OK);
+    auto thirdIcon = CreateGpcPixelMap(THIRD_PARTY_ICON_SIZE, THIRD_PARTY_ICON_SIZE);
+    ASSERT_NE(thirdIcon, nullptr);
+    ASSERT_EQ(pointerDrawingManager.UpdateCursorProperty(
+        MakeGpcCursor(thirdIcon, SLOT_FOCUS_X, SLOT_FOCUS_Y)), RET_OK);
+    CursorDrawingInformation::GetInstance().ReapplyGlobalPriorityCursorIfActive();
+    pointerDrawingManager.followSystem_ = true;
+    ASSERT_EQ(pointerDrawingManager.UnsetGlobalPriorityCursor(GPC_TEST_PID), RET_OK);
+    auto iconCopy = pointerDrawingManager.GetUserIconCopy();
+    ASSERT_NE(iconCopy, nullptr);
+    // The restored third-party cursor honours its own followSystem choice again.
+    EXPECT_EQ(pointerDrawingManager.cursorWidth_, THIRD_SCALED_WIDTH);
+    EXPECT_EQ(CursorDrawingInformation::GetInstance().GetUserIconPixelMap()->GetWidth(),
+        THIRD_PARTY_ICON_SIZE);
+}
+
+/**
+ * @tc.name: PointerDrawingManagerGpcTest_SetMouseIconDuringGpc_001
+ * @tc.desc: An SA icon set while the GPC is active never replaces it on the shared slot
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(PointerDrawingManagerGpcTest,
+    PointerDrawingManagerGpcTest_SetMouseIconDuringGpc_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    auto &info = CursorDrawingInformation::GetInstance();
+    PointerDrawingManager pointerDrawingManager;
+    auto gpcIcon = CreateGpcPixelMap(GPC_ICON_SIZE, GPC_ICON_SIZE);
+    ASSERT_NE(gpcIcon, nullptr);
+    ASSERT_EQ(pointerDrawingManager.SetGlobalPriorityCursor(
+        MakeGpcCursor(gpcIcon, GPC_FOCUS_X, GPC_FOCUS_Y), GPC_TEST_PID), RET_OK);
+    EXPECT_CALL(*WIN_MGR_MOCK, CheckWindowIdPermissionByPid).WillRepeatedly(Return(RET_OK));
+    // The SA path adopts the raw pixel map, so hand it an exclusive deep copy.
+    auto source = CreateGpcPixelMap(SA_ICON_SIZE, SA_ICON_SIZE);
+    ASSERT_NE(source, nullptr);
+    Media::PixelMap* saIcon = new Media::PixelMap(*source);
+    ASSERT_NE(saIcon, nullptr);
+    CursorPixelMap curPixelMap;
+    curPixelMap.pixelMap = saIcon;
+    int32_t ret = info.SetMouseIcon(TEST_USER_ID, GPC_TEST_PID, TEST_WINDOW_ID, curPixelMap);
+    EXPECT_NE(ret, RET_ERR);
+    // The shared slot still displays the GPC icon, the SA icon only reaches the backup.
+    EXPECT_EQ(info.GetUserIconPixelMap()->GetWidth(), GPC_ICON_SIZE);
+    EXPECT_EQ(info.GetCustomCursorWidth(), GPC_ICON_SIZE);
+    EXPECT_TRUE(info.hasCustomCursorBackup_);
+    EXPECT_EQ(info.backupCursorWidth_, SA_ICON_SIZE);
+}
+
+/**
+ * @tc.name: PointerDrawingManagerGpcTest_SetMouseIconNoGpc_001
+ * @tc.desc: Without the GPC the SA icon is displayed on the shared slot directly
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(PointerDrawingManagerGpcTest,
+    PointerDrawingManagerGpcTest_SetMouseIconNoGpc_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    auto &info = CursorDrawingInformation::GetInstance();
+    EXPECT_CALL(*WIN_MGR_MOCK, CheckWindowIdPermissionByPid).WillRepeatedly(Return(RET_OK));
+    auto source = CreateGpcPixelMap(SA_ICON_SIZE, SA_ICON_SIZE);
+    ASSERT_NE(source, nullptr);
+    Media::PixelMap* saIcon = new Media::PixelMap(*source);
+    ASSERT_NE(saIcon, nullptr);
+    CursorPixelMap curPixelMap;
+    curPixelMap.pixelMap = saIcon;
+    int32_t ret = info.SetMouseIcon(TEST_USER_ID, GPC_TEST_PID, TEST_WINDOW_ID, curPixelMap);
+    EXPECT_NE(ret, RET_ERR);
+    EXPECT_EQ(info.GetUserIconPixelMap()->GetWidth(), SA_ICON_SIZE);
 }
 } // namespace MMI
 } // namespace OHOS

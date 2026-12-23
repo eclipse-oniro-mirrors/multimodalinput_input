@@ -210,6 +210,18 @@ public:
     void ClearGlobalPriorityCursorInfo();
     void ReapplyGlobalPriorityCursorIfActive();
     bool SaveHotSpotToBackupIfGpcActive(int32_t hotSpotX, int32_t hotSpotY);
+    bool IsGlobalPriorityCursorActive() const
+    {
+        return globalPriorityActive_;
+    }
+    int32_t GetGlobalPriorityFocusX() const
+    {
+        return globalPriorityFocusX_;
+    }
+    int32_t GetGlobalPriorityFocusY() const
+    {
+        return globalPriorityFocusY_;
+    }
     int32_t GetCustomCursorWidth() { return customCursorWidth_; }
     int32_t GetCustomCursorHeight() { return customCursorHeight_; }
     int32_t GetCustomCursorFocusX() { return customCursorFocusX_; }

@@ -269,6 +269,8 @@ private:
     bool SetCursorLocation(int32_t physicalX, int32_t physicalY);
     std::shared_ptr<OHOS::Media::PixelMap> GetUserIconCopy(bool needUpdateCanvasProperty = true);
     void ScaleUserIconBySystem(std::shared_ptr<OHOS::Media::PixelMap>& pixelMapPtr);
+    void ScaleGlobalPriorityCursorBySystem(std::shared_ptr<OHOS::Media::PixelMap>& pixelMapPtr);
+    void ScaleIconBySystem(std::shared_ptr<OHOS::Media::PixelMap>& pixelMapPtr, int32_t focusX, int32_t focusY);
     void ExpandCanvasForCustomCursor();
     int32_t DrawNewDpiPointer() override;
     bool SetDynamicHardWareCursorLocation(int32_t physicalX, int32_t physicalY, MOUSE_ICON mouseStyle);
