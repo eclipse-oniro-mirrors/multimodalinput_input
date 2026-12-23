@@ -3243,7 +3243,7 @@ Input_Result OH_Input_GetPointerLocation(int32_t *displayId, double *displayX, d
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("OH_Input_GetPointerLocation return 804 in emulator mode");
-    return static_cast<Input_Result>(804);
+    return static_cast<Input_Result>(OHOS::MMI::EMULATOR_NOT_SUPPORTED);
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.OH_Input_GetPointerLocation.Call", true);
     CHKPR(displayId, INPUT_PARAMETER_ERROR);
@@ -4075,7 +4075,7 @@ Input_Result OH_Input_SetPointerVisible(bool visible)
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("OH_Input_SetPointerVisible return 804 in emulator mode");
-    return static_cast<Input_Result>(804);
+    return static_cast<Input_Result>(OHOS::MMI::EMULATOR_NOT_SUPPORTED);
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.OH_Input_SetPointerVisible.Call", true);
     int32_t ret = OHOS::MMI::InputManager::GetInstance()->SetPointerVisible(visible);
@@ -4091,7 +4091,7 @@ Input_Result OH_Input_GetPointerStyle(int32_t windowId, int32_t *pointerStyle)
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("OH_Input_GetPointerStyle return 804 in emulator mode");
-    return static_cast<Input_Result>(804);
+    return static_cast<Input_Result>(OHOS::MMI::EMULATOR_NOT_SUPPORTED);
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.OH_Input_GetPointerStyle.Call", true);
     CHKPR(pointerStyle, INPUT_PARAMETER_ERROR);
@@ -4114,7 +4114,7 @@ Input_Result OH_Input_SetPointerStyle(int32_t windowId, int32_t pointerStyle)
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("OH_Input_SetPointerStyle return 804 in emulator mode");
-    return static_cast<Input_Result>(804);
+    return static_cast<Input_Result>(OHOS::MMI::EMULATOR_NOT_SUPPORTED);
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.OH_Input_SetPointerStyle.Call", true);
     if (windowId < 0) {
@@ -4275,7 +4275,7 @@ Input_Result OH_Input_SetCustomCursor(int32_t windowId, Input_CustomCursor* cust
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("OH_Input_SetCustomCursor return 804 in emulator mode");
-    return static_cast<Input_Result>(804);
+    return static_cast<Input_Result>(OHOS::MMI::EMULATOR_NOT_SUPPORTED);
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.OH_Input_SetCustomCursor.Call", true);
     CHKPR(customCursor, INPUT_PARAMETER_ERROR);
@@ -4401,7 +4401,7 @@ Input_Result OH_Input_GetCursorInfo(Input_CursorInfo* cursorInfo, OH_PixelmapNat
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("OH_Input_GetCursorInfo return 804 in emulator mode");
-    return static_cast<Input_Result>(804);
+    return static_cast<Input_Result>(OHOS::MMI::EMULATOR_NOT_SUPPORTED);
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.OH_Input_GetCursorInfo.Call", true);
     CHKPR(cursorInfo, INPUT_PARAMETER_ERROR);

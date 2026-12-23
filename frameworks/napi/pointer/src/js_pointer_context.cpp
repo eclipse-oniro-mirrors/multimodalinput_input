@@ -16,6 +16,7 @@
 #include "js_pointer_context.h"
 #include "pixel_map_napi.h"
 #include "mmi_api_metrics_histograms.h"
+#include "error_multimodal.h"
 
 #undef MMI_LOG_TAG
 #define MMI_LOG_TAG "JsPointerContext"
@@ -152,7 +153,7 @@ napi_value JsPointerContext::SetPointerVisible(napi_env env, napi_callback_info 
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("setPointerVisible return 804 in emulator mode");
-    THROWERR_CUSTOM(env, 804, "Not supported on the emulator.");
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return nullptr;
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.setPointerVisible.Call", true);
@@ -195,7 +196,7 @@ napi_value JsPointerContext::SetPointerVisibleSync(napi_env env, napi_callback_i
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("setPointerVisibleSync return 804 in emulator mode");
-    THROWERR_CUSTOM(env, 804, "Not supported on the emulator.");
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return nullptr;
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.setPointerVisibleSync.Call", true);
@@ -229,7 +230,7 @@ napi_value JsPointerContext::IsPointerVisible(napi_env env, napi_callback_info i
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("isPointerVisible return 804 in emulator mode");
-    THROWERR_CUSTOM(env, 804, "Not supported on the emulator.");
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return nullptr;
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.isPointerVisible.Call", true);
@@ -259,7 +260,7 @@ napi_value JsPointerContext::IsPointerVisibleSync(napi_env env, napi_callback_in
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("isPointerVisibleSync return 804 in emulator mode");
-    THROWERR_CUSTOM(env, 804, "Not supported on the emulator.");
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return nullptr;
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.isPointerVisibleSync.Call", true);
@@ -599,7 +600,7 @@ napi_value JsPointerContext::SetCustomCursor(napi_env env, napi_callback_info in
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("setCustomCursor return 804 in emulator mode");
-    THROWERR_CUSTOM(env, 804, "Not supported on the emulator.");
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return nullptr;
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.setCustomCursor.Call", true);
@@ -664,7 +665,7 @@ napi_value JsPointerContext::SetCustomCursorSync(napi_env env, napi_callback_inf
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("setCustomCursorSync return 804 in emulator mode");
-    THROWERR_CUSTOM(env, 804, "Not supported on the emulator.");
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return nullptr;
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.setCustomCursorSync.Call", true);
@@ -904,7 +905,7 @@ napi_value JsPointerContext::SetPointerStyle(napi_env env, napi_callback_info in
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("setPointerStyle return 804 in emulator mode");
-    THROWERR_CUSTOM(env, 804, "Not supported on the emulator.");
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return nullptr;
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.setPointerStyle.Call", true);
@@ -966,7 +967,7 @@ napi_value JsPointerContext::SetPointerStyleSync(napi_env env, napi_callback_inf
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("setPointerStyleSync return 804 in emulator mode");
-    THROWERR_CUSTOM(env, 804, "Not supported on the emulator.");
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return nullptr;
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.setPointerStyleSync.Call", true);
@@ -1019,7 +1020,7 @@ napi_value JsPointerContext::GetPointerStyle(napi_env env, napi_callback_info in
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("getPointerStyle return 804 in emulator mode");
-    THROWERR_CUSTOM(env, 804, "Not supported on the emulator.");
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return nullptr;
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.getPointerStyle.Call", true);
@@ -1067,7 +1068,7 @@ napi_value JsPointerContext::GetPointerStyleSync(napi_env env, napi_callback_inf
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
     MMI_HILOGI("getPointerStyleSync return 804 in emulator mode");
-    THROWERR_CUSTOM(env, 804, "Not supported on the emulator.");
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return nullptr;
 #endif
     MMI_HISTOGRAM_BOOLEAN("InputKit.pointer.getPointerStyleSync.Call", true);
