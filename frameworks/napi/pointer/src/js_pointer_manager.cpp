@@ -17,6 +17,7 @@
 
 #include "pixel_map.h"
 #include "mmi_api_metrics_histograms.h"
+#include "error_multimodal.h"
 
 #undef MMI_LOG_TAG
 #define MMI_LOG_TAG "JsPointerManager"
@@ -157,6 +158,12 @@ void AsyncCallbackWork(sptr<AsyncContext> asyncContext)
 napi_value JsPointerManager::SetPointerVisible(napi_env env, bool visible, napi_value handle)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("setPointerVisible is not supported on emulator");
+    MMI_HISTOGRAM_ERROR("InputKit.pointer.setPointerVisible.Error", EMULATOR_NOT_SUPPORTED);
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
+    return nullptr;
+#endif
     sptr<AsyncContext> asyncContext = new (std::nothrow) AsyncContext(env);
     CHKPP(asyncContext);
 
@@ -178,6 +185,12 @@ napi_value JsPointerManager::SetPointerVisible(napi_env env, bool visible, napi_
 napi_value JsPointerManager::SetPointerVisibleSync(napi_env env, bool visible)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("setPointerVisibleSync is not supported on emulator");
+    MMI_HISTOGRAM_ERROR("InputKit.pointer.setPointerVisibleSync.Error", EMULATOR_NOT_SUPPORTED);
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
+    return nullptr;
+#endif
     auto errorCode = InputManager::GetInstance()->SetPointerVisible(visible);
     MMI_HISTOGRAM_ERROR("InputKit.pointer.setPointerVisibleSync.Error", errorCode);
     napi_value result = nullptr;
@@ -191,6 +204,12 @@ napi_value JsPointerManager::SetPointerVisibleSync(napi_env env, bool visible)
 napi_value JsPointerManager::IsPointerVisible(napi_env env, napi_value handle)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("isPointerVisible is not supported on emulator");
+    MMI_HISTOGRAM_ERROR("InputKit.pointer.isPointerVisible.Error", EMULATOR_NOT_SUPPORTED);
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
+    return nullptr;
+#endif
     sptr<AsyncContext> asyncContext = new (std::nothrow) AsyncContext(env);
     CHKPP(asyncContext);
 
@@ -212,6 +231,12 @@ napi_value JsPointerManager::IsPointerVisible(napi_env env, napi_value handle)
 napi_value JsPointerManager::IsPointerVisibleSync(napi_env env)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("isPointerVisibleSync is not supported on emulator");
+    MMI_HISTOGRAM_ERROR("InputKit.pointer.isPointerVisibleSync.Error", EMULATOR_NOT_SUPPORTED);
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
+    return nullptr;
+#endif
     bool visible = InputManager::GetInstance()->IsPointerVisible();
     napi_value result = nullptr;
     if ((napi_get_boolean(env, visible, &result)) != napi_ok) {
@@ -467,6 +492,12 @@ napi_value JsPointerManager::SetPointerLocation(napi_env env, int32_t x, int32_t
 napi_value JsPointerManager::SetCustomCursor(napi_env env, int32_t windowId, void* pixelMap, CursorFocus focus)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("setCustomCursor is not supported on emulator");
+    MMI_HISTOGRAM_ERROR("InputKit.pointer.setCustomCursor.Error", EMULATOR_NOT_SUPPORTED);
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
+    return nullptr;
+#endif
     sptr<AsyncContext> asyncContext = new (std::nothrow) AsyncContext(env);
     CHKPP(asyncContext);
     asyncContext->errorCode = InputManager::GetInstance()->SetCustomCursor(windowId, pixelMap, focus.x, focus.y);
@@ -486,6 +517,12 @@ napi_value JsPointerManager::SetCustomCursor(napi_env env, int32_t windowId, voi
 napi_value JsPointerManager::SetCustomCursorSync(napi_env env, int32_t windowId, void* pixelMap, CursorFocus focus)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("setCustomCursorSync is not supported on emulator");
+    MMI_HISTOGRAM_ERROR("InputKit.pointer.setCustomCursorSync.Error", EMULATOR_NOT_SUPPORTED);
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
+    return nullptr;
+#endif
     auto errorCode = InputManager::GetInstance()->SetCustomCursor(windowId, pixelMap, focus.x, focus.y);
     MMI_HISTOGRAM_ERROR("InputKit.pointer.setCustomCursorSync.Error", errorCode);
     napi_value result = nullptr;
@@ -593,6 +630,12 @@ napi_value JsPointerManager::GetPointerSizeSync(napi_env env)
 napi_value JsPointerManager::SetPointerStyle(napi_env env, int32_t windowid, int32_t pointerStyle, napi_value handle)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("setPointerStyle is not supported on emulator");
+    MMI_HISTOGRAM_ERROR("InputKit.pointer.setPointerStyle.Error", EMULATOR_NOT_SUPPORTED);
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
+    return nullptr;
+#endif
     sptr<AsyncContext> asyncContext = new (std::nothrow) AsyncContext(env);
     CHKPP(asyncContext);
     PointerStyle style;
@@ -621,6 +664,12 @@ napi_value JsPointerManager::SetPointerStyle(napi_env env, int32_t windowid, int
 napi_value JsPointerManager::SetPointerStyleSync(napi_env env, int32_t windowid, int32_t pointerStyle)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("setPointerStyleSync is not supported on emulator");
+    MMI_HISTOGRAM_ERROR("InputKit.pointer.setPointerStyleSync.Error", EMULATOR_NOT_SUPPORTED);
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
+    return nullptr;
+#endif
     sptr<AsyncContext> asyncContext = new (std::nothrow) AsyncContext(env);
     CHKPP(asyncContext);
     PointerStyle style;
@@ -644,6 +693,12 @@ napi_value JsPointerManager::SetPointerStyleSync(napi_env env, int32_t windowid,
 napi_value JsPointerManager::GetPointerStyle(napi_env env, int32_t windowid, napi_value handle)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("getPointerStyle is not supported on emulator");
+    MMI_HISTOGRAM_ERROR("InputKit.pointer.getPointerStyle.Error", EMULATOR_NOT_SUPPORTED);
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
+    return nullptr;
+#endif
     sptr<AsyncContext> asyncContext = new (std::nothrow) AsyncContext(env);
     CHKPP(asyncContext);
     PointerStyle pointerStyle;
@@ -670,6 +725,12 @@ napi_value JsPointerManager::GetPointerStyle(napi_env env, int32_t windowid, nap
 napi_value JsPointerManager::GetPointerStyleSync(napi_env env, int32_t windowid)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("getPointerStyleSync is not supported on emulator");
+    MMI_HISTOGRAM_ERROR("InputKit.pointer.getPointerStyleSync.Error", EMULATOR_NOT_SUPPORTED);
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
+    return nullptr;
+#endif
     sptr<AsyncContext> asyncContext = new (std::nothrow) AsyncContext(env);
     CHKPP(asyncContext);
     PointerStyle pointerStyle;
@@ -1299,6 +1360,12 @@ napi_value JsPointerManager::SetCustomCursor(napi_env env, int32_t windowId, Cus
     CursorOptions options)
 {
     CALL_DEBUG_ENTER;
+#ifdef OHOS_BUILD_EMULATOR
+    MMI_HILOGI("setCustomCursor is not supported on emulator");
+    MMI_HISTOGRAM_ERROR("InputKit.pointer.setCustomCursor.Error", EMULATOR_NOT_SUPPORTED);
+    THROWERR_CUSTOM(env, EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
+    return nullptr;
+#endif
     sptr<CustomCursorAsyncContext> asyncContext = new (std::nothrow) CustomCursorAsyncContext(env);
     CHKPP(asyncContext);
     asyncContext->windowId = windowId;
