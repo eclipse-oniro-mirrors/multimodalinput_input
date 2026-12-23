@@ -798,6 +798,7 @@ int32_t InputPluginManager::EnablePluginById(int32_t uid, const std::string &uui
                 uuid.c_str());
             return settle(PARAM_INPUT_INVALID);
         }
+        MMI_HILOGI("Plugin %{private}s already enabled (idempotent)", uuid.c_str());
         return settle(RET_OK); // already loaded by Init — idempotent
     }
     if (config->uid_ != uid) {
@@ -806,6 +807,7 @@ int32_t InputPluginManager::EnablePluginById(int32_t uid, const std::string &uui
     }
     // Loaded = Enabled, idempotent for both channels.
     if (FindLoadedPlugin(uuid) != nullptr) {
+        MMI_HILOGI("Plugin %{private}s already enabled (idempotent)", uuid.c_str());
         return settle(RET_OK);
     }
     if (inFlightPlugins_.find(uuid) != inFlightPlugins_.end()) {
@@ -931,7 +933,13 @@ int32_t InputPluginManager::SendPluginMessage(int32_t uid, const std::string &uu
         MMI_HILOGE("Rebuild message parcel failed");
         return ERR_SERVICE_EXCEPTION;
     }
-    return plugin->DeliverMessage(data);
+    int32_t ret = plugin->DeliverMessage(data);
+    if (ret == RET_OK) {
+        // Dispatched = delivered; OnMessage's return is the plugin's own protocol detail.
+        MMI_HILOGI("Plugin %{private}s message delivered, size:%{public}zu",
+            uuid.c_str(), msgData.raw.size());
+    }
+    return ret;
 }
 
 int32_t InputPluginManager::UnloadDynamicPlugin(int32_t uid, const std::string &uuid)
@@ -1189,7 +1197,7 @@ int32_t InputPlugin::DeliverMessage(MessageParcel &data)
 {
     // Main-thread entry; dispatch invoked = success (the plugin's return is its own protocol detail).
     if (plugin_ == nullptr) {
-        MMI_HILOGD("Plugin %{public}s has no plugin object", name_.c_str());
+        MMI_HILOGE("Plugin %{public}s has no plugin object", name_.c_str());
         return ERR_SERVICE_EXCEPTION;
     }
     int32_t ret = plugin_->OnMessage(data);
