@@ -25,6 +25,7 @@
 #include "event_log_helper.h"
 #include "input_manager.h"
 #include "input_manager_impl.h"
+#include "util_napi_error_codes.h"
 #include "key_event_hook_handler.h"
 #include "mmi_api_metrics_histograms.h"
 #include "oh_input_device_listener.h"

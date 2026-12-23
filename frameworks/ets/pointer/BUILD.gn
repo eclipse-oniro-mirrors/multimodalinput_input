@@ -23,6 +23,7 @@ config("pointer_config") {
   include_dirs = [
     "${mmi_path}/frameworks/ets/common/include",
     "${mmi_path}/util/common/include",
+    "${mmi_path}/util/napi/include",
     "${mmi_path}/tools/event_inject/include",
     "${mmi_path}/interfaces/native/innerkits/proxy/include",
     "${mmi_path}/frameworks/ets/pointer/include"

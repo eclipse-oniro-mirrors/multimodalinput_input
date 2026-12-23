@@ -17,7 +17,6 @@
 
 #include "pixel_map.h"
 #include "mmi_api_metrics_histograms.h"
-#include "error_multimodal.h"
 
 #undef MMI_LOG_TAG
 #define MMI_LOG_TAG "JsPointerManager"
