@@ -25,9 +25,9 @@ inline constexpr int32_t ERROR_UNSUPPORT { -2 };
 inline constexpr int32_t ARGV_VALID { 2 };
 inline constexpr int32_t ERROR_NO_PERMISSION { -201 };
 // Plugin lifecycle & message channel error codes (new plugin proxy API).
-inline constexpr int32_t ERR_PLUGIN_STATE_INVALID { -100 };
-inline constexpr int32_t ERR_PLUGIN_MESSAGE_SEND_FAILED { -101 };
-inline constexpr int32_t ERR_PLUGIN_OPERATION_TIMEOUT { -102 };
+inline constexpr int32_t ERR_PLUGIN_UNSUPPORTED { -100 };
+inline constexpr int32_t ERR_PLUGIN_IN_PROGRESS { -101 };
+inline constexpr int32_t ERR_PLUGIN_LOAD_FAILED { -102 };
 inline constexpr int32_t ERROR_GLOBAL_PRIORITY_CURSOR_NOT_SETTER { 26500002 };
 inline constexpr int32_t ERROR_KEYBOARD_NO_PERMISSION { 201 };
 inline constexpr int32_t ERROR_INJECT_NO_PERMISSION { 201 };

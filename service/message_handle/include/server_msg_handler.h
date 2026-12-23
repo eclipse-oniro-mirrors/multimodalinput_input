@@ -27,8 +27,8 @@
 #include "long_press_event.h"
 #include "mouse_event_interface.h"
 #include "msg_handler.h"
-#include "pac_map.h"
 #include "pixel_map.h"
+#include "plugin_msg.h"
 #ifdef OHOS_BUILD_ENABLE_SECURITY_COMPONENT
 #include "sec_comp_enhance_kit.h"
 #endif // OHOS_BUILD_ENABLE_SECURITY_COMPONENT
@@ -159,8 +159,7 @@ public:
     int32_t EnablePluginById(int32_t uid, const std::string &uuid,
         const std::shared_ptr<std::promise<int32_t>> &result);
     int32_t DisablePluginById(int32_t uid, const std::string &uuid);
-    int32_t SendPluginMessage(int32_t uid, const std::string &uuid, const OHOS::AppExecFwk::PacMap &msgData,
-        const sptr<IRemoteObject> &msgReply);
+    int32_t SendPluginMessage(int32_t uid, const std::string &uuid, const PluginMsgParcel &msgData);
     bool IsApplicationType(int32_t pid);
 
 protected:

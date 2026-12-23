@@ -2038,15 +2038,15 @@ int32_t ServerMsgHandler::DisablePluginById(int32_t uid, const std::string &uuid
 }
 
 int32_t ServerMsgHandler::SendPluginMessage(int32_t uid, const std::string &uuid,
-    const OHOS::AppExecFwk::PacMap &msgData, const sptr<IRemoteObject> &msgReply)
+    const PluginMsgParcel &msgData)
 {
     CALL_DEBUG_ENTER;
     auto pluginMgr = InputPluginManager::GetInstance();
     if (pluginMgr == nullptr) {
         MMI_HILOGE("No input plugin manager");
-        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+        return ERR_SERVICE_EXCEPTION;
     }
-    return pluginMgr->SendPluginMessage(uid, uuid, msgData, msgReply);
+    return pluginMgr->SendPluginMessage(uid, uuid, msgData);
 }
 
 bool ServerMsgHandler::IsApplicationType(int32_t pid)

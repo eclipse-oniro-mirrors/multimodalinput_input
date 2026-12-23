@@ -18,7 +18,6 @@
 
 #include <string>
 
-#include "iremote_stub.h"
 #include "message_parcel.h"
 #include "plugin_lifecycle.h"
 
@@ -38,31 +37,12 @@ public:
     const std::string& GetId() const override;
     IPlugin::EnablePolicy GetEnablePolicy() const override;
     int32_t Enable() override;
-    int32_t SendMessage(PacMap data, const sptr<IRemoteObject> &reply = nullptr) override;
+    int32_t SendMessage(MessageParcel& data) override;
     int32_t Disable() override;
 
 private:
     std::string id_;
     IPlugin::EnablePolicy cachedPolicy_;
-};
-
-/**
- * @brief Binder stub wrapping a local IMessageHandler as an IMessageBroker.
- *
- * Created via MakeMessageStub; passed in the reply slot of IPlugin::SendMessage.
- * The IMessageBroker wire interface lives in plugin_lifecycle.h (shared with
- * the server-side forward path).
- */
-class MessageHandlerStub : public IRemoteStub<IMessageBroker> {
-public:
-    explicit MessageHandlerStub(const std::shared_ptr<IMessageHandler> &handler);
-    ~MessageHandlerStub() override = default;
-
-    int32_t OnRemoteRequest(uint32_t code, MessageParcel &data, MessageParcel &reply,
-        MessageOption &option) override;
-
-private:
-    std::weak_ptr<IMessageHandler> handler_;
 };
 } // namespace MMI
 } // namespace OHOS

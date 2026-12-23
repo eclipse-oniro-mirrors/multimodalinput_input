@@ -239,7 +239,7 @@ public:
     void AddServiceWatcher(std::shared_ptr<IInputServiceWatcher> watcher);
     void RemoveServiceWatcher(std::shared_ptr<IInputServiceWatcher> watcher);
 
-    int32_t GetPlugin(const std::string &uuid, std::unique_ptr<IPlugin> &pluginProxy);
+    int32_t GetPlugin(const std::string &id, std::unique_ptr<IPlugin> &pluginProxy);
 
     int32_t MarkProcessed(int32_t eventId, int64_t actionTime);
 

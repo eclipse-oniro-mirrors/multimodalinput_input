@@ -22,6 +22,7 @@
 #include "error_multimodal.h"
 #include "mmi_log.h"
 #include "multimodal_input_connect_manager.h"
+#include "plugin_msg.h"
 #include "plugin_recovery_manager.h"
 
 namespace OHOS {
@@ -62,14 +63,20 @@ int32_t PluginProxy::Enable()
     return TranslateConnectError(ret);
 }
 
-int32_t PluginProxy::SendMessage(PacMap data, const sptr<IRemoteObject> &reply)
+int32_t PluginProxy::SendMessage(MessageParcel& data)
 {
-    int32_t ret;
-    if (reply != nullptr) {
-        ret = MULTIMODAL_INPUT_CONNECT_MGR->SendPluginMessageWithReply(id_, data, reply);
-    } else {
-        ret = MULTIMODAL_INPUT_CONNECT_MGR->SendPluginMessage(id_, data);
+    // Opaque carrier: copy the parcel's raw bytes; the server rebuilds the stream.
+    PluginMsgParcel msg;
+    size_t size = data.GetDataSize();
+    if (size > 0) {
+        const uint8_t *raw = reinterpret_cast<const uint8_t *>(data.GetData());
+        if (raw == nullptr) {
+            MMI_HILOGE("Get parcel raw data failed");
+            return ERR_SERVICE_EXCEPTION;
+        }
+        msg.raw.assign(raw, raw + size);
     }
+    int32_t ret = MULTIMODAL_INPUT_CONNECT_MGR->SendPluginMessage(id_, msg);
     return TranslateConnectError(ret);
 }
 
@@ -80,41 +87,6 @@ int32_t PluginProxy::Disable()
         PluginRecoveryManager::Untrack(id_);
     }
     return TranslateConnectError(ret);
-}
-
-MessageHandlerStub::MessageHandlerStub(const std::shared_ptr<IMessageHandler> &handler)
-    : handler_(handler)
-{}
-
-int32_t MessageHandlerStub::OnRemoteRequest(uint32_t code, MessageParcel &data, MessageParcel &reply,
-    MessageOption &option)
-{
-    if (code != IMessageBroker::MESSAGE_TRANSACT_CODE) {
-        MMI_HILOGE("Invalid message transact code:%{public}u", code);
-        return ERR_INVALID_VALUE;
-    }
-    std::shared_ptr<IMessageHandler> handler = handler_.lock();
-    if (handler == nullptr) {
-        MMI_HILOGE("Message handler expired");
-        return ERR_INVALID_VALUE;
-    }
-    std::unique_ptr<PacMap> msgData(data.ReadParcelable<PacMap>());
-    if (msgData == nullptr) {
-        MMI_HILOGE("Read message data failed");
-        return ERR_INVALID_VALUE;
-    }
-    // oneway dumb-pipe: the return value is not observable by the caller.
-    return handler->OnMessage(*msgData);
-}
-
-sptr<IRemoteObject> MakeMessageStub(const std::shared_ptr<IMessageHandler>& handler)
-{
-    if (handler == nullptr) {
-        MMI_HILOGE("MakeMessageStub got null handler");
-        return nullptr;
-    }
-    sptr<MessageHandlerStub> stub = new MessageHandlerStub(handler);
-    return stub;
 }
 } // namespace MMI
 } // namespace OHOS

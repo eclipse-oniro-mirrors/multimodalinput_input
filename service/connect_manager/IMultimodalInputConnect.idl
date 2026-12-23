@@ -32,7 +32,7 @@ sequenceable window_info..OHOS.MMI.DisplayBindInfo;
 sequenceable window_info..OHOS.MMI.UIExtensionInfo;
 sequenceable pointer_style..OHOS.MMI.PointerStyle;
 sequenceable key_option..OHOS.MMI.KeyMonitorOption;
-sequenceable pac_map..OHOS.AppExecFwk.PacMap;
+sequenceable plugin_msg..OHOS.MMI.PluginMsgParcel;
 
 interface OHOS.MMI.IAncoChannel;
 interface OHOS.MMI.IEventFilter;
@@ -218,6 +218,5 @@ interface OHOS.MMI.IMultimodalInputConnect {
     void GetPluginPolicies([in] String uuid, [out] int enablePolicy);
     void EnablePluginById([in] String uuid);
     void DisablePluginById([in] String uuid);
-    void SendPluginMessage([in] String uuid, [in] PacMap msgData);
-    void SendPluginMessageWithReply([in] String uuid, [in] PacMap msgData, [in] IRemoteObject msgReply);
+    void SendPluginMessage([in] String uuid, [in] PluginMsgParcel msgData);
 }

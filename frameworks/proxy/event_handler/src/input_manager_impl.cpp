@@ -2990,26 +2990,26 @@ void InputManagerImpl::RemoveServiceWatcher(std::shared_ptr<IInputServiceWatcher
     MULTIMODAL_INPUT_CONNECT_MGR->RemoveServiceWatcher(watcher);
 }
 
-int32_t InputManagerImpl::GetPlugin(const std::string &uuid, std::unique_ptr<IPlugin> &pluginProxy)
+int32_t InputManagerImpl::GetPlugin(const std::string &id, std::unique_ptr<IPlugin> &pluginProxy)
 {
     CALL_DEBUG_ENTER;
-    if (uuid.empty()) {
-        MMI_HILOGE("Plugin uuid is empty");
+    if (id.empty()) {
+        MMI_HILOGE("Plugin id is empty");
         return PARAM_INPUT_INVALID;
     }
     int32_t enablePolicy = -1;
-    int32_t ret = MULTIMODAL_INPUT_CONNECT_MGR->GetPluginPolicies(uuid, enablePolicy);
+    int32_t ret = MULTIMODAL_INPUT_CONNECT_MGR->GetPluginPolicies(id, enablePolicy);
     if (ret == INVALID_HANDLER_ID) {
         // No service connection: map the connect-manager sentinel to the
         // standard service-exception code for the public API surface.
         ret = ERR_SERVICE_EXCEPTION;
     }
     if (ret != RET_OK) {
-        MMI_HILOGE("GetPluginPolicies failed, uuid:%{private}s, ret:%{public}d", uuid.c_str(), ret);
+        MMI_HILOGE("GetPluginPolicies failed, id:%{private}s, ret:%{public}d", id.c_str(), ret);
         return ret;
     }
     auto policy = static_cast<IPlugin::EnablePolicy>(enablePolicy);
-    pluginProxy = std::make_unique<PluginProxy>(uuid, policy);
+    pluginProxy = std::make_unique<PluginProxy>(id, policy);
     return RET_OK;
 }
 

@@ -20,6 +20,7 @@
 
 #include "error_multimodal.h"
 #include "key_event.h"
+#include "message_parcel.h"
 #include "pointer_event.h"
 #include "axis_event.h"
 #include "input_device.h"
@@ -32,9 +33,6 @@
 namespace OHOS {
 namespace EventFwk {
 class CommonEventData;
-}
-namespace AppExecFwk {
-class PacMap;
 }
 namespace MMI {
 
@@ -145,6 +143,11 @@ struct IInputPlugin {
     virtual void HandleMonitorStatus(bool monitorStatus, const std::string &monitorType) const = 0;
     virtual bool HandleShortcutKey(const IShortcutKey &shortcutKey) { return false; }
     virtual bool HandleSequenceKeys(const std::vector<ISequenceKey> &sequenceKeys) { return false; }
+    // Business message receive entry: custom-protocol parcel, opaque to the framework; default accepts and ignores.
+    virtual int32_t OnMessage(MessageParcel &data) const
+    {
+        return RET_OK;
+    }
 };
 
 struct PluginDisplayInfo {
@@ -216,36 +219,6 @@ struct IPluginContext {
     virtual int32_t EnableInputDeviceForPlugin(int32_t deviceId) = 0;
     virtual int32_t DisableInputDeviceForPlugin(int32_t deviceId) = 0;
     virtual double ConvertVPToPX(double vp) const = 0;
-    // Plugin message communication (appended at end for ABI compatibility)
-    // PacMap forward-declared to avoid ability_base dependency in this core header.
-
-    /**
-     * @brief Register the plugin-side message callback (main thread, on
-     *        message arrival); register inside InitPlugin.
-     * @param callback Invoked with (data, reply); reply may be null (one-way).
-     * @return 0 on success; PARAM_INPUT_INVALID on null callback.
-     * @since 26.1.0
-     */
-    using PluginMessageCallback =
-        std::function<void(const AppExecFwk::PacMap& data, const sptr<IRemoteObject>& reply)>;
-    virtual int32_t RegisterMessageCallback(const PluginMessageCallback &callback)
-    {
-        return ERR_PLUGIN_MESSAGE_SEND_FAILED; // -101
-    }
-
-    /**
-     * @brief Send a message from the plugin to the business side via the
-     * framework (oneway forwarding, dumb pipe). The target is the binder
-     * reference received in the message callback (or any business-side stub).
-     * @param target Business-side binder reference (OnMessage wire convention).
-     * @param data PacMap message body.
-     * @return 0 on submission; ERR_PLUGIN_MESSAGE_SEND_FAILED on failure.
-     * @since 26.1.0
-     */
-    virtual int32_t SendPluginMessage(const sptr<IRemoteObject> &target, const AppExecFwk::PacMap& data)
-    {
-        return ERR_PLUGIN_MESSAGE_SEND_FAILED; // -101
-    }
 
     /**
      * @brief Query the WMS-assigned window type by window id and display

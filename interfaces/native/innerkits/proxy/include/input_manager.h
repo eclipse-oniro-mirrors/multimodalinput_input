@@ -1058,7 +1058,7 @@ public:
      *         ERROR_NO_PERMISSION if uid check fails.
      * @since 26.1.0
      */
-    int32_t GetPlugin(const std::string& uuid, std::unique_ptr<IPlugin>& pluginProxy);
+    int32_t GetPlugin(const std::string& id, std::unique_ptr<IPlugin>& pluginProxy);
 
     /**
      * @brief Set the switch of touchpad rotate.

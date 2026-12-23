@@ -536,7 +536,6 @@ ohos_shared_library("libmmi-server") {
   }
 
   external_deps = [
-    "ability_base:want",
     "cJSON:cjson",
     "c_utils:utils",
   ]
@@ -2592,6 +2591,7 @@ ohos_unittest("AccountManagerTest") {
 
   external_deps = [
     "ability_runtime:wantagent_innerkits",
+    "libinput:libinput-third-mmi",
     "cJSON:cjson",
     "c_utils:utils",
     "common_event_service:cesfwk_innerkits",
@@ -2970,7 +2970,6 @@ ohos_unittest("ModuleLoaderTest") {
 
   external_deps = [
     "ability_base:configuration",
-    "ability_base:want",
     "ability_runtime:app_manager",
     "access_token:libaccesstoken_sdk",
     "cJSON:cjson",
@@ -3025,8 +3024,8 @@ ohos_unittest("PluginFrameworkTest") {
   ]
 
   external_deps = [
-    "ability_base:want",
     "cJSON:cjson",
+    "libinput:libinput-third-mmi",
     "c_utils:utils",
     "googletest:gtest_main",
     "googletest:gmock_main",
@@ -3483,6 +3482,7 @@ ohos_unittest("InterceptorTest") {
     "hilog:libhilog",
     "init:libbegetutil",
     "ipc:ipc_core",
+    "libinput:libinput-third-mmi",
   ]
 }
 

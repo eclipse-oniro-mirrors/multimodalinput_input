@@ -24,6 +24,7 @@
 #include <set>
 #include <vector>
 #include "plugin_lifecycle.h"
+#include "plugin_msg.h"
 #include "plugin_stage.h"
 #include "timer_manager.h"
 #include "uds_server.h"
@@ -122,11 +123,8 @@ public:
     int32_t EnableInputDeviceForPlugin(int32_t deviceId) override;
     int32_t DisableInputDeviceForPlugin(int32_t deviceId) override;
     double ConvertVPToPX(double vp) const override;
-    // Plugin message channel (dumb pipe): receive via callback, oneway-forward replies.
-    int32_t RegisterMessageCallback(const IPluginContext::PluginMessageCallback &callback) override;
-    int32_t SendPluginMessage(const sptr<IRemoteObject> &target, const AppExecFwk::PacMap &data) override;
-    // Framework-internal delivery entry (main thread; not part of IPluginContext).
-    int32_t DeliverMessage(const AppExecFwk::PacMap &data, const sptr<IRemoteObject> &reply);
+    // Framework-internal delivery entry (main thread): forwards the parcel to the plugin's OnMessage.
+    int32_t DeliverMessage(MessageParcel &data);
     int32_t GetWindowTypeById(int32_t windowId, int32_t displayId, int32_t &windowType) override;
 
     int32_t prio_ = 200;
@@ -134,7 +132,6 @@ public:
     UnintPlugin unintPlugin_ = nullptr;
     std::shared_ptr<IInputPlugin> plugin_;
     std::string name_;
-    IPluginContext::PluginMessageCallback messageCallback_ { nullptr };
     // Framework-held resource ids owned by this plugin; mutable: registration API is const.
     std::vector<int32_t> commonEventCallbackIds_;
     std::vector<int32_t> timerIds_;
@@ -215,8 +212,7 @@ public:
     int32_t EnablePluginById(int32_t uid, const std::string &uuid,
         const std::shared_ptr<std::promise<int32_t>> &result);
     int32_t DisablePluginById(int32_t uid, const std::string &uuid);
-    int32_t SendPluginMessage(int32_t uid, const std::string &uuid,
-        const AppExecFwk::PacMap &msgData, const sptr<IRemoteObject> &msgReply);
+    int32_t SendPluginMessage(int32_t uid, const std::string &uuid, const PluginMsgParcel &msgData);
     void EnableEdmPlugin();
     void DisableEdmPlugin();
 

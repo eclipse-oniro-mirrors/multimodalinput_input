@@ -61,30 +61,12 @@ HWTEST_F(PluginInterfaceTest, PluginInterfaceTest_PluginStateEnum_002, TestSize.
  */
 HWTEST_F(PluginInterfaceTest, PluginInterfaceTest_ErrorCodes_003, TestSize.Level1)
 {
-    EXPECT_NE(ERR_PLUGIN_STATE_INVALID, 0);
-    EXPECT_NE(ERR_PLUGIN_MESSAGE_SEND_FAILED, 0);
-    EXPECT_NE(ERR_PLUGIN_OPERATION_TIMEOUT, 0);
-    EXPECT_NE(ERR_PLUGIN_STATE_INVALID, ERR_PLUGIN_MESSAGE_SEND_FAILED);
-    EXPECT_NE(ERR_PLUGIN_MESSAGE_SEND_FAILED, ERR_PLUGIN_OPERATION_TIMEOUT);
-    EXPECT_NE(ERR_PLUGIN_STATE_INVALID, ERR_PLUGIN_OPERATION_TIMEOUT);
-}
-
-/**
- * @tc.name: PluginInterfaceTest_IMessageHandler_004
- * @tc.desc: IMessageHandler can be implemented and OnMessage called
- * @tc.type: FUNC
- */
-HWTEST_F(PluginInterfaceTest, PluginInterfaceTest_IMessageHandler_004, TestSize.Level1)
-{
-    struct TestHandler : public IMessageHandler {
-        int32_t OnMessage(PacMap data) override
-        {
-            return RET_OK;
-        }
-    };
-    TestHandler handler;
-    PacMap data;
-    EXPECT_EQ(handler.OnMessage(data), RET_OK);
+    EXPECT_NE(ERR_PLUGIN_UNSUPPORTED, 0);
+    EXPECT_NE(ERR_PLUGIN_IN_PROGRESS, 0);
+    EXPECT_NE(ERR_PLUGIN_LOAD_FAILED, 0);
+    EXPECT_NE(ERR_PLUGIN_UNSUPPORTED, ERR_PLUGIN_IN_PROGRESS);
+    EXPECT_NE(ERR_PLUGIN_UNSUPPORTED, ERR_PLUGIN_LOAD_FAILED);
+    EXPECT_NE(ERR_PLUGIN_IN_PROGRESS, ERR_PLUGIN_LOAD_FAILED);
 }
 
 /**
@@ -98,8 +80,7 @@ HWTEST_F(PluginInterfaceTest, PluginInterfaceTest_IPluginFiveMethods_005, TestSi
         const std::string& GetId() const override { return id_; }
         EnablePolicy GetEnablePolicy() const override { return EnablePolicy::AUTO; }
         int32_t Enable() override { return RET_OK; }
-        int32_t SendMessage(PacMap data,
-            const sptr<IRemoteObject>& reply = nullptr) override
+        int32_t SendMessage(MessageParcel& data) override
         {
             return RET_OK;
         }
@@ -110,22 +91,21 @@ HWTEST_F(PluginInterfaceTest, PluginInterfaceTest_IPluginFiveMethods_005, TestSi
     EXPECT_EQ(plugin.GetId(), "test-uuid");
     EXPECT_EQ(plugin.GetEnablePolicy(), IPlugin::EnablePolicy::AUTO);
     EXPECT_EQ(plugin.Enable(), RET_OK);
-    PacMap data;
+    MessageParcel data;
     EXPECT_EQ(plugin.SendMessage(data), RET_OK);
     EXPECT_EQ(plugin.Disable(), RET_OK);
 }
 
 /**
  * @tc.name: PluginInterfaceTest_IPluginContextAppend_006
- * @tc.desc: IPluginContext appended methods have default implementations returning error
+ * @tc.desc: IPluginContext appended GetWindowTypeById has the expected signature
  * @tc.type: FUNC
  */
 HWTEST_F(PluginInterfaceTest, PluginInterfaceTest_IPluginContextAppend_006, TestSize.Level1)
 {
-    // The appended methods compile and have correct signature (compile-time check):
-    // the callback type is default-constructible and invocable with (PacMap, sptr).
-    IPluginContext::PluginMessageCallback callback = nullptr;
-    EXPECT_EQ(callback, nullptr);
+    // Compile-time signature check of the appended default method.
+    int32_t (IPluginContext::*getWindowType)(int32_t, int32_t, int32_t&) = &IPluginContext::GetWindowTypeById;
+    EXPECT_NE(getWindowType, nullptr);
 }
 } // namespace MMI
 } // namespace OHOS

@@ -162,8 +162,6 @@ constexpr int32_t PRINT_INTERVAL_TIME { 30000 };
 constexpr int32_t RETRY_CHECK_TIMES { 5 };
 constexpr int32_t CHECK_EEVENT_INTERVAL_TIME { 4000 };
 constexpr int32_t MAX_MULTI_TOUCH_POINT_NUM { 10 };
-// Dumb-pipe message cap (binder limit is 1MB; headroom for the parcel header).
-constexpr int32_t MAX_PLUGIN_MSG_SIZE { 512 * 1024 };
 const int32_t DEFAULT_POINTER_COLOR { 0x000000 };
 constexpr int32_t MAX_SPEED { 20 };
 constexpr int32_t MIN_SPEED { 1 };
@@ -5767,7 +5765,7 @@ ErrCode MMIService::EnablePluginById(const std::string &uuid)
     if (future.wait_for(WAIT_TIMEOUT) == std::future_status::timeout) {
         // Result unknown: stage 2 may still land; retry is safe (idempotent).
         MMI_HILOGE("EnablePluginById timeout, uuid:%{private}s", uuid.c_str());
-        return ERR_PLUGIN_OPERATION_TIMEOUT;
+        return ERR_SERVICE_EXCEPTION;
     }
     return future.get();
 }
@@ -5791,19 +5789,7 @@ ErrCode MMIService::DisablePluginById(const std::string &uuid)
     return RET_OK;
 }
 
-ErrCode MMIService::SendPluginMessage(const std::string &uuid, const OHOS::AppExecFwk::PacMap &msgData)
-{
-    return SendPluginMessageInner(uuid, msgData, nullptr);
-}
-
-ErrCode MMIService::SendPluginMessageWithReply(const std::string &uuid, const OHOS::AppExecFwk::PacMap &msgData,
-    const sptr<IRemoteObject> &msgReply)
-{
-    return SendPluginMessageInner(uuid, msgData, msgReply);
-}
-
-ErrCode MMIService::SendPluginMessageInner(const std::string &uuid, const OHOS::AppExecFwk::PacMap &msgData,
-    const sptr<IRemoteObject> &msgReply)
+ErrCode MMIService::SendPluginMessage(const std::string &uuid, const PluginMsgParcel &msgData)
 {
     CALL_DEBUG_ENTER;
     if (!IsRunning()) {
@@ -5811,20 +5797,10 @@ ErrCode MMIService::SendPluginMessageInner(const std::string &uuid, const OHOS::
         return MMISERVICE_NOT_RUNNING;
     }
     int32_t callingUid = GetCallingUid();
-    // Dumb-pipe control point: carrier validity / size cap, checked before the main thread.
-    MessageParcel sizeProbe;
-    if (!sizeProbe.WriteParcelable(&msgData)) {
-        MMI_HILOGE("Message data marshalling failed");
-        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
-    }
-    if (sizeProbe.GetDataSize() > MAX_PLUGIN_MSG_SIZE) {
-        MMI_HILOGE("Message too large: %{public}zu bytes", sizeProbe.GetDataSize());
-        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
-    }
     // Main-thread delivery; the task owns its message copy (timeout may outlive this frame).
-    auto msgCopy = std::make_shared<OHOS::AppExecFwk::PacMap>(msgData);
-    int32_t ret = delegateTasks_.PostSyncTask([this, callingUid, uuid, msgCopy, msgReply]() {
-        return sMsgHandler_.SendPluginMessage(callingUid, uuid, *msgCopy, msgReply);
+    auto msgCopy = std::make_shared<PluginMsgParcel>(msgData);
+    int32_t ret = delegateTasks_.PostSyncTask([this, callingUid, uuid, msgCopy]() {
+        return sMsgHandler_.SendPluginMessage(callingUid, uuid, *msgCopy);
     });
     if (ret != RET_OK) {
         MMI_HILOGE("SendPluginMessage failed, ret:%{public}d", ret);

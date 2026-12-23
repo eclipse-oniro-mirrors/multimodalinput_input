@@ -25,6 +25,7 @@
 #include "i_input_event_handler.h"
 #include "i_input_event_collection_handler.h"
 #include "input_device.h"
+#include "plugin_stage.h"
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
 #include "local_hotkey_handler.h"
 #endif // OHOS_BUILD_ENABLE_KEYBOARD

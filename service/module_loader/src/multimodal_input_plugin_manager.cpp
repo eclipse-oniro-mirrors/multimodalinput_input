@@ -580,7 +580,7 @@ int32_t InputPluginManager::LoadDynamicPlugin(int32_t uid, const std::string &uu
         if (pluginMgr == nullptr) {
             MMI_HILOGE("InputPluginManager is null");
             if (session != nullptr) {
-                session->Settle(PARAM_INPUT_INVALID);
+                session->Settle(ERR_PLUGIN_LOAD_FAILED);
             }
             return;
         }
@@ -589,7 +589,7 @@ int32_t InputPluginManager::LoadDynamicPlugin(int32_t uid, const std::string &uu
                 // New channel only: repost to the main thread and mark in progress.
                 delegate->OnPostSyncTask([pluginMgr, uuid, session]() {
                     pluginMgr->ClearInFlight(uuid);
-                    session->Settle(ERR_PLUGIN_STATE_INVALID);
+                    session->Settle(ERR_PLUGIN_IN_PROGRESS);
                     return RET_OK;
                 });
             }
@@ -610,7 +610,7 @@ void InputPluginManager::LoadPluginAsync(std::shared_ptr<IDelegateInterface> del
     if (delegate == nullptr) {
         MMI_HILOGE("No delegate attached");
         if (session != nullptr) {
-            session->Settle(PARAM_INPUT_INVALID);
+            session->Settle(ERR_PLUGIN_LOAD_FAILED);
         }
         return;
     }
@@ -623,7 +623,7 @@ void InputPluginManager::LoadPluginAsync(std::shared_ptr<IDelegateInterface> del
         if (session != nullptr) {
             delegate->OnPostSyncTask([this, uuid, session]() {
                 ClearInFlight(uuid);
-                session->Settle(PARAM_INPUT_INVALID);
+                session->Settle(ERR_PLUGIN_LOAD_FAILED);
                 return RET_OK;
             });
         }
@@ -716,7 +716,7 @@ int32_t InputPluginManager::TransitionState(const std::string &uuid, PluginState
         (target == PluginState::DISABLED && current != PluginState::ENABLED)) {
         MMI_HILOGE("Plugin %{private}s illegal transition %{public}d->%{public}d", uuid.c_str(),
             static_cast<int32_t>(current), static_cast<int32_t>(target));
-        return ERR_PLUGIN_STATE_INVALID;
+        return ERR_PLUGIN_UNSUPPORTED;
     }
     pluginStates_[uuid] = target;
     MMI_HILOGI("Plugin %{private}s state transitioned to %{public}d", uuid.c_str(),
@@ -811,7 +811,7 @@ int32_t InputPluginManager::EnablePluginById(int32_t uid, const std::string &uui
     }
     if (inFlightPlugins_.find(uuid) != inFlightPlugins_.end()) {
         MMI_HILOGI("Plugin %{private}s operation in flight", uuid.c_str());
-        return settle(ERR_PLUGIN_STATE_INVALID);
+        return settle(ERR_PLUGIN_IN_PROGRESS);
     }
 
     std::error_code ec {};
@@ -819,14 +819,14 @@ int32_t InputPluginManager::EnablePluginById(int32_t uid, const std::string &uui
     pluginPath /= config->name_;
     if (!std::filesystem::exists(pluginPath, ec)) {
         MMI_HILOGE("Plugin file not found: %{private}s", pluginPath.string().c_str());
-        return settle(PARAM_INPUT_INVALID);
+        return settle(ERR_PLUGIN_LOAD_FAILED);
     }
 
     // Stage 1 ends here: in-flight set, delegate to the shared load base (single ffrt submit path).
     auto delegate = delegate_.lock();
     if (delegate == nullptr) {
         // No main-thread repost channel: fail fast before touching in-flight.
-        return settle(PARAM_INPUT_INVALID);
+        return settle(ERR_PLUGIN_LOAD_FAILED);
     }
     inFlightPlugins_.insert(uuid);
     auto session = std::make_shared<LoadSession>();
@@ -864,7 +864,7 @@ int32_t InputPluginManager::DisablePluginById(int32_t uid, const std::string &uu
             return ERROR_NO_PERMISSION;
         }
         MMI_HILOGE("Cannot disable autorun plugin %{private}s", uuid.c_str());
-        return ERR_PLUGIN_STATE_INVALID;
+        return ERR_PLUGIN_UNSUPPORTED;
     }
     if (config->uid_ != uid) {
         MMI_HILOGE("Permission denied: uid=%{private}d, required=%{private}d", uid, config->uid_);
@@ -872,7 +872,7 @@ int32_t InputPluginManager::DisablePluginById(int32_t uid, const std::string &uu
     }
     if (inFlightPlugins_.find(uuid) != inFlightPlugins_.end()) {
         MMI_HILOGI("Plugin %{private}s operation in flight", uuid.c_str());
-        return ERR_PLUGIN_STATE_INVALID;
+        return ERR_PLUGIN_IN_PROGRESS;
     }
     auto it = dynamicPlugins_.find(uuid);
     if (it == dynamicPlugins_.end()) {
@@ -892,11 +892,11 @@ int32_t InputPluginManager::DisablePluginById(int32_t uid, const std::string &uu
 }
 
 int32_t InputPluginManager::SendPluginMessage(int32_t uid, const std::string &uuid,
-    const AppExecFwk::PacMap &msgData, const sptr<IRemoteObject> &msgReply)
+    const PluginMsgParcel &msgData)
 {
     CALL_DEBUG_ENTER;
     if (uuid.empty()) {
-        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+        return PARAM_INPUT_INVALID;
     }
     if (!IsAuthorizedCaller(uid)) {
         MMI_HILOGE("Caller uid=%{private}d is not authorized for any plugin", uid);
@@ -905,7 +905,15 @@ int32_t InputPluginManager::SendPluginMessage(int32_t uid, const std::string &uu
     auto config = FindPluginConfig(uuid);
     if (config == nullptr) {
         MMI_HILOGE("Plugin config not found for uuid: %{private}s", uuid.c_str());
-        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+        return PARAM_INPUT_INVALID;
+    }
+    if (config->mode_ == "autorun") {
+        // The message channel is dynamic-only; a no-uid config closes the new-API domain.
+        if (config->uid_ <= 0) {
+            return ERROR_NO_PERMISSION;
+        }
+        MMI_HILOGE("Message channel not supported for autorun plugin %{private}s", uuid.c_str());
+        return ERR_PLUGIN_UNSUPPORTED;
     }
     if (config->uid_ != uid) {
         MMI_HILOGE("Permission denied: uid=%{private}d, required=%{private}d", uid, config->uid_);
@@ -916,9 +924,15 @@ int32_t InputPluginManager::SendPluginMessage(int32_t uid, const std::string &uu
     auto plugin = FindLoadedPlugin(uuid);
     if (plugin == nullptr) {
         MMI_HILOGE("Plugin %{private}s not loaded (route unreachable)", uuid.c_str());
-        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+        return ERR_PLUGIN_UNSUPPORTED;
     }
-    return plugin->DeliverMessage(msgData, msgReply);
+    // Rebuild the byte stream; the plugin reads its own protocol from position 0.
+    MessageParcel data;
+    if (!msgData.raw.empty() && !data.WriteBuffer(msgData.raw.data(), msgData.raw.size())) {
+        MMI_HILOGE("Rebuild message parcel failed");
+        return ERR_SERVICE_EXCEPTION;
+    }
+    return plugin->DeliverMessage(data);
 }
 
 int32_t InputPluginManager::UnloadDynamicPlugin(int32_t uid, const std::string &uuid)
@@ -1142,11 +1156,10 @@ void InputPlugin::UnInit()
     // LCOV_EXCL_START
     CHKPV(plugin_);
     MMI_HILOGI("InputPlugin UnInit Start name:%{public}s.", name_.c_str());
-    // UnintPlugin stops the plugin's threads; null the callback after it, before dlclose.
+    // UnintPlugin stops the plugin's threads before dlclose.
     if (unintPlugin_) {
         unintPlugin_(plugin_);
     }
-    messageCallback_ = nullptr;
     // LCOV_EXCL_STOP
 }
 
@@ -1173,48 +1186,17 @@ void InputPlugin::CleanupFrameworkResources()
 #endif
 }
 
-int32_t InputPlugin::RegisterMessageCallback(const IPluginContext::PluginMessageCallback &callback)
+int32_t InputPlugin::DeliverMessage(MessageParcel &data)
 {
-    if (callback == nullptr) {
-        MMI_HILOGE("Message callback is null");
-        return PARAM_INPUT_INVALID;
+    // Main-thread entry; dispatch invoked = success (the plugin's return is its own protocol detail).
+    if (plugin_ == nullptr) {
+        MMI_HILOGD("Plugin %{public}s has no plugin object", name_.c_str());
+        return ERR_SERVICE_EXCEPTION;
     }
-    messageCallback_ = callback;
-    return RET_OK;
-}
-
-int32_t InputPlugin::DeliverMessage(const AppExecFwk::PacMap &data, const sptr<IRemoteObject> &reply)
-{
-    // Main-thread entry; a null callback means the plugin does not support messages.
-    if (messageCallback_ == nullptr) {
-        MMI_HILOGD("Plugin %{public}s has no message callback", name_.c_str());
-        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
+    int32_t ret = plugin_->OnMessage(data);
+    if (ret != RET_OK) {
+        MMI_HILOGI("OnMessage returned %{public}d for plugin %{public}s", ret, name_.c_str());
     }
-    messageCallback_(data, reply);
-    return RET_OK;
-}
-
-int32_t InputPlugin::SendPluginMessage(const sptr<IRemoteObject> &target, const AppExecFwk::PacMap &data)
-{
-    // Plugin -> business side: oneway forwarding; return means "submitted", not "executed".
-    if (target == nullptr) {
-        MMI_HILOGE("SendPluginMessage target is null");
-        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
-    }
-    MessageParcel parcel;
-    if (!parcel.WriteParcelable(&data)) {
-        MMI_HILOGE("Write message data failed");
-        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
-    }
-    MessageParcel reply;
-    MessageOption option(MessageOption::TF_ASYNC);
-    int32_t ret = target->SendRequest(static_cast<uint32_t>(IMessageBroker::MESSAGE_TRANSACT_CODE),
-        parcel, reply, option);
-    if (ret != ERR_NONE) {
-        MMI_HILOGE("Forward message failed, ret:%{public}d", ret);
-        return ERR_PLUGIN_MESSAGE_SEND_FAILED;
-    }
-    MMI_HILOGD("Forwarded message from plugin %{public}s", name_.c_str());
     return RET_OK;
 }
 
@@ -1410,18 +1392,32 @@ InputPlugin::~InputPlugin()
     // Reset .so-referencing members before dlclose (member dtors run after the body); plugin_ first.
     plugin_.reset();
     unintPlugin_ = nullptr;
-    messageCallback_ = nullptr;
     callback_ = nullptr;
-    // Cleanup all observers before destruction
+    // Snapshot observers under the lock (Detach is a non-blocking atomic
+    // store), unregister from DataShare and drain outside it — copy-out
+    // pattern, same as UnregisterSettingObserver.
+    std::vector<ObserverEntry> pending;
     {
         std::lock_guard<std::mutex> lock(observersMutex_);
         for (auto& [id, entry] : observers_) {
-            if (entry.observer != nullptr && IsDataShareReady()) {
-                auto& settingHelper = SettingDataShare::GetInstance(MULTIMODAL_INPUT_SERVICE_ID);
-                settingHelper.UnregisterObserver(entry.observer, entry.uri);
+            if (entry.observer != nullptr) {
+                entry.observer->Detach();
             }
+            pending.push_back(entry);
         }
         observers_.clear();
+    }
+    for (auto& entry : pending) {
+        if (entry.observer == nullptr) {
+            continue;
+        }
+        if (IsDataShareReady()) {
+            auto& settingHelper = SettingDataShare::GetInstance(MULTIMODAL_INPUT_SERVICE_ID);
+            settingHelper.UnregisterObserver(entry.observer, entry.uri);
+        }
+        // Drain before dlclose: an in-flight OnChange holds a private copy
+        // of the plugin callback whose destruction runs plugin-side code.
+        entry.observer->Drain();
     }
 
     if (handle_ != nullptr) {
@@ -1636,6 +1632,9 @@ bool InputPlugin::UnregisterSettingObserver(int32_t observerId)
         entry = it->second;
         observers_.erase(it);
     }
+    // Detach before unregistering: the payload stops serving new calls at a
+    // controlled moment; the stub's own lifetime stays binder-managed.
+    entry.observer->Detach();
 
     auto& settingHelper = SettingDataShare::GetInstance(MULTIMODAL_INPUT_SERVICE_ID);
     ErrCode ret = settingHelper.UnregisterObserver(entry.observer, entry.uri);

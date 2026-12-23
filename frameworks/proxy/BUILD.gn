@@ -82,7 +82,6 @@ ohos_source_set("libmmi-common") {
     "image_framework:image_native",
     "init:libbegetutil",
     "ipc:ipc_single",
-    "ability_base:want",
   ]
 
   part_name = "input"
@@ -174,7 +173,6 @@ ohos_shared_library("libmmi-client") {
   part_name = "input"
   subsystem_name = "multimodalinput"
   external_deps = [
-    "ability_base:want",
     "cJSON:cjson",
     "c_utils:utils",
     "config_policy:configpolicy_util",
@@ -233,7 +231,6 @@ ohos_unittest("ut-mmi-proxy-out") {
     "googletest:gtest_main",
     "hilog:libhilog",
     "ipc:ipc_single",
-    "ability_base:want",
   ]
 }
 
@@ -253,7 +250,6 @@ ohos_unittest("PluginProxyTest") {
     "${mmi_path}/util:libmmi-util",
   ]
   external_deps = [
-    "ability_base:want",
     "c_utils:utils",
     "eventhandler:libeventhandler",
     "googletest:gmock_main",
@@ -301,7 +297,6 @@ ohos_unittest("KeyEventTest") {
     "ipc:ipc_single",
     "window_manager:libwm",
     "window_manager:libwsutils",
-    "ability_base:want",
   ]
 }
 
@@ -367,7 +362,6 @@ ohos_unittest("InputHandlerManagerTest") {
     "samgr:samgr_proxy",
     "window_manager:libwm_lite",
     "window_manager:libwsutils",
-    "ability_base:want",
   ]
 
   if (hitrace_enabled) {
@@ -444,7 +438,6 @@ ohos_unittest("SwitchEventInputSubscribeManagerTest") {
     "samgr:samgr_proxy",
     "window_manager:libwm",
     "window_manager:libwsutils",
-    "ability_base:want",
   ]
 }
 
@@ -519,7 +512,6 @@ ohos_unittest("InputMonitorManagerTest") {
     "samgr:samgr_proxy",
     "window_manager:libwm",
     "window_manager:libwsutils",
-    "ability_base:want",
   ]
 }
 
@@ -597,7 +589,6 @@ ohos_unittest("InputManagerImplTest") {
     "samgr:samgr_proxy",
     "window_manager:libwm",
     "window_manager:libwsutils",
-    "ability_base:want",
   ]
 
   if (hitrace_enabled) {
@@ -665,7 +656,6 @@ ohos_unittest("InputManagerTest") {
     "ipc:ipc_single",
     "window_manager:libwm",
     "window_manager:libwsutils",
-    "ability_base:want",
   ]
 }
 
@@ -742,7 +732,6 @@ ohos_unittest("PointerEventRecordTest") {
     "samgr:samgr_proxy",
     "window_manager:libwm",
     "window_manager:libwsutils",
-    "ability_base:want",
   ]
 
   if (hitrace_enabled) {
@@ -779,7 +768,6 @@ ohos_unittest("LongPressEventSubscribeManagerTest") {
     "c_utils:utils",
     "eventhandler:libeventhandler",
     "hilog:libhilog",
-    "ability_base:want",
   ]
 }
 
@@ -812,7 +800,6 @@ ohos_unittest("InputDeviceImplTest") {
     "ability_runtime:abilitykit_native",
     "eventhandler:libeventhandler",
     "hilog:libhilog",
-    "ability_base:want",
   ]
 }
 
@@ -854,7 +841,6 @@ ohos_unittest("PointerEventTest") {
     "ipc:ipc_single",
     "window_manager:libwm",
     "window_manager:libwsutils",
-    "ability_base:want",
   ]
 }
 
@@ -894,7 +880,6 @@ ohos_unittest("PointerEventExTest") {
     "ipc:ipc_single",
     "window_manager:libwm",
     "window_manager:libwsutils",
-    "ability_base:want",
   ]
 }
 
@@ -935,7 +920,6 @@ ohos_unittest("PointerStyleTest") {
     "ipc:ipc_single",
     "window_manager:libwm",
     "window_manager:libwsutils",
-    "ability_base:want",
   ]
 }
 
@@ -1017,7 +1001,6 @@ ohos_unittest("KeyEventHookHandlerTest") {
     "samgr:samgr_proxy",
     "window_manager:libwm",
     "window_manager:libwsutils",
-    "ability_base:want",
   ]
 }
 
@@ -1065,7 +1048,6 @@ ohos_unittest("PointerEventNdkTest") {
   ]
 
   external_deps = [
-    "ability_base:want",
     "access_token:libaccesstoken_sdk",
     "access_token:libtokenid_sdk",
     "access_token:libprivacy_sdk",
@@ -1134,7 +1116,6 @@ ohos_unittest("InputManagerInjectTest") {
     "ipc:ipc_single",
     "window_manager:libwm",
     "window_manager:libwsutils",
-    "ability_base:want",
   ]
 }
 
@@ -1162,7 +1143,6 @@ ohos_unittest("InputManagerManualTest") {
     "googletest:gtest_main",
     "hilog:libhilog",
     "ipc:ipc_single",
-    "ability_base:want",
   ]
 }
 
@@ -1190,7 +1170,6 @@ ohos_unittest("InputManagerFilterManualTest") {
     "googletest:gtest_main",
     "hilog:libhilog",
     "ipc:ipc_single",
-    "ability_base:want",
   ]
 }
 
@@ -1224,6 +1203,5 @@ ohos_unittest("KeyEventInputSubscribeManagerTest") {
     "c_utils:utils",
     "eventhandler:libeventhandler",
     "hilog:libhilog",
-    "ability_base:want",
   ]
 }

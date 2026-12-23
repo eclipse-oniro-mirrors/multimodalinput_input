@@ -1334,21 +1334,12 @@ int32_t MultimodalInputConnectManager::DisablePluginById(const std::string &uuid
 }
 
 int32_t MultimodalInputConnectManager::SendPluginMessage(const std::string &uuid,
-    const OHOS::AppExecFwk::PacMap &msgData)
+    const PluginMsgParcel &msgData)
 {
     CALL_DEBUG_ENTER;
     std::lock_guard<std::mutex> guard(lock_);
     CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
     return multimodalInputConnectService_->SendPluginMessage(uuid, msgData);
-}
-
-int32_t MultimodalInputConnectManager::SendPluginMessageWithReply(const std::string &uuid,
-    const OHOS::AppExecFwk::PacMap &msgData, const sptr<IRemoteObject> &msgReply)
-{
-    CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SendPluginMessageWithReply(uuid, msgData, msgReply);
 }
 
 int32_t MultimodalInputConnectManager::ShiftAppPointerEvent(const ShiftWindowParam &param, bool autoGenDown)
