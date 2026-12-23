@@ -58,7 +58,6 @@ ohos_unittest("InputActiveSubscribeManagerTest") {
     "hilog:libhilog",
     "ipc:ipc_single",
     "samgr:samgr_proxy",
-    "ability_base:want",
   ]
 }
 
@@ -122,7 +121,6 @@ ohos_unittest("MultimodalEventHandlerTest") {
     "init:libbegetutil",
     "ipc:ipc_single",
     "samgr:samgr_proxy",
-    "ability_base:want",
   ]
 }
 
@@ -176,6 +174,5 @@ ohos_unittest("InputEventHookHandlerTest") {
     "init:libbegetutil",
     "ipc:ipc_single",
     "samgr:samgr_proxy",
-    "ability_base:want",
   ]
 }
