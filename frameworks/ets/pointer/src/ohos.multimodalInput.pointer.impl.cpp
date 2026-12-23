@@ -160,7 +160,7 @@ void SetPointerStyleAsync(int32_t windowId, TaihePointerStyle pointerStyle)
 {
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
-    MMI_HILOGI("setPointerStyle return 804 in emulator mode");
+    MMI_HILOGI("setPointerStyle is not supported on emulator");
     taihe::set_business_error(EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return;
 #endif
@@ -175,7 +175,7 @@ void SetPointerVisibleSyncImpl(bool visible)
 {
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
-    MMI_HILOGI("setPointerVisibleSync return 804 in emulator mode");
+    MMI_HILOGI("setPointerVisibleSync is not supported on emulator");
     taihe::set_business_error(EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return;
 #endif
@@ -196,7 +196,7 @@ TaihePointerStyle GetPointerStyleSyncImpl(int32_t windowId)
 {
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
-    MMI_HILOGI("getPointerStyleSync return 804 in emulator mode");
+    MMI_HILOGI("getPointerStyleSync is not supported on emulator");
     taihe::set_business_error(EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return TaihePointerStyle::key_t::DEFAULT;
 #endif
@@ -227,7 +227,7 @@ void SetPointerStyleSyncImpl(int32_t windowId, TaihePointerStyle pointerStyle)
 {
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
-    MMI_HILOGI("setPointerStyleSync return 804 in emulator mode");
+    MMI_HILOGI("setPointerStyleSync is not supported on emulator");
     taihe::set_business_error(EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return;
 #endif
@@ -242,7 +242,7 @@ void SetPointerVisibleAsync(bool visible)
 {
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
-    MMI_HILOGI("setPointerVisible return 804 in emulator mode");
+    MMI_HILOGI("setPointerVisible is not supported on emulator");
     taihe::set_business_error(EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return;
 #endif
@@ -340,7 +340,7 @@ bool IsPointerVisibleAsync()
 {
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
-    MMI_HILOGI("isPointerVisible return 804 in emulator mode");
+    MMI_HILOGI("isPointerVisible is not supported on emulator");
     taihe::set_business_error(EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return false;
 #endif
@@ -353,7 +353,7 @@ TaihePointerStyle GetPointerStyleAsync(int32_t windowId)
 {
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
-    MMI_HILOGI("getPointerStyle return 804 in emulator mode");
+    MMI_HILOGI("getPointerStyle is not supported on emulator");
     taihe::set_business_error(EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return TaihePointerStyle::key_t::DEFAULT;
 #endif
@@ -420,7 +420,7 @@ void SetCustomCursorSyncImpl(int32_t windowId, uintptr_t pixelMap,
 {
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
-    MMI_HILOGI("setCustomCursorSync return 804 in emulator mode");
+    MMI_HILOGI("setCustomCursorSync is not supported on emulator");
     taihe::set_business_error(EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return;
 #endif
@@ -462,7 +462,7 @@ void SetCustomCursorPixelMapAsync(int32_t windowId, uintptr_t pixelMap,
 {
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
-    MMI_HILOGI("setCustomCursor return 804 in emulator mode");
+    MMI_HILOGI("setCustomCursor is not supported on emulator");
     taihe::set_business_error(EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return;
 #endif
@@ -508,7 +508,7 @@ void SetCustomCursorAsync(int32_t windowId, ::ohos::multimodalInput::pointer::Cu
 {
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
-    MMI_HILOGI("setCustomCursor return 804 in emulator mode");
+    MMI_HILOGI("setCustomCursor is not supported on emulator");
     taihe::set_business_error(EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return;
 #endif
@@ -1091,7 +1091,7 @@ bool IsPointerVisibleSyncImpl()
 {
     CALL_DEBUG_ENTER;
 #ifdef OHOS_BUILD_EMULATOR
-    MMI_HILOGI("isPointerVisibleSync return 804 in emulator mode");
+    MMI_HILOGI("isPointerVisibleSync is not supported on emulator");
     taihe::set_business_error(EMULATOR_NOT_SUPPORTED, "Not supported on the emulator.");
     return false;
 #endif
