@@ -2547,6 +2547,25 @@ HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_Inpu
 }
 
 /**
+ * @tc.name: MultimodalInputPluginManagerTest_InputPlugin_AddTimer_002
+ * @tc.desc: Test AddTimer and RemoveTimer timer id tracking
+ * @tc.require: test AddTimer
+ */
+HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_InputPlugin_AddTimer_002,
+    TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    std::shared_ptr<InputPlugin> inputPluginContext = std::make_shared<InputPlugin>(nullptr);
+    std::function<void()> func = []() {};
+    int32_t timerId = inputPluginContext->AddTimer(func, 1000, 1);
+    EXPECT_GE(timerId, 0);
+    EXPECT_EQ(inputPluginContext->timerIds_.size(), 1u);
+    int32_t result = inputPluginContext->RemoveTimer(timerId);
+    EXPECT_GE(result, 0);
+    EXPECT_TRUE(inputPluginContext->timerIds_.empty());
+}
+
+/**
  * @tc.name: MultimodalInputPluginManagerTest_AddPluginToStages_001
  * @tc.desc: Test AddPluginToStages with nullptr cPin
  * @tc.require: test AddPluginToStages

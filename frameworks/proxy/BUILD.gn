@@ -601,6 +601,7 @@ ohos_unittest("InputManagerTest") {
   include_dirs = [
     "${mmi_path}/frameworks/proxy/events/test",
     "${mmi_path}/frameworks/proxy/event_handler/include",
+    "${mmi_path}/frameworks/proxy/module_loader/include",
     "$root_out_dir/diff_libinput_mmi/export_include",
     "${mmi_path}/service/filter/include",
   ]

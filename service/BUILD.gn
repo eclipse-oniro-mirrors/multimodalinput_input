@@ -3018,6 +3018,8 @@ ohos_unittest("PluginFrameworkTest") {
   include_dirs = [
     "${mmi_path}/common/event_integrity/include",
     "${mmi_path}/interfaces/native/innerkits/event/include",
+    "${mmi_path}/service/common/include",
+    "${mmi_path}/service/common/setting_datashare/include",
     "${mmi_path}/service/module_loader/include",
     "${mmi_path}/util/common/include",
     "${mmi_service_path}/product_property_config/include",
@@ -3031,17 +3033,25 @@ ohos_unittest("PluginFrameworkTest") {
     ":libmmi_server_config",
   ]
 
+  cflags = [
+    "-Dprivate=public",
+    "-Dprotected=public",
+  ]
+
   deps = [
     "${mmi_path}/frameworks/proxy:libmmi-client",
     "${mmi_path}/frameworks/proxy:libmmi-common",
     "${mmi_path}/service:libmmi-server",
+    "${mmi_path}/service:libmmi-server-common",
     "${mmi_path}/util:libmmi-util",
   ]
 
   external_deps = [
+    "ability_runtime:wantagent_innerkits",
     "cJSON:cjson",
     "libinput:libinput-third-mmi",
     "c_utils:utils",
+    "data_share:datashare_consumer",
     "googletest:gtest_main",
     "googletest:gmock_main",
     "hilog:libhilog",

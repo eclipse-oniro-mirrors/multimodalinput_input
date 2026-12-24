@@ -13,12 +13,17 @@
  * limitations under the License.
  */
 
+#include <chrono>
+#include <memory>
+
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
 #include "message_parcel.h"
 #include "multimodal_input_plugin_manager.h"
 #include "plugin_lifecycle.h"
+#include "plugin_msg.h"
+#include "setting_observer.h"
 
 #undef MMI_LOG_TAG
 #define MMI_LOG_TAG "PluginFrameworkTest"
@@ -123,6 +128,7 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_InputPluginDeliverMessage_001,
 namespace {
 class MessageMockPlugin : public IInputPlugin {
 public:
+    virtual ~MessageMockPlugin() = default;
     int32_t GetPriority() const override { return 200; }
     const std::string GetVersion() const override { return "1.0"; }
     const std::string GetName() const override { return "msg-mock"; }
@@ -220,6 +226,631 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_InputPluginGetWindowTypeById_0
     EXPECT_EQ(plugin->GetWindowTypeById(-1, 0, windowType), PARAM_INPUT_INVALID);
     EXPECT_EQ(plugin->GetWindowTypeById(12345, 0, windowType), PARAM_INPUT_INVALID);
     EXPECT_EQ(plugin->GetWindowTypeById(12345, 1, windowType), PARAM_INPUT_INVALID);
+}
+
+namespace {
+// Auxiliary uuid whose config authorizes the test caller; needed when the
+// target config itself must not grant authorization (uid-mismatch and
+// no-uid autorun cases).
+const std::string AUX_UUID { "99999999-8888-7777-6666-555555555555" };
+
+// RAII: erases every injected manager entry on scope exit, so a test that
+// aborts mid-way on an ASSERT still leaves the singleton clean.
+class ManagerEntryGuard {
+public:
+    explicit ManagerEntryGuard(std::string uuid) : uuid_(std::move(uuid)) {}
+    ~ManagerEntryGuard()
+    {
+        auto *mgr = InputPluginManager::GetInstance();
+        if (mgr == nullptr) {
+            return;
+        }
+        mgr->pluginConfigs_.erase(uuid_);
+        mgr->dynamicPlugins_.erase(uuid_);
+        mgr->autorunPlugins_.erase(uuid_);
+        mgr->inFlightPlugins_.erase(uuid_);
+        mgr->pluginStates_.erase(uuid_);
+    }
+private:
+    std::string uuid_;
+};
+
+InputPluginManager::PluginConfig MakeConfig(const std::string &uuid, int32_t uid,
+    const std::string &mode, const std::string &name)
+{
+    InputPluginManager::PluginConfig cfg;
+    cfg.uuid_ = uuid;
+    cfg.uid_ = uid;
+    cfg.mode_ = mode;
+    cfg.name_ = name;
+    return cfg;
+}
+} // namespace
+
+/**
+ * @tc.name: PluginFrameworkTest_PluginMsgParcel_Marshalling_001
+ * @tc.desc: Wire round-trip keeps the payload bytes intact.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_PluginMsgParcel_Marshalling_001, TestSize.Level1)
+{
+    PluginMsgParcel out;
+    out.raw = { 0x01, 0x02, 0x03, 0x04 };
+    MessageParcel parcel;
+    ASSERT_TRUE(out.Marshalling(parcel));
+    std::unique_ptr<PluginMsgParcel> in(PluginMsgParcel::Unmarshalling(parcel));
+    ASSERT_NE(in, nullptr);
+    EXPECT_EQ(in->raw, out.raw);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_PluginMsgParcel_Marshalling_002
+ * @tc.desc: An empty payload marshals as the size header only and round-trips
+ *           back to an empty payload.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_PluginMsgParcel_Marshalling_002, TestSize.Level2)
+{
+    PluginMsgParcel out;
+    MessageParcel parcel;
+    ASSERT_TRUE(out.Marshalling(parcel));
+    EXPECT_EQ(parcel.GetDataSize(), static_cast<size_t>(sizeof(int32_t)));
+    std::unique_ptr<PluginMsgParcel> in(PluginMsgParcel::Unmarshalling(parcel));
+    ASSERT_NE(in, nullptr);
+    EXPECT_TRUE(in->raw.empty());
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_PluginMsgParcel_ReadFromParcel_001
+ * @tc.desc: A negative size header is rejected.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_PluginMsgParcel_ReadFromParcel_001, TestSize.Level2)
+{
+    MessageParcel parcel;
+    ASSERT_TRUE(parcel.WriteInt32(-1));
+    PluginMsgParcel msg;
+    EXPECT_FALSE(msg.ReadFromParcel(parcel));
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_PluginMsgParcel_ReadFromParcel_002
+ * @tc.desc: A size header without the promised buffer bytes is rejected.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_PluginMsgParcel_ReadFromParcel_002, TestSize.Level2)
+{
+    MessageParcel parcel;
+    ASSERT_TRUE(parcel.WriteInt32(8));
+    PluginMsgParcel msg;
+    EXPECT_FALSE(msg.ReadFromParcel(parcel));
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_PluginMsgParcel_Unmarshalling_001
+ * @tc.desc: Unmarshalling a corrupt stream returns nullptr instead of a
+ *           half-initialized object.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_PluginMsgParcel_Unmarshalling_001, TestSize.Level2)
+{
+    MessageParcel parcel;
+    ASSERT_TRUE(parcel.WriteInt32(-1));
+    EXPECT_EQ(PluginMsgParcel::Unmarshalling(parcel), nullptr);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_GetPluginPolicy_003
+ * @tc.desc: An authorized caller probing an unknown uuid gets
+ *           PARAM_INPUT_INVALID.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_GetPluginPolicy_003, TestSize.Level1)
+{
+    ManagerEntryGuard aux(AUX_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[AUX_UUID] = MakeConfig(AUX_UUID, TEST_UID, "dynamic", "aux");
+    int32_t policy = -1;
+    EXPECT_EQ(mgr->GetPluginPolicy(TEST_UID, TEST_UUID, policy), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_GetPluginPolicy_004
+ * @tc.desc: A caller authorized by its own config but probing a plugin owned
+ *           by another uid gets ERROR_NO_PERMISSION.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_GetPluginPolicy_004, TestSize.Level1)
+{
+    ManagerEntryGuard aux(AUX_UUID);
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[AUX_UUID] = MakeConfig(AUX_UUID, TEST_UID, "dynamic", "aux");
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, 999, "dynamic", "other-owner");
+    int32_t policy = -1;
+    EXPECT_EQ(mgr->GetPluginPolicy(TEST_UID, TEST_UUID, policy), ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_GetPluginPolicy_005
+ * @tc.desc: A dynamic plugin reports the MANUAL enable policy.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_GetPluginPolicy_005, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "manual-plugin");
+    int32_t policy = -1;
+    EXPECT_EQ(mgr->GetPluginPolicy(TEST_UID, TEST_UUID, policy), RET_OK);
+    EXPECT_EQ(policy, static_cast<int32_t>(IPlugin::EnablePolicy::MANUAL));
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_GetPluginPolicy_006
+ * @tc.desc: An autorun plugin reports the AUTO enable policy.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_GetPluginPolicy_006, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "autorun", "auto-plugin");
+    int32_t policy = -1;
+    EXPECT_EQ(mgr->GetPluginPolicy(TEST_UID, TEST_UUID, policy), RET_OK);
+    EXPECT_EQ(policy, static_cast<int32_t>(IPlugin::EnablePolicy::AUTO));
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_EnablePluginById_002
+ * @tc.desc: An empty uuid fails synchronously with PARAM_INPUT_INVALID and
+ *           settles the promise with the same code.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_002, TestSize.Level2)
+{
+    auto result = std::make_shared<std::promise<int32_t>>();
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, "", result), PARAM_INPUT_INVALID);
+    EXPECT_EQ(result->get_future().get(), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_EnablePluginById_003
+ * @tc.desc: An authorized caller enabling an unknown uuid gets
+ *           PARAM_INPUT_INVALID.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_003, TestSize.Level1)
+{
+    ManagerEntryGuard aux(AUX_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[AUX_UUID] = MakeConfig(AUX_UUID, TEST_UID, "dynamic", "aux");
+    auto result = std::make_shared<std::promise<int32_t>>();
+    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), PARAM_INPUT_INVALID);
+    EXPECT_EQ(result->get_future().get(), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_EnablePluginById_004
+ * @tc.desc: An autorun config that declares no uid keeps the new API closed:
+ *           ERROR_NO_PERMISSION.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_004, TestSize.Level2)
+{
+    ManagerEntryGuard aux(AUX_UUID);
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[AUX_UUID] = MakeConfig(AUX_UUID, TEST_UID, "dynamic", "aux");
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, -1, "autorun", "no-uid-autorun");
+    auto result = std::make_shared<std::promise<int32_t>>();
+    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_EnablePluginById_005
+ * @tc.desc: An autorun plugin declared in config but not deployed in the
+ *           autorun directory is a deployment mismatch: PARAM_INPUT_INVALID.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_005, TestSize.Level2)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "autorun", "missing-autorun");
+    auto result = std::make_shared<std::promise<int32_t>>();
+    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_EnablePluginById_006
+ * @tc.desc: An autorun plugin already loaded at Init is idempotently enabled
+ *           (RET_OK, no load started).
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_006, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "autorun", "auto-plugin");
+    mgr->autorunPlugins_[TEST_UUID] = std::make_shared<InputPlugin>(nullptr);
+    auto result = std::make_shared<std::promise<int32_t>>();
+    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), RET_OK);
+    EXPECT_EQ(result->get_future().get(), RET_OK);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_EnablePluginById_007
+ * @tc.desc: Enabling a plugin owned by another uid gets ERROR_NO_PERMISSION.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_007, TestSize.Level1)
+{
+    ManagerEntryGuard aux(AUX_UUID);
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[AUX_UUID] = MakeConfig(AUX_UUID, TEST_UID, "dynamic", "aux");
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, 999, "dynamic", "other-owner");
+    auto result = std::make_shared<std::promise<int32_t>>();
+    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_EnablePluginById_008
+ * @tc.desc: Loaded = Enabled: enabling an already-loaded dynamic plugin is
+ *           idempotent (RET_OK, no in-flight side effect).
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_008, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "mock-plugin");
+    mgr->dynamicPlugins_[TEST_UUID] = std::make_shared<InputPlugin>(nullptr);
+    auto result = std::make_shared<std::promise<int32_t>>();
+    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), RET_OK);
+    EXPECT_TRUE(mgr->inFlightPlugins_.find(TEST_UUID) == mgr->inFlightPlugins_.end());
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_EnablePluginById_009
+ * @tc.desc: An enable while another operation is in flight gets
+ *           ERR_PLUGIN_IN_PROGRESS.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_009, TestSize.Level2)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "busy-plugin");
+    mgr->inFlightPlugins_.insert(TEST_UUID);
+    auto result = std::make_shared<std::promise<int32_t>>();
+    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), ERR_PLUGIN_IN_PROGRESS);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_EnablePluginById_010
+ * @tc.desc: A dynamic plugin whose .so is missing from the deployment folder
+ *           fails with ERR_PLUGIN_LOAD_FAILED.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_010, TestSize.Level2)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "no-such-file.so");
+    auto result = std::make_shared<std::promise<int32_t>>();
+    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), ERR_PLUGIN_LOAD_FAILED);
+    EXPECT_EQ(result->get_future().get(), ERR_PLUGIN_LOAD_FAILED);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_DisablePluginById_002
+ * @tc.desc: An empty uuid fails with PARAM_INPUT_INVALID.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DisablePluginById_002, TestSize.Level2)
+{
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    EXPECT_EQ(mgr->DisablePluginById(TEST_UID, ""), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_DisablePluginById_003
+ * @tc.desc: An authorized caller disabling an unknown uuid gets
+ *           PARAM_INPUT_INVALID.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DisablePluginById_003, TestSize.Level1)
+{
+    ManagerEntryGuard aux(AUX_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[AUX_UUID] = MakeConfig(AUX_UUID, TEST_UID, "dynamic", "aux");
+    EXPECT_EQ(mgr->DisablePluginById(TEST_UID, TEST_UUID), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_DisablePluginById_004
+ * @tc.desc: Autorun plugins cannot be disabled through the new channel:
+ *           ERR_PLUGIN_UNSUPPORTED.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DisablePluginById_004, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "autorun", "auto-plugin");
+    EXPECT_EQ(mgr->DisablePluginById(TEST_UID, TEST_UUID), ERR_PLUGIN_UNSUPPORTED);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_DisablePluginById_005
+ * @tc.desc: Disabling a plugin owned by another uid gets ERROR_NO_PERMISSION.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DisablePluginById_005, TestSize.Level1)
+{
+    ManagerEntryGuard aux(AUX_UUID);
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[AUX_UUID] = MakeConfig(AUX_UUID, TEST_UID, "dynamic", "aux");
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, 999, "dynamic", "other-owner");
+    EXPECT_EQ(mgr->DisablePluginById(TEST_UID, TEST_UUID), ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_DisablePluginById_006
+ * @tc.desc: Not loaded = disabled: disabling an unloaded dynamic plugin is
+ *           idempotent (RET_OK).
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DisablePluginById_006, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "idle-plugin");
+    EXPECT_EQ(mgr->DisablePluginById(TEST_UID, TEST_UUID), RET_OK);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_DisablePluginById_007
+ * @tc.desc: A disable while another operation is in flight gets
+ *           ERR_PLUGIN_IN_PROGRESS.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DisablePluginById_007, TestSize.Level2)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "busy-plugin");
+    mgr->inFlightPlugins_.insert(TEST_UUID);
+    EXPECT_EQ(mgr->DisablePluginById(TEST_UID, TEST_UUID), ERR_PLUGIN_IN_PROGRESS);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_DisablePluginById_008
+ * @tc.desc: Full unload path: the loaded plugin leaves the dynamic table and
+ *           the state machine writes DISABLED back.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DisablePluginById_008, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "mock-plugin");
+    auto mock = std::make_shared<MessageMockPlugin>();
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    ASSERT_EQ(plugin->Init(mock), RET_OK);
+    mgr->dynamicPlugins_[TEST_UUID] = plugin;
+    mgr->pluginStates_[TEST_UUID] = PluginState::ENABLED;
+    EXPECT_EQ(mgr->DisablePluginById(TEST_UID, TEST_UUID), RET_OK);
+    EXPECT_TRUE(mgr->dynamicPlugins_.find(TEST_UUID) == mgr->dynamicPlugins_.end());
+    EXPECT_EQ(mgr->pluginStates_[TEST_UUID], PluginState::DISABLED);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_SendPluginMessage_002
+ * @tc.desc: An empty uuid fails with PARAM_INPUT_INVALID.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SendPluginMessage_002, TestSize.Level2)
+{
+    PluginMsgParcel msg;
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    EXPECT_EQ(mgr->SendPluginMessage(TEST_UID, "", msg), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_SendPluginMessage_003
+ * @tc.desc: An authorized caller messaging an unknown uuid gets
+ *           PARAM_INPUT_INVALID.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SendPluginMessage_003, TestSize.Level1)
+{
+    ManagerEntryGuard aux(AUX_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[AUX_UUID] = MakeConfig(AUX_UUID, TEST_UID, "dynamic", "aux");
+    PluginMsgParcel msg;
+    EXPECT_EQ(mgr->SendPluginMessage(TEST_UID, TEST_UUID, msg), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_SendPluginMessage_004
+ * @tc.desc: The message channel is dynamic-only: messaging an autorun plugin
+ *           gets ERR_PLUGIN_UNSUPPORTED.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SendPluginMessage_004, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "autorun", "auto-plugin");
+    PluginMsgParcel msg;
+    EXPECT_EQ(mgr->SendPluginMessage(TEST_UID, TEST_UUID, msg), ERR_PLUGIN_UNSUPPORTED);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_SendPluginMessage_005
+ * @tc.desc: Messaging a plugin owned by another uid gets ERROR_NO_PERMISSION.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SendPluginMessage_005, TestSize.Level1)
+{
+    ManagerEntryGuard aux(AUX_UUID);
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[AUX_UUID] = MakeConfig(AUX_UUID, TEST_UID, "dynamic", "aux");
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, 999, "dynamic", "other-owner");
+    PluginMsgParcel msg;
+    EXPECT_EQ(mgr->SendPluginMessage(TEST_UID, TEST_UUID, msg), ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_SendPluginMessage_006
+ * @tc.desc: A dynamic plugin that is not loaded has an unreachable route:
+ *           ERR_PLUGIN_UNSUPPORTED.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SendPluginMessage_006, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "idle-plugin");
+    PluginMsgParcel msg;
+    EXPECT_EQ(mgr->SendPluginMessage(TEST_UID, TEST_UUID, msg), ERR_PLUGIN_UNSUPPORTED);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_SendPluginMessage_007
+ * @tc.desc: Full delivery chain: the raw byte stream is rebuilt into a fresh
+ *           parcel and the plugin's OnMessage reads the custom protocol.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SendPluginMessage_007, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "msg-plugin");
+    auto mock = std::make_shared<MessageMockPlugin>();
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    ASSERT_EQ(plugin->Init(mock), RET_OK);
+    mgr->dynamicPlugins_[TEST_UUID] = plugin;
+    MessageParcel out;
+    ASSERT_TRUE(out.WriteInt32(42));
+    PluginMsgParcel msg;
+    msg.raw.assign(reinterpret_cast<const uint8_t *>(out.GetData()),
+        reinterpret_cast<const uint8_t *>(out.GetData()) + out.GetDataSize());
+    EXPECT_EQ(mgr->SendPluginMessage(TEST_UID, TEST_UUID, msg), RET_OK);
+    EXPECT_EQ(mock->received, 42);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_SendPluginMessage_008
+ * @tc.desc: A plugin whose protocol read fails still counts as dispatched:
+ *           RET_OK to the caller, the plugin's return stays a protocol detail.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SendPluginMessage_008, TestSize.Level2)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "msg-plugin");
+    auto mock = std::make_shared<MessageMockPlugin>();
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    ASSERT_EQ(plugin->Init(mock), RET_OK);
+    mgr->dynamicPlugins_[TEST_UUID] = plugin;
+    PluginMsgParcel msg; // empty payload: the mock's protocol read fails
+    EXPECT_EQ(mgr->SendPluginMessage(TEST_UID, TEST_UUID, msg), RET_OK);
+    EXPECT_EQ(mock->received, 0);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_TransitionState_001
+ * @tc.desc: The legal DISABLED -> ENABLED transition writes the new state.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_TransitionState_001, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginStates_[TEST_UUID] = PluginState::DISABLED;
+    EXPECT_EQ(mgr->TransitionState(TEST_UUID, PluginState::ENABLED), RET_OK);
+    EXPECT_EQ(mgr->pluginStates_[TEST_UUID], PluginState::ENABLED);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_TransitionState_002
+ * @tc.desc: Re-applying the current state is idempotent: RET_OK, no change.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_TransitionState_002, TestSize.Level2)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginStates_[TEST_UUID] = PluginState::ENABLED;
+    EXPECT_EQ(mgr->TransitionState(TEST_UUID, PluginState::ENABLED), RET_OK);
+    EXPECT_EQ(mgr->pluginStates_[TEST_UUID], PluginState::ENABLED);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_SettingObserver_OnChange_001
+ * @tc.desc: OnChange delivers the observed key to the registered update func.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SettingObserver_OnChange_001, TestSize.Level1)
+{
+    SettingObserver observer;
+    observer.SetKey("test.plugin.key");
+    std::string got;
+    SettingObserver::UpdateFunc func = [&got](const std::string &key) { got = key; };
+    observer.SetUpdateFunc(func);
+    observer.OnChange();
+    EXPECT_EQ(got, "test.plugin.key");
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_SettingObserver_Detach_001
+ * @tc.desc: Detach clears the callback slot; later OnChange calls are no-ops.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SettingObserver_Detach_001, TestSize.Level1)
+{
+    SettingObserver observer;
+    observer.SetKey("test.plugin.key");
+    int32_t calls = 0;
+    SettingObserver::UpdateFunc func = [&calls](const std::string &) { ++calls; };
+    observer.SetUpdateFunc(func);
+    observer.OnChange();
+    EXPECT_EQ(calls, 1);
+    observer.Detach();
+    observer.OnChange();
+    EXPECT_EQ(calls, 1);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_SettingObserver_Drain_001
+ * @tc.desc: Drain with no in-flight OnChange returns immediately.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SettingObserver_Drain_001, TestSize.Level2)
+{
+    SettingObserver observer;
+    auto start = std::chrono::steady_clock::now();
+    observer.Drain();
+    auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - start).count();
+    EXPECT_LT(elapsedMs, 500);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_SettingObserver_Drain_002
+ * @tc.desc: Drain bounded-waits out a stuck callback (100 retries x 10ms)
+ *           instead of hanging the unload path.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SettingObserver_Drain_002, TestSize.Level2)
+{
+    SettingObserver observer;
+    observer.active_.store(1); // simulate an OnChange still running
+    auto start = std::chrono::steady_clock::now();
+    observer.Drain();
+    auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - start).count();
+    EXPECT_GE(elapsedMs, 900);
+    EXPECT_LE(elapsedMs, 5000);
 }
 } // namespace MMI
 } // namespace OHOS
