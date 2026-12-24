@@ -16,9 +16,14 @@
 #ifndef JOYSTICK_LAYOUT_MAP_H
 #define JOYSTICK_LAYOUT_MAP_H
 
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 #include "libinput.h"
 #include "nocopyable.h"
@@ -32,6 +37,13 @@ namespace OHOS {
 namespace MMI {
 class JoystickLayoutMap final {
 public:
+    struct DeviceIdentifier {
+        std::string name;
+        uint32_t vendor { 0U };
+        uint32_t product { 0U };
+        uint32_t version { 0U };
+    };
+
     struct Key {
         int32_t keyCode_ { KeyEvent::KEYCODE_UNKNOWN };
         uint32_t flags_ { 0U };
@@ -51,8 +63,10 @@ public:
         int32_t flatOverride_ {};
     };
 
+    static void PrepareLayouts();
     static void AddConfigBasePath(const std::string &basePath);
     static std::shared_ptr<JoystickLayoutMap> Load(IInputServiceContext *env, struct libinput_device *device);
+    static std::shared_ptr<JoystickLayoutMap> Load(const DeviceIdentifier &device);
     static std::string MapAxisModeName(AxisMode mode);
 
     JoystickLayoutMap(IInputServiceContext *env, const std::string &filePath);
@@ -65,7 +79,9 @@ public:
 
 private:
     static std::string FormatConfigName(struct libinput_device *device);
+    static std::string FormatConfigName(const DeviceIdentifier &device);
     static std::string FormatConfigPath(const std::string &name);
+    static std::shared_ptr<JoystickLayoutMap> Load(IInputServiceContext *env, const DeviceIdentifier &device);
     static std::shared_ptr<JoystickLayoutMap> Load(IInputServiceContext *env, const std::string &filePath);
 
     void OnLoading();

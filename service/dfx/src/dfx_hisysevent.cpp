@@ -63,6 +63,41 @@ const std::string NAME_STYLUS { "stylus" };
 const std::string NAME_CANCEL { "cancel" };
 const std::string TOUCH_SCREEN_ON { "screen on" };
 static constexpr char WATCH_CROWN_MUTE[] { "WATCH_CROWN_MUTE" };
+
+void RecordSampledDispatchTime(DfxHisysevent::DispCastTime &stats, int64_t startTime)
+{
+    if (++stats.sampleCount != POINTER_CLEAR_TIMES) {
+        return;
+    }
+    stats.sampleCount = 0;
+    ++stats.totalTimes;
+    int64_t costTime = (GetSysClockTime() - startTime) / CONVERSION_US_TO_MS;
+    if (costTime <= TIMES_LEVEL1) {
+        ++stats.below10msTimes;
+    } else if (costTime <= TIMES_LEVEL2) {
+        ++stats.below25msTimes;
+    } else if (costTime <= TIMES_LEVEL4) {
+        ++stats.below50msTimes;
+    } else {
+        ++stats.above50msTimes;
+    }
+}
+
+void ReportDispatchTime(DfxHisysevent::DispCastTime &stats, const char *eventName, const char *message)
+{
+    if (stats.totalTimes < REPORT_DISPATCH_TIMES) {
+        return;
+    }
+    int32_t ret = HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::MULTI_MODAL_INPUT,
+        eventName, OHOS::HiviewDFX::HiSysEvent::EventType::STATISTIC,
+        "BELOW10MS", stats.below10msTimes, "BELOW25MS", stats.below25msTimes,
+        "BELOW50MS", stats.below50msTimes, "ABOVE50MS", stats.above50msTimes, "MSG", message);
+    if (ret != 0) {
+        MMI_HILOGE("HiviewDFX Write failed, ret:%{public}d", ret);
+        return;
+    }
+    stats = {};
+}
 } // namespace
 
 static std::string GetVendorInfo(const char* nodePath)
@@ -310,47 +345,12 @@ void DfxHisysevent::CalcKeyDispTimes()
 
 void DfxHisysevent::CalcPointerDispTimes()
 {
-    int64_t endTime = GetSysClockTime();
-    dispCastTime_.sampleCount++;
-    int64_t castTime = (endTime - dispatchStartTime_) / CONVERSION_US_TO_MS;
-    if (dispCastTime_.sampleCount == POINTER_CLEAR_TIMES) {
-        dispCastTime_.sampleCount = 0;
-        dispCastTime_.totalTimes++;
-        if (castTime <= TIMES_LEVEL1) {
-            dispCastTime_.below10msTimes++;
-        } else if (castTime <= TIMES_LEVEL2) {
-            dispCastTime_.below25msTimes++;
-        } else if (castTime <= TIMES_LEVEL4) {
-            dispCastTime_.below50msTimes++;
-        } else {
-            dispCastTime_.above50msTimes++;
-        }
-    }
+    RecordSampledDispatchTime(dispCastTime_, dispatchStartTime_);
 }
 
 void DfxHisysevent::ReportDispTimes()
 {
-    if (dispCastTime_.totalTimes >= REPORT_DISPATCH_TIMES) {
-        int32_t ret = HiSysEventWrite(
-            OHOS::HiviewDFX::HiSysEvent::Domain::MULTI_MODAL_INPUT,
-            "INPUT_DISPATCH_TIME",
-            OHOS::HiviewDFX::HiSysEvent::EventType::STATISTIC,
-            "BELOW10MS", dispCastTime_.below10msTimes,
-            "BELOW25MS", dispCastTime_.below25msTimes,
-            "BELOW50MS", dispCastTime_.below50msTimes,
-            "ABOVE50MS", dispCastTime_.above50msTimes,
-            "MSG", "The costing time to dispatch event");
-        if (ret != 0) {
-            MMI_HILOGE("HiviewDFX Write failed, ret:%{public}d", ret);
-        } else {
-            dispCastTime_.sampleCount = 0;
-            dispCastTime_.totalTimes = 0;
-            dispCastTime_.below10msTimes = 0;
-            dispCastTime_.below25msTimes = 0;
-            dispCastTime_.below50msTimes = 0;
-            dispCastTime_.above50msTimes = 0;
-        }
-    }
+    ReportDispatchTime(dispCastTime_, "INPUT_DISPATCH_TIME", "The costing time to dispatch event");
 }
 
 void DfxHisysevent::CalcComboStartTimes(const int32_t keyDownDuration)
@@ -1383,5 +1383,16 @@ void DfxHisysevent::ReportTouchpadSwipeInwardEvent()
         MMI_HILOGE("HiviewDFX Write failed, ret:%{public}d", ret);
     }
 }
+void DfxHisysevent::CalcGamepadAxisDispTimes()
+{
+    RecordSampledDispatchTime(gamepadAxisDispCastTime_, dispatchStartTime_);
+}
+
+void DfxHisysevent::ReportGamepadAxisDispTimes()
+{
+    ReportDispatchTime(gamepadAxisDispCastTime_, "GAMEPAD_AXIS_DISPATCH_TIME",
+        "The costing time to dispatch gamepad axis event");
+}
+
 } // namespace MMI
 } // namespace OHOS

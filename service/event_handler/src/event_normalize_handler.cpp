@@ -633,6 +633,7 @@ void EventNormalizeHandler::UpdateKeyEventHandlerChain(const std::shared_ptr<Key
 }
 #endif // OHOS_BUILD_ENABLE_KEYBOARD
 
+
 int32_t EventNormalizeHandler::HandleMouseEvent(libinput_event* event)
 {
 #ifdef OHOS_BUILD_ENABLE_POINTER

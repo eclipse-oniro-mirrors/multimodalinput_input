@@ -80,6 +80,8 @@ inline constexpr HandleEventType HANDLE_EVENT_TYPE_THREEFINGERSTAP { 1u << 9 };
 inline constexpr HandleEventType HANDLE_EVENT_TYPE_SWIPEINWARD { 1u << 10 };
 inline constexpr HandleEventType HANDLE_EVENT_TYPE_PRE_KEY { 1u << 11 };
 inline constexpr HandleEventType HANDLE_EVENT_TYPE_FINGERPRINT { 1u << 12 };
+// Axis events require an explicit subscription; keep the legacy ALL mask unchanged.
+inline constexpr HandleEventType HANDLE_EVENT_TYPE_AXIS { 1u << 14 };
 inline constexpr HandleEventType HANDLE_EVENT_TYPE_ALL {
     HANDLE_EVENT_TYPE_KEY | HANDLE_EVENT_TYPE_POINTER | HANDLE_EVENT_TYPE_TOUCH_GESTURE |
     HANDLE_EVENT_TYPE_TOUCH | HANDLE_EVENT_TYPE_MOUSE | HANDLE_EVENT_TYPE_PINCH |

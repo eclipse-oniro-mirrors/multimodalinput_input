@@ -14,6 +14,7 @@
  */
 
 #include <fstream>
+#include <utility>
 #include <linux/input.h>
 
 #include <gmock/gmock.h>
@@ -46,6 +47,7 @@ constexpr char CONFIG_NAME_VERSION[] {
 constexpr char CONFIG_NAME_DEVICE[] {
     "/data/service/el1/public/multimodalinput/joystick/layout/BTP-A2P3A_NearLink.json"
 };
+constexpr char IDENTITY_CONFIG_BASE_PATH[] { "/data/test/joystick_layout_identity_test" };
 constexpr std::uintmax_t MAX_SIZE_OF_CONFIG { 4096 };
 } // namespace
 
@@ -60,6 +62,9 @@ public:
     void TearDown();
 
 private:
+    bool BuildIdentityLayout(const std::string &name, PointerEvent::AxisType axis);
+    static void CheckIdentityLayout(const JoystickLayoutMap::DeviceIdentifier &device, const std::string &name,
+        PointerEvent::AxisType axis);
     void BuildJoystickLayoutMap103();
     void BuildJoystickLayoutMap104();
     std::unique_ptr<cJSON, std::function<void(cJSON *)>> BuildKeyMap001();
@@ -71,6 +76,8 @@ private:
     std::unique_ptr<cJSON, std::function<void(cJSON *)>> BuildAxisMap004();
 
     InputServiceContext env_ {};
+    std::vector<std::filesystem::path> originalConfigBasePaths_;
+    std::vector<std::filesystem::path> identityConfigFiles_;
 };
 
 void JoystickLayoutMapTest::SetUpTestCase()
@@ -88,11 +95,164 @@ void JoystickLayoutMapTest::TearDownTestCase()
 {}
 
 void JoystickLayoutMapTest::SetUp()
-{}
+{
+    originalConfigBasePaths_ = JoystickLayoutMap::configBasePaths_;
+}
 
 void JoystickLayoutMapTest::TearDown()
 {
     std::filesystem::remove(g_cfgName);
+    for (const auto &path : std::as_const(identityConfigFiles_)) {
+        std::error_code ec {};
+        std::filesystem::remove(path, ec);
+    }
+    std::error_code ec {};
+    std::filesystem::remove(IDENTITY_CONFIG_BASE_PATH, ec);
+    JoystickLayoutMap::configBasePaths_ = originalConfigBasePaths_;
+}
+
+bool JoystickLayoutMapTest::BuildIdentityLayout(const std::string &name, PointerEvent::AxisType axis)
+{
+    std::filesystem::path outputPath { IDENTITY_CONFIG_BASE_PATH };
+    std::error_code ec {};
+    std::filesystem::create_directory(outputPath, ec);
+    if (ec) {
+        return false;
+    }
+    outputPath.append(name);
+    identityConfigFiles_.push_back(outputPath);
+    JoystickLayoutMap layoutMap { &env_, outputPath.string() };
+    JoystickLayoutMap::Key keyInfo { .keyCode_ = KeyEvent::KEYCODE_BUTTON_THUMBL };
+    layoutMap.keys_.emplace(BTN_THUMBL, keyInfo);
+    JoystickLayoutMap::AxisInfo axisInfo { .axis_ = axis };
+    layoutMap.axes_.emplace(ABS_Z, axisInfo);
+    JoystickLayoutMapBuilder::BuildJoystickLayoutMap(layoutMap, outputPath.string());
+    JoystickLayoutMap::AddConfigBasePath(IDENTITY_CONFIG_BASE_PATH);
+    return std::filesystem::is_regular_file(outputPath, ec);
+}
+
+void JoystickLayoutMapTest::CheckIdentityLayout(const JoystickLayoutMap::DeviceIdentifier &device,
+    const std::string &name, PointerEvent::AxisType axis)
+{
+    auto layout = JoystickLayoutMap::Load(device);
+    ASSERT_NE(layout, nullptr);
+    std::filesystem::path expectedPath { IDENTITY_CONFIG_BASE_PATH };
+    expectedPath.append(name);
+    EXPECT_EQ(layout->GetFilePath(), expectedPath.string());
+    auto axisInfo = layout->MapAxis(ABS_Z);
+    ASSERT_TRUE(axisInfo);
+    EXPECT_EQ(axisInfo->axis_, axis);
+    auto keyInfo = layout->MapKey(BTN_THUMBL);
+    ASSERT_TRUE(keyInfo);
+    EXPECT_EQ(keyInfo->keyCode_, KeyEvent::KEYCODE_BUTTON_THUMBL);
+}
+
+/**
+ * @tc.name: LoadDeviceIdentifier_001
+ * @tc.desc: Prefer the vendor, product and version layout over product and device name layouts.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(JoystickLayoutMapTest, LoadDeviceIdentifier_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    ASSERT_TRUE(BuildIdentityLayout("Identity_Priority_Gamepad.json", PointerEvent::AXIS_TYPE_ABS_RZ));
+    ASSERT_TRUE(BuildIdentityLayout("Vendor_f001_Product_f002.json", PointerEvent::AXIS_TYPE_ABS_BRAKE));
+    ASSERT_TRUE(BuildIdentityLayout("Vendor_f001_Product_f002_Version_0003.json", PointerEvent::AXIS_TYPE_ABS_GAS));
+    JoystickLayoutMap::DeviceIdentifier device { "Identity Priority Gamepad", 0xf001U, 0xf002U, 0x0003U };
+    CheckIdentityLayout(device, "Vendor_f001_Product_f002_Version_0003.json", PointerEvent::AXIS_TYPE_ABS_GAS);
+}
+
+/**
+ * @tc.name: LoadDeviceIdentifier_002
+ * @tc.desc: Fall back from an unavailable version to the vendor and product layout before the device name.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(JoystickLayoutMapTest, LoadDeviceIdentifier_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    ASSERT_TRUE(BuildIdentityLayout("Identity_Priority_Gamepad.json", PointerEvent::AXIS_TYPE_ABS_RZ));
+    ASSERT_TRUE(BuildIdentityLayout("Vendor_f001_Product_f002.json", PointerEvent::AXIS_TYPE_ABS_BRAKE));
+    JoystickLayoutMap::DeviceIdentifier device { "Identity Priority Gamepad", 0xf001U, 0xf002U, 0x0003U };
+    CheckIdentityLayout(device, "Vendor_f001_Product_f002.json", PointerEvent::AXIS_TYPE_ABS_BRAKE);
+}
+
+/**
+ * @tc.name: LoadDeviceIdentifier_003
+ * @tc.desc: Fall back to the sanitized device name when no vendor and product layout is available.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(JoystickLayoutMapTest, LoadDeviceIdentifier_003, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    ASSERT_TRUE(BuildIdentityLayout("Identity_Priority_Gamepad.json", PointerEvent::AXIS_TYPE_ABS_RZ));
+    JoystickLayoutMap::DeviceIdentifier device { "Identity Priority Gamepad", 0xf001U, 0xf002U, 0x0003U };
+    CheckIdentityLayout(device, "Identity_Priority_Gamepad.json", PointerEvent::AXIS_TYPE_ABS_RZ);
+}
+
+/**
+ * @tc.name: LoadDeviceIdentifier_004
+ * @tc.desc: Load Xbox trigger, right stick and center button mappings without a libinput device.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(JoystickLayoutMapTest, LoadDeviceIdentifier_004, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    JoystickLayoutMap::DeviceIdentifier device { "Microsoft X-Box 360 pad", 0x045eU, 0x028eU, 0x0114U };
+    auto layout = JoystickLayoutMap::Load(device);
+    ASSERT_NE(layout, nullptr);
+    EXPECT_EQ(layout->GetFilePath(), std::string(CONFIG_BASE_PATH) + "/Vendor_045e_Product_028e.json");
+    auto keyInfo = layout->MapKey(BTN_MODE);
+    ASSERT_TRUE(keyInfo);
+    EXPECT_EQ(keyInfo->keyCode_, KeyEvent::KEYCODE_BUTTON_MODE);
+    auto leftTrigger = layout->MapAxis(ABS_Z);
+    auto rightTrigger = layout->MapAxis(ABS_RZ);
+    auto rightStickX = layout->MapAxis(ABS_RX);
+    auto rightStickY = layout->MapAxis(ABS_RY);
+    ASSERT_TRUE(leftTrigger);
+    ASSERT_TRUE(rightTrigger);
+    ASSERT_TRUE(rightStickX);
+    ASSERT_TRUE(rightStickY);
+    EXPECT_EQ(leftTrigger->axis_, PointerEvent::AXIS_TYPE_ABS_BRAKE);
+    EXPECT_EQ(rightTrigger->axis_, PointerEvent::AXIS_TYPE_ABS_GAS);
+    EXPECT_EQ(rightStickX->axis_, PointerEvent::AXIS_TYPE_ABS_Z);
+    EXPECT_EQ(rightStickY->axis_, PointerEvent::AXIS_TYPE_ABS_RZ);
+}
+
+/**
+ * @tc.name: LoadDeviceIdentifier_005
+ * @tc.desc: Load Sony vendor button and separate trigger and right stick mappings without a libinput device.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(JoystickLayoutMapTest, LoadDeviceIdentifier_005, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    JoystickLayoutMap::DeviceIdentifier device { "Wireless Controller", 0x054cU, 0x05c4U, 0x8100U };
+    auto layout = JoystickLayoutMap::Load(device);
+    ASSERT_NE(layout, nullptr);
+    EXPECT_EQ(layout->GetFilePath(), std::string(CONFIG_NAME_VERSION));
+    auto keyInfo = layout->MapKey(BTN_NORTH);
+    ASSERT_TRUE(keyInfo);
+    EXPECT_EQ(keyInfo->keyCode_, KeyEvent::KEYCODE_BUTTON_Y);
+    auto triggerKey = layout->MapKey(BTN_TL2);
+    ASSERT_TRUE(triggerKey);
+    EXPECT_EQ(triggerKey->keyCode_, KeyEvent::KEYCODE_BUTTON_L2);
+    auto leftTrigger = layout->MapAxis(ABS_Z);
+    auto rightTrigger = layout->MapAxis(ABS_RZ);
+    auto rightStickX = layout->MapAxis(ABS_RX);
+    auto rightStickY = layout->MapAxis(ABS_RY);
+    ASSERT_TRUE(leftTrigger);
+    ASSERT_TRUE(rightTrigger);
+    ASSERT_TRUE(rightStickX);
+    ASSERT_TRUE(rightStickY);
+    EXPECT_EQ(leftTrigger->axis_, PointerEvent::AXIS_TYPE_ABS_BRAKE);
+    EXPECT_EQ(rightTrigger->axis_, PointerEvent::AXIS_TYPE_ABS_GAS);
+    EXPECT_EQ(rightStickX->axis_, PointerEvent::AXIS_TYPE_ABS_Z);
+    EXPECT_EQ(rightStickY->axis_, PointerEvent::AXIS_TYPE_ABS_RZ);
 }
 
 /**

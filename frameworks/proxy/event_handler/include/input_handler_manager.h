@@ -43,6 +43,9 @@ public:
     void OnConnected();
     void OnDisconnected();
 #endif // OHOS_BUILD_ENABLE_INTERCEPTOR || OHOS_BUILD_ENABLE_MONITOR
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    void OnInputEvent(std::shared_ptr<AxisEvent> axisEvent, uint32_t deviceTags);
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
     bool HasHandler(int32_t handlerId);
     virtual InputHandlerType GetHandlerType() const = 0;
     HandleEventType GetEventType() const;
@@ -127,6 +130,9 @@ private:
         std::map<int32_t, std::shared_ptr<IInputEventConsumer>> &consumerInfos);
 #endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
     void RegisterGestureMonitors() const;
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    std::map<int32_t, std::shared_ptr<IInputEventConsumer>> GetAxisConsumers(uint32_t deviceTags);
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 
 private:
     std::list<Handler> interHandlers_;

@@ -82,6 +82,7 @@ void InputActiveSubscriberHandler::HandleTouchEvent(const std::shared_ptr<Pointe
 }
 #endif // OHOS_BUILD_ENABLE_TOUCH
 
+
 #ifdef OHOS_BUILD_ENABLE_SWITCH
 void InputActiveSubscriberHandler::HandleSwitchEvent(const std::shared_ptr<SwitchEvent> switchEvent)
 {

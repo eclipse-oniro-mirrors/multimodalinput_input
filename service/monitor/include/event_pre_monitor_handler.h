@@ -36,6 +36,9 @@ public:
 #ifdef OHOS_BUILD_ENABLE_TOUCH
     void HandleTouchEvent(const std::shared_ptr<PointerEvent> pointerEvent) override;
 #endif // OHOS_BUILD_ENABLE_TOUCH
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    void HandleAxisEvent(const std::shared_ptr<AxisEvent> axisEvent) override;
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 
     int32_t AddInputHandler(SessionPtr sess, int32_t handlerId, HandleEventType eventType, std::vector<int32_t> keys);
     void RemoveInputHandler(SessionPtr sess, int32_t handlerId);
@@ -87,6 +90,9 @@ private:
 #if defined(OHOS_BUILD_ENABLE_POINTER) || defined(OHOS_BUILD_ENABLE_TOUCH)
         virtual bool HandleEvent(std::shared_ptr<PointerEvent> pointerEvent) override;
 #endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+        virtual bool HandleEvent(std::shared_ptr<AxisEvent> axisEvent) override;
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
         int32_t AddMonitor(const std::shared_ptr<SessionHandler> monitor, std::vector<int32_t> keys);
         void RemoveMonitor(SessionPtr sess, int32_t handlerId);
         bool IsEqualsKeys(std::vector<int32_t> newKeys, std::vector<int32_t> oldKeys);

@@ -16,6 +16,7 @@
 #ifndef INPUT_EVENT_DATA_TRANSFORMATION_H
 #define INPUT_EVENT_DATA_TRANSFORMATION_H
 
+#include "axis_event.h"
 #include "key_event.h"
 #include "long_press_event.h"
 #include "net_packet.h"
@@ -30,6 +31,8 @@ class InputEventDataTransformation {
 
 public:
     static int32_t KeyEventToNetPacket(const std::shared_ptr<KeyEvent> key, NetPacket &pkt);
+    static int32_t AxisEventToNetPacket(const std::shared_ptr<AxisEvent> axis, NetPacket &pkt);
+    static int32_t NetPacketToAxisEvent(NetPacket &pkt, std::shared_ptr<AxisEvent> axis);
     static int32_t NetPacketToKeyEvent(NetPacket &pkt, std::shared_ptr<KeyEvent> key);
     static int32_t SwitchEventToNetPacket(const std::shared_ptr<SwitchEvent> key, NetPacket &pkt);
     static int32_t NetPacketToSwitchEvent(NetPacket &pkt, std::shared_ptr<SwitchEvent> key);

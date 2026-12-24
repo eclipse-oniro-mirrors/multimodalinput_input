@@ -51,6 +51,8 @@ enum class MmiMessageId : int32_t {
     ON_HOOK_AXIS_EVENT,
     ON_HOOK_DISABLE,
     ON_INPUT_HOOK_KEY_EVENT,
+    ON_AXIS_EVENT,
+    REPORT_AXIS_EVENT,
 };
 
 enum TokenType : int32_t {

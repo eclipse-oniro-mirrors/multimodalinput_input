@@ -65,6 +65,11 @@ public:
         resultValue = true;
         return ERR_OK;
     }
+    ErrCode HandleAxisEvent(const std::shared_ptr<AxisEvent>& event, bool &resultValue) override
+    {
+        resultValue = true;
+        return ERR_OK;
+    }
 };
 
 /**

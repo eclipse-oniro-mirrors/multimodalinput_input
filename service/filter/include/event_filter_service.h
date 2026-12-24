@@ -26,12 +26,15 @@ class EventFilterService final : public EventFilterStub {
 public:
     static int32_t GetNextId();
     EventFilterService(std::shared_ptr<IInputEventFilter> filter) : filter_(filter) {}
+    explicit EventFilterService(std::shared_ptr<IAxisInputEventFilter> filter) : axisFilter_(filter) {}
     DISALLOW_COPY_AND_MOVE(EventFilterService);
     ~EventFilterService() override = default;
     ErrCode HandleKeyEvent(const std::shared_ptr<KeyEvent>& event, bool &resultValue) override;
     ErrCode HandlePointerEvent(const std::shared_ptr<PointerEvent>& event, bool &resultValue) override;
+    ErrCode HandleAxisEvent(const std::shared_ptr<AxisEvent>& event, bool &resultValue) override;
 private:
     const std::shared_ptr<IInputEventFilter> filter_;
+    const std::shared_ptr<IAxisInputEventFilter> axisFilter_;
     static inline int32_t filterIdSeed_ { 0 };
     static inline std::mutex mutex_;
 };

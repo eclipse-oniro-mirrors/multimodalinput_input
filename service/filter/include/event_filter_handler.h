@@ -36,12 +36,18 @@ public:
 #ifdef OHOS_BUILD_ENABLE_TOUCH
     void HandleTouchEvent(const std::shared_ptr<PointerEvent> pointerEvent) override;
 #endif // OHOS_BUILD_ENABLE_TOUCH
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    void HandleAxisEvent(const std::shared_ptr<AxisEvent> axisEvent) override;
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
     int32_t AddInputEventFilter(sptr<IEventFilter> filter, int32_t filterId, int32_t priority, uint32_t deviceTags,
         int32_t clientPid);
     int32_t RemoveInputEventFilter(int32_t filterId, int32_t clientPid);
     void Dump(int32_t fd, const std::vector<std::string> &args);
     bool HandleKeyEventFilter(std::shared_ptr<KeyEvent> event);
     bool HandlePointerEventFilter(std::shared_ptr<PointerEvent> event);
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    bool HandleAxisEventFilter(std::shared_ptr<AxisEvent> event);
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
     bool CheckCapability(uint32_t deviceTags, std::shared_ptr<PointerEvent> event);
 private:
     bool TouchPadKnuckleDoubleClickHandle(std::shared_ptr<KeyEvent> event);

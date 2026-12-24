@@ -32,7 +32,6 @@ ohos_shared_library("mmi_joystick_event_normalization") {
   sources = [
     "src/joystick_event_normalize.cpp",
     "src/joystick_event_processor.cpp",
-    "src/joystick_layout_map.cpp",
   ]
 
   configs = [ "${mmi_path}/common/anco/comm:mmi_anco_channel_config" ]
@@ -83,11 +82,16 @@ ohos_source_set("joystick_event_normalization") {
     "${mmi_path}/service/joystick/include",
   ]
 
-  sources = [ "src/joystick_event_interface.cpp" ]
+  sources = [
+    "src/joystick_event_interface.cpp",
+    "src/joystick_layout_map.cpp",
+  ]
 
   configs = [ "${mmi_path}/common/anco/comm:mmi_anco_channel_config" ]
 
   public_configs = [ ":joystick_event_normalization_public_config" ]
+
+  public_deps = [ "${mmi_path}/common/property_name_mapper" ]
 
   defines = input_default_defines
 
@@ -100,6 +104,7 @@ ohos_source_set("joystick_event_normalization") {
   ]
 
   external_deps = [
+    "cJSON:cjson",
     "c_utils:utils",
     "ffrt:libffrt",
     "hilog:libhilog",

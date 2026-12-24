@@ -15,6 +15,8 @@
 
 #include "input_handler_manager.h"
 
+#include <utility>
+
 #include "anr_handler.h"
 #include "bytrace_adapter.h"
 #include "multimodal_event_handler.h"
@@ -32,6 +34,16 @@ constexpr int32_t DEVICE_TAGS { 1 };
 constexpr int32_t THREE_FINGERS { 3 };
 constexpr int32_t FOUR_FINGERS { 4 };
 constexpr int32_t COMMON_PARAMETER_ERROR { -401 };
+
+HandleEventType GetRequestedInterceptorEventType(HandleEventType eventType)
+{
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    return eventType & HANDLE_EVENT_TYPE_AXIS;
+#else
+    (void)eventType;
+    return HANDLE_EVENT_TYPE_NONE;
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
+}
 } // namespace
 InputHandlerManager::InputHandlerManager()
 {
@@ -49,7 +61,7 @@ int32_t InputHandlerManager::AddHandler(InputHandlerType handlerType, std::share
     CALL_DEBUG_ENTER;
     CHKPR(consumer, INVALID_HANDLER_ID);
     if (handlerType == InputHandlerType::INTERCEPTOR) {
-        eventType = HANDLE_EVENT_TYPE_NONE;
+        eventType = GetRequestedInterceptorEventType(eventType);
         if ((deviceTags & CapabilityToTags(InputDeviceCapability::INPUT_DEV_CAP_KEYBOARD)) != 0) {
             eventType |= HANDLE_EVENT_TYPE_KEY;
         }
@@ -1002,5 +1014,44 @@ void InputHandlerManager::RegisterGestureMonitors() const
         }
     }
 }
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+void InputHandlerManager::OnInputEvent(std::shared_ptr<AxisEvent> axisEvent, uint32_t deviceTags)
+{
+    CHK_PID_AND_TID();
+    if (axisEvent == nullptr) {
+        return;
+    }
+    const auto consumers = GetAxisConsumers(deviceTags);
+    for (const auto &[handlerId, consumer] : consumers) {
+        consumer->OnInputEvent(axisEvent);
+        MMI_HILOG_DISPATCHD("Axis handler:%{public}d axisType:%{public}d", handlerId, axisEvent->GetAxisType());
+    }
+}
+
+std::map<int32_t, std::shared_ptr<IInputEventConsumer>> InputHandlerManager::GetAxisConsumers(
+    uint32_t deviceTags)
+{
+    std::map<int32_t, std::shared_ptr<IInputEventConsumer>> consumers;
+    std::lock_guard guard(mtxHandlers_);
+    if (GetHandlerType() == InputHandlerType::MONITOR) {
+        for (const auto &[id, handler] : std::as_const(monitorHandlers_)) {
+            if ((handler.eventType_ & HANDLE_EVENT_TYPE_AXIS) != 0 && handler.consumer_ != nullptr) {
+                consumers.emplace(id, handler.consumer_);
+            }
+        }
+    } else if (GetHandlerType() == InputHandlerType::INTERCEPTOR) {
+        const uint32_t capJoystick = CapabilityToTags(INPUT_DEV_CAP_JOYSTICK);
+        for (const auto &handler : std::as_const(interHandlers_)) {
+            if ((handler.eventType_ & HANDLE_EVENT_TYPE_AXIS) != 0 &&
+                (handler.deviceTags_ & deviceTags & capJoystick) != 0 && handler.consumer_ != nullptr) {
+                consumers.emplace(handler.handlerId_, handler.consumer_);
+                break;
+            }
+        }
+    }
+    return consumers;
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
+
 } // namespace MMI
 } // namespace OHOS

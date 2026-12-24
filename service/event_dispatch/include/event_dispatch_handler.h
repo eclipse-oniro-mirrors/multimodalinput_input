@@ -75,6 +75,10 @@ public:
 #ifdef OHOS_BUILD_ENABLE_TOUCH
     void HandleTouchEvent(const std::shared_ptr<PointerEvent> pointerEvent) override;
 #endif // OHOS_BUILD_ENABLE_TOUCH
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    void HandleAxisEvent(const std::shared_ptr<AxisEvent> axisEvent) override;
+    int32_t DispatchAxisEvent(int32_t fd, UDSServer& udsServer, std::shared_ptr<AxisEvent> axisEvent);
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
     int32_t DispatchKeyEventPid(UDSServer& udsServer, std::shared_ptr<KeyEvent> key);
     int32_t DispatchKeyEvent(int32_t fd, UDSServer& udsServer, std::shared_ptr<KeyEvent> key);
@@ -93,8 +97,14 @@ public:
     void DumpAssetChecker(int32_t fd);
     void PreloadAgentAppStatus();
 private:
+#if defined(OHOS_BUILD_ENABLE_POINTER) || defined(OHOS_BUILD_ENABLE_GAMEPAD)
+    int32_t ResolveFocusedTarget(const std::shared_ptr<InputEvent> &event, WindowInfo &focusWindow) const;
+#endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_GAMEPAD
     void DispatchPointerEventInner(std::shared_ptr<PointerEvent> point, int32_t fd);
     void LogBlockedPointerEvent(const std::shared_ptr<PointerEvent>& point);
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    void HandleAxisEventInner(const std::shared_ptr<AxisEvent> axisEvent);
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
     void HandleMultiWindowPointerEvent(std::shared_ptr<PointerEvent> point,
         PointerEvent::PointerItem pointerItem);
     bool ReissueEvent(std::shared_ptr<PointerEvent> &point, int32_t windowId, std::optional<WindowInfo> &windowInfo);

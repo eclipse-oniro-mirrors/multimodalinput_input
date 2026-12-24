@@ -92,10 +92,56 @@ void EventDispatchHandler::HandleKeyEvent(const std::shared_ptr<KeyEvent> keyEve
 }
 #endif // OHOS_BUILD_ENABLE_KEYBOARD
 
+#if defined(OHOS_BUILD_ENABLE_POINTER) || defined(OHOS_BUILD_ENABLE_GAMEPAD)
+int32_t EventDispatchHandler::ResolveFocusedTarget(
+    const std::shared_ptr<InputEvent> &event, WindowInfo &focusWindow) const
+{
+    auto udsServer = InputHandler->GetUDSServer();
+    if (event == nullptr || udsServer == nullptr) {
+        return RET_ERR;
+    }
+    int32_t displayId = event->GetTargetDisplayId();
+    if (displayId < 0) {
+        displayId = WIN_MGR->GetBindDisplayIdByInputDevice(event->GetDeviceId());
+    }
+    int32_t groupId = WIN_MGR->FindDisplayGroupId(displayId);
+    if (!WIN_MGR->GetFocusedWindowInfo(focusWindow, groupId)) {
+        return RET_ERR;
+    }
+    const int32_t recipientPid = focusWindow.agentPid >= 0 ? focusWindow.agentPid : focusWindow.pid;
+    int32_t fd = udsServer->GetClientFd(recipientPid);
+    if (fd >= 0) {
+        event->SetTargetDisplayId(focusWindow.displayId);
+        event->SetTargetWindowId(focusWindow.id);
+        event->SetAgentWindowId(focusWindow.agentWindowId);
+    }
+    return fd;
+}
+#endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_GAMEPAD
+
 #ifdef OHOS_BUILD_ENABLE_POINTER
 void EventDispatchHandler::HandlePointerEvent(const std::shared_ptr<PointerEvent> pointerEvent)
 {
     CHKPV(pointerEvent);
+    if (pointerEvent->GetSourceType() == PointerEvent::SOURCE_TYPE_JOYSTICK &&
+        (pointerEvent->GetPointerAction() == PointerEvent::POINTER_ACTION_AXIS_BEGIN ||
+        pointerEvent->GetPointerAction() == PointerEvent::POINTER_ACTION_AXIS_UPDATE ||
+        pointerEvent->GetPointerAction() == PointerEvent::POINTER_ACTION_AXIS_END)) {
+        WindowInfo focusWindow;
+        int32_t fd = ResolveFocusedTarget(pointerEvent, focusWindow);
+        if (fd < 0) {
+            return;
+        }
+        PointerEvent::PointerItem item;
+        if (pointerEvent->GetPointerItem(pointerEvent->GetPointerId(), item)) {
+            item.SetTargetWindowId(focusWindow.id);
+            pointerEvent->UpdatePointerItem(pointerEvent->GetPointerId(), item);
+        }
+        EnsureMouseEventCycle(pointerEvent);
+        DispatchPointerEventInner(pointerEvent, fd);
+        CleanMouseEventCycle(pointerEvent);
+        return;
+    }
     EnsureMouseEventCycle(pointerEvent);
     HandlePointerEventInner(pointerEvent);
     CleanMouseEventCycle(pointerEvent);
@@ -113,6 +159,58 @@ void EventDispatchHandler::HandleTouchEvent(const std::shared_ptr<PointerEvent> 
     }
 }
 #endif // OHOS_BUILD_ENABLE_TOUCH
+
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+void EventDispatchHandler::HandleAxisEvent(const std::shared_ptr<AxisEvent> axisEvent)
+{
+    if (axisEvent == nullptr) {
+        return;
+    }
+    HandleAxisEventInner(axisEvent);
+}
+
+void EventDispatchHandler::HandleAxisEventInner(const std::shared_ptr<AxisEvent> axisEvent)
+{
+    auto udsServer = InputHandler->GetUDSServer();
+    if (axisEvent == nullptr || udsServer == nullptr) {
+        return;
+    }
+    WindowInfo focusWindow;
+    int32_t fd = ResolveFocusedTarget(axisEvent, focusWindow);
+    if (fd >= 0) {
+        DispatchAxisEvent(fd, *udsServer, axisEvent);
+    }
+}
+
+int32_t EventDispatchHandler::DispatchAxisEvent(int32_t fd, UDSServer& udsServer, std::shared_ptr<AxisEvent> axisEvent)
+{
+    if (axisEvent == nullptr) {
+        return PARAM_INPUT_INVALID;
+    }
+    auto session = udsServer.GetSession(fd);
+    if (session == nullptr) {
+        return RET_ERR;
+    }
+#ifdef OHOS_SUSPEND_STATE_MANAGER
+    if (SuspendStateManager::GetInstance().IsFrozen(session->GetPid())) {
+        return RET_ERR;
+    }
+#endif // OHOS_SUSPEND_STATE_MANAGER
+    if (assetChecker_ != nullptr && assetChecker_->HandleEvent(axisEvent)) {
+        return RET_ERR;
+    }
+    NetPacket pkt(MmiMessageId::ON_AXIS_EVENT);
+    if (InputEventDataTransformation::AxisEventToNetPacket(axisEvent, pkt) != RET_OK || pkt.ChkRWError()) {
+        MMI_HILOGE("Packet write axis event failed");
+        return RET_ERR;
+    }
+    if (!udsServer.SendMsg(fd, pkt)) {
+        MMI_HILOGE("Sending structure of AxisEvent failed! errCode:%{public}d", MSG_SEND_FAIL);
+        return MSG_SEND_FAIL;
+    }
+    return RET_OK;
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 
 #if defined(OHOS_BUILD_ENABLE_POINTER) || defined(OHOS_BUILD_ENABLE_TOUCH)
 void EventDispatchHandler::FilterInvalidPointerItem(const std::shared_ptr<PointerEvent> pointerEvent, int32_t fd)

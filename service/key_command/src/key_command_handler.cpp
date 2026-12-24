@@ -196,6 +196,19 @@ void KeyCommandHandler::HandleTouchEvent(const std::shared_ptr<PointerEvent> poi
 }
 #endif // OHOS_BUILD_ENABLE_TOUCH
 
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+void KeyCommandHandler::HandleAxisEvent(const std::shared_ptr<AxisEvent> axisEvent)
+{
+    if (axisEvent == nullptr) {
+        return;
+    }
+    if (nextHandler_ == nullptr) {
+        return;
+    }
+    nextHandler_->HandleAxisEvent(axisEvent);
+}
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
+
 #ifdef OHOS_BUILD_ENABLE_TOUCH
 void KeyCommandHandler::OnHandleTouchEvent(const std::shared_ptr<PointerEvent> touchEvent)
 {

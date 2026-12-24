@@ -26,6 +26,7 @@ hilog_root = "//base/hiviewdfx/hilog"
 mmi_ext_path = "//vendor/huawei/foundation/multimodalinput/input_ext"
 
 declare_args() {
+  input_feature_raw_event = false
   hitrace_enabled = false
   call_manager_service_enabled = false
   resource_schedule_service_enabled = false
@@ -419,6 +420,7 @@ if (input_feature_mouse) {
 
 if (input_feature_joystick) {
   input_default_defines += [ "OHOS_BUILD_ENABLE_JOYSTICK" ]
+  input_default_defines += [ "OHOS_BUILD_ENABLE_GAMEPAD" ]
 }
 
 if (input_feature_short_key) {
@@ -624,4 +626,8 @@ if (defined(global_parts_info) &&
 
 if (input_feature_api_metrics_histogram) {
   input_default_defines += [ "OHOS_BUILD_ENABLE_API_METRICS_HISTOGRAM" ]
+}
+
+if (input_feature_raw_event) {
+  input_default_defines += [ "OHOS_BUILD_ENABLE_RAW_EVENT" ]
 }

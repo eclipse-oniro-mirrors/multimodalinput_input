@@ -78,6 +78,16 @@ public:
     int32_t UpdateWindowInfo(const WindowGroupInfo &windowGroupInfo);
 
     int32_t AddInputEventFilter(std::shared_ptr<IInputEventFilter> filter, int32_t priority, uint32_t deviceTags);
+    /**
+     * @brief Adds an explicitly opted-in raw gamepad axis filter using the existing filter permission checks.
+     * @param filter Receives raw gamepad AxisEvent objects. Key and pointer filters use AddInputEventFilter.
+     * @param priority Lower values run before higher values.
+     * @param deviceTags Device capabilities to filter; must include INPUT_DEV_CAP_JOYSTICK.
+     * @return The filter ID on success, or an error if filtering/gamepad support is unavailable.
+     * @since 23
+     */
+    int32_t AddAxisInputEventFilter(std::shared_ptr<IAxisInputEventFilter> filter, int32_t priority,
+        uint32_t deviceTags);
     int32_t RemoveInputEventFilter(int32_t filterId);
 
     /**
@@ -287,6 +297,18 @@ public:
      * @since 9
      */
     int32_t AddMonitor(std::function<void(std::shared_ptr<PointerEvent>)> monitor);
+
+    /**
+     * @brief Adds an axis input event monitor. After such a monitor is added,
+     * an input event is copied and distributed to the monitor while being distributed to the original target.
+     * @param monitor Indicates the input event monitor. After an input event is generated,
+     * the functions of the monitor object will be called.
+     * @return Returns the monitor ID, which uniquely identifies a monitor in the process.
+     * If the value is greater than or equal to <b>0</b>, the monitor is successfully added. Otherwise,
+     * the monitor fails to be added.
+     * @since 23
+     */
+    int32_t AddMonitor(std::function<void(std::shared_ptr<AxisEvent>)> monitor);
 
     /**
      * @brief Adds an input event monitor. After such a monitor is added,

@@ -16,6 +16,7 @@
 #ifndef I_INPUT_EVENT_MONITOR_HANDLER_H
 #define I_INPUT_EVENT_MONITOR_HANDLER_H
 
+#include "axis_event.h"
 #include "key_event.h"
 #include "pointer_event.h"
 
@@ -31,6 +32,12 @@ public:
 #if defined(OHOS_BUILD_ENABLE_POINTER) || defined(OHOS_BUILD_ENABLE_TOUCH)
     virtual bool HandleEvent(std::shared_ptr<PointerEvent> pointerEvent) = 0;
 #endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    virtual bool HandleEvent(std::shared_ptr<AxisEvent>)
+    {
+        return false;
+    }
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
 };
 } // namespace MMI
 } // namespace OHOS

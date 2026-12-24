@@ -77,6 +77,13 @@ public:
         std::function<void(LongPressEvent)> callback);
     void UnsubscribeLongPressEvent(int32_t subscriberId);
     int32_t AddInputEventFilter(std::shared_ptr<IInputEventFilter> filter, int32_t priority, uint32_t deviceTags);
+    /**
+     * @brief Adds an explicitly opted-in raw gamepad axis filter using the existing filter permission checks.
+     * @return The filter ID on success, or an error if filtering/gamepad support is unavailable.
+     * @since 23
+     */
+    int32_t AddAxisInputEventFilter(std::shared_ptr<IAxisInputEventFilter> filter, int32_t priority,
+        uint32_t deviceTags);
     int32_t RemoveInputEventFilter(int32_t filterId);
     int32_t AddInputEventObserver(std::shared_ptr<MMIEventObserver> observer);
     int32_t RemoveInputEventObserver(std::shared_ptr<MMIEventObserver> observer);
@@ -106,6 +113,10 @@ public:
     void OnPointerEvent(std::shared_ptr<PointerEvent> pointerEvent);
 #endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
     int32_t PackDisplayData(NetPacket &pkt, const UserScreenInfo &userScreenInfo);
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    void OnAxisEvent(std::shared_ptr<AxisEvent> axisEvent);
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
+    int32_t AddMonitor(std::function<void(std::shared_ptr<AxisEvent>)> monitor);
 
     int32_t AddMonitor(std::function<void(std::shared_ptr<KeyEvent>)> monitor, bool isCapi = false);
     int32_t AddMonitor(std::function<void(std::shared_ptr<PointerEvent>)> monitor, bool isCapi = false);
@@ -329,6 +340,7 @@ private:
     void PrintEnhanceConfig();
 #endif // OHOS_BUILD_ENABLE_SECURITY_COMPONENT
     void ReAddInputEventFilter();
+    int32_t RegisterInputEventFilter(const sptr<IEventFilter> &service, int32_t priority, uint32_t deviceTags);
 
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
     void OnKeyEventTask(std::shared_ptr<IInputEventConsumer> consumer,
@@ -341,6 +353,9 @@ private:
 #ifdef OHOS_BUILD_ENABLE_ANCO
     bool IsValidAncoWindow(const std::vector<WindowInfo> &windows);
 #endif // OHOS_BUILD_ENABLE_ANCO
+#ifdef OHOS_BUILD_ENABLE_GAMEPAD
+    void OnAxisEventTask(std::shared_ptr<IInputEventConsumer> consumer, std::shared_ptr<AxisEvent> axisEvent);
+#endif // OHOS_BUILD_ENABLE_GAMEPAD
     void MarkLastDispatched(int32_t eventId);
     void MarkLastProcessed(int32_t eventId);
     uint32_t WindowInputTypeToFlag(const WindowInfo &windowInfo);

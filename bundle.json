@@ -22,6 +22,7 @@
     ],
     "features": [
       "input_feature_product",
+      "input_feature_raw_event",
       "input_feature_enable_pgo",
       "input_feature_pgo_path",
       "input_feature_combination_key",
