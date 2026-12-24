@@ -16,7 +16,6 @@
 #include "ohos.multimodalInput.pointer.impl.h"
 #include "mmi_log.h"
 #include "mmi_api_metrics_histograms.h"
-#include "util_napi_error_codes.h"
 
 #include "accesstoken_kit.h"
 #include "ipc_skeleton.h"
