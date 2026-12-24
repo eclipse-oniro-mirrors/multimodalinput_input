@@ -56,7 +56,6 @@ ohos_shared_library("oh_input_manager") {
     "${mmi_path}/service/nap_process/include",
     "${mmi_path}/service/permission_helper/include",
     "${mmi_path}/util/common/include",
-    "${mmi_path}/util/napi/include",
     "${mmi_path}/util/socket/include",
     "${mmi_path}/util/network/include",
     "${mmi_path}/frameworks/proxy/event_handler/include",
