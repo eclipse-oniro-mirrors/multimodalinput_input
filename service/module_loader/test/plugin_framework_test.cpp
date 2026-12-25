@@ -19,6 +19,8 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
+#include "event_interceptor_handler.h"
+#include "i_delegate_interface.h"
 #include "message_parcel.h"
 #include "multimodal_input_plugin_manager.h"
 #include "plugin_lifecycle.h"
@@ -852,5 +854,286 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SettingObserver_Drain_002, Tes
     EXPECT_GE(elapsedMs, 900);
     EXPECT_LE(elapsedMs, 5000);
 }
+
+namespace {
+// Executes posted tasks inline on the calling thread; the production path
+// reposts to the main thread, inline execution preserves ordering and keeps
+// the settle synchronous for the test.
+class InlineDelegate : public IDelegateInterface {
+public:
+    int32_t OnPostSyncTask(DTaskCallback cb) const override { return cb(); }
+    int32_t OnPostAsyncTask(DTaskCallback cb) const override { return cb(); }
+    int32_t AddHandler(InputHandlerType, const HandlerSummary &) override { return RET_OK; }
+    void RemoveHandler(InputHandlerType, const std::string &) override {}
+    bool HasHandler(const std::string &) const override { return false; }
+};
+
+// Counting dispatch mock: records HandleEvent calls and returns a steerable result.
+class DispatchMockPlugin : public MessageMockPlugin {
+public:
+    PluginResult HandleEvent(std::shared_ptr<PointerEvent> event,
+        std::shared_ptr<IPluginData> data) const override
+    {
+        ++dispatched;
+        return result;
+    }
+    mutable int32_t dispatched = 0;
+    PluginResult result = PluginResult::UseNoNeedReissue;
+};
+
+std::shared_ptr<InputPluginManager::LoadSession> MakeSession()
+{
+    auto session = std::make_shared<InputPluginManager::LoadSession>();
+    session->result = std::make_shared<std::promise<int32_t>>();
+    session->settled = std::make_shared<std::atomic_bool>(false);
+    return session;
+}
+} // namespace
+
+/**
+ * @tc.name: PluginFrameworkTest_LoadDynamicPlugin_001
+ * @tc.desc: An empty uuid is rejected before any load step.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadDynamicPlugin_001, TestSize.Level2)
+{
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    EXPECT_EQ(mgr->LoadDynamicPlugin(TEST_UID, "", nullptr), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_LoadDynamicPlugin_002
+ * @tc.desc: An authorized caller loading an unknown uuid gets
+ *           PARAM_INPUT_INVALID.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadDynamicPlugin_002, TestSize.Level1)
+{
+    ManagerEntryGuard aux(AUX_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[AUX_UUID] = MakeConfig(AUX_UUID, TEST_UID, "dynamic", "aux");
+    EXPECT_EQ(mgr->LoadDynamicPlugin(TEST_UID, TEST_UUID, nullptr), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_LoadDynamicPlugin_003
+ * @tc.desc: Loading a plugin owned by another uid gets ERROR_NO_PERMISSION.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadDynamicPlugin_003, TestSize.Level1)
+{
+    ManagerEntryGuard aux(AUX_UUID);
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[AUX_UUID] = MakeConfig(AUX_UUID, TEST_UID, "dynamic", "aux");
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, 999, "dynamic", "other-owner");
+    EXPECT_EQ(mgr->LoadDynamicPlugin(TEST_UID, TEST_UUID, nullptr), ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_LoadDynamicPlugin_004
+ * @tc.desc: Loading an already-loaded plugin is idempotent (RET_OK, no
+ *           second load started).
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadDynamicPlugin_004, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "mock-plugin");
+    mgr->dynamicPlugins_[TEST_UUID] = std::make_shared<InputPlugin>(nullptr);
+    EXPECT_EQ(mgr->LoadDynamicPlugin(TEST_UID, TEST_UUID, nullptr), RET_OK);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_LoadDynamicPlugin_005
+ * @tc.desc: A missing deployment file is rejected before the async submit.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadDynamicPlugin_005, TestSize.Level2)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "no-such-file.so");
+    EXPECT_EQ(mgr->LoadDynamicPlugin(TEST_UID, TEST_UUID, nullptr), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_LoadPluginAsync_001
+ * @tc.desc: Without a delegate the load base settles the session with
+ *           ERR_PLUGIN_LOAD_FAILED (the binder thread observes the same).
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadPluginAsync_001, TestSize.Level2)
+{
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    auto session = MakeSession();
+    mgr->LoadPluginAsync(nullptr, TEST_UUID, "no-such-path", session);
+    EXPECT_EQ(session->result->get_future().get(), ERR_PLUGIN_LOAD_FAILED);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_LoadPluginAsync_002
+ * @tc.desc: A failing dlopen reposts through the delegate and settles
+ *           ERR_PLUGIN_LOAD_FAILED; the in-flight mark is cleared.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadPluginAsync_002, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "no-such-file.so");
+    mgr->inFlightPlugins_.insert(TEST_UUID);
+    auto session = MakeSession();
+    mgr->LoadPluginAsync(std::make_shared<InlineDelegate>(), TEST_UUID, "no-such-path", session);
+    EXPECT_EQ(session->result->get_future().get(), ERR_PLUGIN_LOAD_FAILED);
+    EXPECT_TRUE(mgr->inFlightPlugins_.find(TEST_UUID) == mgr->inFlightPlugins_.end());
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_OnPluginLoaded_001
+ * @tc.desc: The load completion registers the plugin in the stage and
+ *           dynamic tables, writes Enabled back and settles the session.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_OnPluginLoaded_001, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    auto mock = std::make_shared<MessageMockPlugin>();
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    ASSERT_EQ(plugin->Init(mock), RET_OK);
+    mgr->inFlightPlugins_.insert(TEST_UUID);
+    auto session = MakeSession();
+    mgr->OnPluginLoaded(TEST_UUID, plugin, session);
+    EXPECT_EQ(mgr->dynamicPlugins_[TEST_UUID], plugin);
+    EXPECT_EQ(mgr->pluginStates_[TEST_UUID], PluginState::ENABLED);
+    EXPECT_TRUE(mgr->inFlightPlugins_.find(TEST_UUID) == mgr->inFlightPlugins_.end());
+    EXPECT_EQ(session->result->get_future().get(), RET_OK);
+    EXPECT_FALSE(mgr->plugins_[InputPluginStage::INPUT_BEFORE_INTERCEPT].empty());
+    mgr->plugins_.erase(InputPluginStage::INPUT_BEFORE_INTERCEPT);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_OnPluginLoaded_002
+ * @tc.desc: A null session keeps fire-and-forget semantics: registration
+ *           still happens, no crash.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_OnPluginLoaded_002, TestSize.Level2)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    auto mock = std::make_shared<MessageMockPlugin>();
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    ASSERT_EQ(plugin->Init(mock), RET_OK);
+    mgr->OnPluginLoaded(TEST_UUID, plugin, nullptr);
+    EXPECT_EQ(mgr->dynamicPlugins_[TEST_UUID], plugin);
+    mgr->plugins_.erase(InputPluginStage::INPUT_BEFORE_INTERCEPT);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_RegisterAutorunPlugin_001
+ * @tc.desc: An empty so name is ignored (no autorun registration).
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_RegisterAutorunPlugin_001, TestSize.Level2)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, -1, "autorun", "auto-plugin");
+    mgr->RegisterAutorunPlugin("", std::make_shared<InputPlugin>(nullptr));
+    EXPECT_TRUE(mgr->autorunPlugins_.empty());
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_RegisterAutorunPlugin_002
+ * @tc.desc: A null plugin is ignored (no autorun registration).
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_RegisterAutorunPlugin_002, TestSize.Level2)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, -1, "autorun", "auto-plugin");
+    mgr->RegisterAutorunPlugin("auto-plugin", nullptr);
+    EXPECT_TRUE(mgr->autorunPlugins_.empty());
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_RegisterAutorunPlugin_003
+ * @tc.desc: A matching autorun config registers the plugin and writes
+ *           Enabled (Init write-back).
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_RegisterAutorunPlugin_003, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, -1, "autorun", "auto-plugin");
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    mgr->RegisterAutorunPlugin("auto-plugin", plugin);
+    EXPECT_EQ(mgr->autorunPlugins_[TEST_UUID], plugin);
+    EXPECT_EQ(mgr->pluginStates_[TEST_UUID], PluginState::ENABLED);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_RegisterAutorunPlugin_004
+ * @tc.desc: A so name that matches no autorun config registers nothing.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_RegisterAutorunPlugin_004, TestSize.Level2)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "other-plugin");
+    mgr->RegisterAutorunPlugin("auto-plugin", std::make_shared<InputPlugin>(nullptr));
+    EXPECT_TRUE(mgr->autorunPlugins_.empty());
+}
+
+#ifdef OHOS_BUILD_ENABLE_POINTER
+/**
+ * @tc.name: PluginFrameworkTest_InterceptorHandlePointerEvent_001
+ * @tc.desc: A plugin that consumes the pointer event before intercept ends
+ *           the dispatch in the interceptor (consumer counter is the proof).
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_InterceptorHandlePointerEvent_001, TestSize.Level1)
+{
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    auto mock = std::make_shared<DispatchMockPlugin>();
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    ASSERT_EQ(plugin->Init(mock), RET_OK);
+    mgr->plugins_[InputPluginStage::INPUT_BEFORE_INTERCEPT].push_back(plugin);
+    EventInterceptorHandler handler;
+    auto pointerEvent = PointerEvent::Create();
+    ASSERT_NE(pointerEvent, nullptr);
+    handler.HandlePointerEvent(pointerEvent);
+    EXPECT_EQ(mock->dispatched, 1);
+    mgr->plugins_.erase(InputPluginStage::INPUT_BEFORE_INTERCEPT);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_InterceptorHandlePointerEvent_002
+ * @tc.desc: A plugin that declines (NotUse) lets the dispatch continue
+ *           through the interceptor without consuming.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_InterceptorHandlePointerEvent_002, TestSize.Level1)
+{
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    auto mock = std::make_shared<DispatchMockPlugin>();
+    mock->result = PluginResult::NotUse;
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    ASSERT_EQ(plugin->Init(mock), RET_OK);
+    mgr->plugins_[InputPluginStage::INPUT_BEFORE_INTERCEPT].push_back(plugin);
+    EventInterceptorHandler handler;
+    auto pointerEvent = PointerEvent::Create();
+    ASSERT_NE(pointerEvent, nullptr);
+    handler.HandlePointerEvent(pointerEvent);
+    EXPECT_EQ(mock->dispatched, 1);
+    mgr->plugins_.erase(InputPluginStage::INPUT_BEFORE_INTERCEPT);
+}
+#endif // OHOS_BUILD_ENABLE_POINTER
 } // namespace MMI
 } // namespace OHOS

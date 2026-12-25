@@ -13,6 +13,9 @@
  * limitations under the License.
  */
 
+#include <chrono>
+#include <thread>
+
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
@@ -78,6 +81,45 @@ HWTEST_F(PluginProxyTest, PluginProxyTest_RecoveryManager_001, TestSize.Level1)
     // recovery thread is spawned.
     PluginRecoveryManager::GetInstance()->OnServiceDied();
     SUCCEED();
+}
+
+/**
+ * @tc.name: PluginProxyTest_RecoveryManager_002
+ * @tc.desc: RecoverAll with nothing tracked exits after one retry interval.
+ */
+HWTEST_F(PluginProxyTest, PluginProxyTest_RecoveryManager_002, TestSize.Level3)
+{
+    CALL_TEST_DEBUG;
+    auto start = std::chrono::steady_clock::now();
+    PluginRecoveryManager::GetInstance()->RecoverAll();
+    auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - start).count();
+    EXPECT_GE(elapsedMs, 900);
+    EXPECT_LT(elapsedMs, 5000);
+}
+
+/**
+ * @tc.name: PluginProxyTest_RecoveryManager_003
+ * @tc.desc: RecoverAll keeps retrying while the plugin stays tracked (the
+ *           Enable failure path runs against the no-service sentinel) and
+ *           exits as soon as the plugin is untracked — not after the full
+ *           50-retry exhaustion.
+ */
+HWTEST_F(PluginProxyTest, PluginProxyTest_RecoveryManager_003, TestSize.Level3)
+{
+    CALL_TEST_DEBUG;
+    PluginRecoveryManager::Track(TEST_UUID);
+    std::thread untracker([]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+        PluginRecoveryManager::Untrack(TEST_UUID);
+    });
+    auto start = std::chrono::steady_clock::now();
+    PluginRecoveryManager::GetInstance()->RecoverAll();
+    untracker.join();
+    auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - start).count();
+    EXPECT_GE(elapsedMs, 2000); // at least one failed retry round
+    EXPECT_LT(elapsedMs, 10000); // exits on untrack, not on retry exhaustion
 }
 } // namespace MMI
 } // namespace OHOS
