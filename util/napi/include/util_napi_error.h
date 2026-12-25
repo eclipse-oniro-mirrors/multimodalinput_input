@@ -58,6 +58,7 @@ const std::map<int32_t, NapiError> NAPI_ERRORS = {
     { INPUT_SERVICE_EXCEPTION, { INPUT_SERVICE_EXCEPTION, "Input service exception." } },
     { COMMON_DISPLAY_NOT_EXIST, { COMMON_DISPLAY_NOT_EXIST, "The specified display does not exist." } },
     { COMMON_UNSUPPORTED_DEVICE, { COMMON_UNSUPPORTED_DEVICE, "Unsupported input device." } },
+    { EMULATOR_NOT_SUPPORTED, { EMULATOR_NOT_SUPPORTED, "Not supported on the emulator." } },
 };
 
 #define THROWERR_CUSTOM(env, code, msg) \

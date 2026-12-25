@@ -49,6 +49,9 @@ taihe_shared_library("Pointer") {
   subsystem_name = "$subsystem_name"
   version_script = "${mmi_path}/frameworks/ets/common/input_ani-map"
   sources = get_target_outputs(":run_taihe")
+  if (is_emulator) {
+    defines = [ "OHOS_BUILD_EMULATOR" ]
+  }
   configs = [
     "${mmi_path}:coverage_flags",
     ":pointer_config",

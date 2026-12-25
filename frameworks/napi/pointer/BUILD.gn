@@ -27,6 +27,10 @@ config("pointer_config") {
 ohos_shared_library("pointer") {
   defines = input_default_defines
 
+  if (is_emulator) {
+    defines += [ "OHOS_BUILD_EMULATOR" ]
+  }
+
   sources = [
     "${mmi_path}/util/napi/src/util_napi.cpp",
     "${mmi_path}/util/napi/src/util_napi_error.cpp",

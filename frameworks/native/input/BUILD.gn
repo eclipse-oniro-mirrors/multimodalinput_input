@@ -25,6 +25,9 @@ config("oh_input_manager_config") {
 ohos_shared_library("oh_input_manager") {
   branch_protector_ret = "pac_ret"
   version_script = "libohinput-map"
+  if (is_emulator) {
+    defines = [ "OHOS_BUILD_EMULATOR" ]
+  }
   sanitize = {
     integer_overflow = true
     ubsan = true
