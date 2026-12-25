@@ -61,10 +61,11 @@ struct IPlugin {
      *
      * Synchronous: returns after the plugin is loaded and the result is known.
      *
-     * @return 0 on success (idempotent); PARAM_INPUT_INVALID on invalid uuid;
+     * @return 0 on success (idempotent); PARAM_INPUT_INVALID on invalid id;
      *         ERR_PLUGIN_LOAD_FAILED on load failure;
-     *         ERR_PLUGIN_UNSUPPORTED if the operation is unsupported in the current state;
-     *         ERROR_NO_PERMISSION if uid check fails.
+     *         ERR_PLUGIN_IN_PROGRESS if another plugin operation is in flight;
+     *         ERROR_NO_PERMISSION if uid check fails;
+     *         ERR_SERVICE_EXCEPTION on timeout or IPC failure.
      * @since 26.1.0
      */
     virtual int32_t Enable() = 0;
@@ -76,8 +77,10 @@ struct IPlugin {
      * the framework relays the bytes without parsing them.
      *
      * @param data MessageParcel body.
-     * @return 0 on success; ERR_PLUGIN_UNSUPPORTED when not enabled;
-     *         ERROR_NO_PERMISSION if uid check fails.
+     * @return 0 on success; PARAM_INPUT_INVALID on invalid id;
+     *         ERR_PLUGIN_UNSUPPORTED when not enabled or for autorun plugins;
+     *         ERROR_NO_PERMISSION if uid check fails;
+     *         ERR_SERVICE_EXCEPTION on IPC or dispatch failure.
      * @since 26.1.0
      */
     virtual int32_t SendMessage(MessageParcel& data) = 0;
@@ -87,7 +90,9 @@ struct IPlugin {
      *
      * Synchronous: returns after the plugin is fully unloaded.
      *
-     * @return 0 on success (idempotent); ERR_PLUGIN_UNSUPPORTED for autorun plugins;
+     * @return 0 on success (idempotent); PARAM_INPUT_INVALID on invalid id;
+     *         ERR_PLUGIN_UNSUPPORTED for autorun plugins;
+     *         ERR_PLUGIN_IN_PROGRESS if another plugin operation is in flight;
      *         ERROR_NO_PERMISSION if uid check fails.
      * @since 26.1.0
      */

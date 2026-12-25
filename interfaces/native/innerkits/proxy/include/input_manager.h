@@ -1051,11 +1051,12 @@ public:
 
     /**
      * @brief Get a plugin proxy for lifecycle control and message communication.
-     * @param uuid Plugin uuid declared in the multimodal input plugin config.
-     * @param pluginProxy Output proxy; stays null when uuid is invalid or
+     * @param id Plugin id declared in the multimodal input plugin config.
+     * @param pluginProxy Output proxy; stays null when id is invalid or
      *        the caller uid is not authorized for the plugin.
-     * @return 0 if success; PARAM_INPUT_INVALID for unknown uuid;
-     *         ERROR_NO_PERMISSION if uid check fails.
+     * @return 0 if success; PARAM_INPUT_INVALID for unknown id;
+     *         ERROR_NO_PERMISSION if uid check fails;
+     *         ERR_SERVICE_EXCEPTION when the service connection is unavailable.
      * @since 26.1.0
      */
     int32_t GetPlugin(const std::string& id, std::unique_ptr<IPlugin>& pluginProxy);
