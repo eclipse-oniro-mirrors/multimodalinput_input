@@ -48,6 +48,7 @@ ohos_fuzztest("IsWindowVisibleFuzzTest") {
     "${mmi_path}/service/common/timer_manager/include",
     "${mmi_path}/service/common/setting_datashare/include",
   ]
+  defines = input_default_defines
   cflags = [
     "-g",
     "-O0",

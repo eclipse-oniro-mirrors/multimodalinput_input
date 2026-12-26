@@ -48,6 +48,7 @@ ohos_fuzztest("ClearWindowPointerStyleFuzzTest") {
     "${mmi_path}/service/common/include",
     "${mmi_path}/service/common/timer_manager/include",
   ]
+  defines = input_default_defines
   cflags = [
     "-g",
     "-O0",
