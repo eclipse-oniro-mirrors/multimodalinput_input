@@ -22,7 +22,7 @@
 
 namespace OHOS {
 namespace MMI {
-namespace{
+namespace {
 constexpr auto EXIT_GRACE_PERIOD { std::chrono::milliseconds(100) };
 }
 static void CleanupAtExit()
