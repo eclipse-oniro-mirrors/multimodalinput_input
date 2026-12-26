@@ -1156,11 +1156,9 @@ int32_t CursorDrawingInformation::SetMouseIcon(int32_t userId, int32_t pid, int3
         return RET_ERR;
     }
     OHOS::Media::PixelMap* pixelMapPtr = static_cast<OHOS::Media::PixelMap*>(curPixelMap.pixelMap);
-    {
-        std::lock_guard<std::mutex> guard(userIconMtx_);
-        userIcon_.reset(pixelMapPtr);
-        curPixelMap.pixelMap = nullptr;
-    }
+    // Borrowed pointer: the caller-side shared_ptr (MMIService::TakePixelMapOwnership) keeps the
+    // pixel map alive for the whole task. Clone it into the cursor state instead of taking over.
+    SetUserIconPixelMap(pixelMapPtr);
 
     SetCustomCursorProperty(pixelMapPtr->GetWidth(), pixelMapPtr->GetHeight(), 0, 0, 0, 0);
     mouseIconUpdate_ = true;
