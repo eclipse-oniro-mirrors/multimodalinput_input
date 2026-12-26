@@ -1647,12 +1647,12 @@ bool InputPlugin::UnregisterSettingObserver(int32_t observerId)
 
     auto& settingHelper = SettingDataShare::GetInstance(MULTIMODAL_INPUT_SERVICE_ID);
     ErrCode ret = settingHelper.UnregisterObserver(entry.observer, entry.uri);
+    entry.observer->Drain();
     if (ret != ERR_OK) {
         MMI_HILOGW("Failed to unregister observer ID=%{public}d from DataShare, error=%{public}d",
                    observerId, ret);
         return false;
     }
-    entry.observer->Drain();
     MMI_HILOGI("Plugin '%{public}s' unregistered observer ID=%{public}d successfully",
         name_.c_str(), observerId);
     return true;
