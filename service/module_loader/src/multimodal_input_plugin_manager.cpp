@@ -785,8 +785,15 @@ int32_t InputPluginManager::EnablePluginById(int32_t uid, const std::string &uui
         MMI_HILOGE("Plugin config not found for uuid: %{private}s", uuid.c_str());
         return settle(PARAM_INPUT_INVALID);
     }
+    // Ownership precedes the mode check: mode-specific rejection codes
+    // (UNSUPPORTED / idempotent RET_OK) are visible only to the owner.
+    if (config->uid_ != uid) {
+        MMI_HILOGE("Permission denied: uid=%{private}d, required=%{private}d", uid, config->uid_);
+        return settle(ERROR_NO_PERMISSION);
+    }
     if (config->mode_ == "autorun") {
-        // Autorun ops are auth-exempt; a no-uid config stays outside the new-API domain.
+        // Defensive backstop: unreachable after the uid match (uid_ == uid >= 0
+        // implies uid_ > 0); a no-uid config stays outside the new-API domain.
         if (config->uid_ <= 0) {
             MMI_HILOGE("Autorun plugin %{private}s declares no uid: new API closed for it",
                 uuid.c_str());
@@ -800,10 +807,6 @@ int32_t InputPluginManager::EnablePluginById(int32_t uid, const std::string &uui
         }
         MMI_HILOGI("Plugin %{private}s already enabled (idempotent)", uuid.c_str());
         return settle(RET_OK); // already loaded by Init — idempotent
-    }
-    if (config->uid_ != uid) {
-        MMI_HILOGE("Permission denied: uid=%{private}d, required=%{private}d", uid, config->uid_);
-        return settle(ERROR_NO_PERMISSION);
     }
     // Loaded = Enabled, idempotent for both channels.
     if (FindLoadedPlugin(uuid) != nullptr) {
@@ -857,8 +860,15 @@ int32_t InputPluginManager::DisablePluginById(int32_t uid, const std::string &uu
         MMI_HILOGE("Plugin config not found for uuid: %{private}s", uuid.c_str());
         return PARAM_INPUT_INVALID;
     }
+    // Ownership precedes the mode check: the mode-specific rejection code
+    // (UNSUPPORTED) is visible only to the owner.
+    if (config->uid_ != uid) {
+        MMI_HILOGE("Permission denied: uid=%{private}d, required=%{private}d", uid, config->uid_);
+        return ERROR_NO_PERMISSION;
+    }
     if (config->mode_ == "autorun") {
-        // Auth-exempt autorun short-circuit; a no-uid config closes the new-API domain.
+        // Defensive backstop: unreachable after the uid match; a no-uid
+        // config stays outside the new-API domain.
         if (config->uid_ <= 0) {
             MMI_HILOGE("Autorun plugin %{private}s declares no uid: new API closed for it",
                 uuid.c_str());
@@ -866,10 +876,6 @@ int32_t InputPluginManager::DisablePluginById(int32_t uid, const std::string &uu
         }
         MMI_HILOGE("Cannot disable autorun plugin %{private}s", uuid.c_str());
         return ERR_PLUGIN_UNSUPPORTED;
-    }
-    if (config->uid_ != uid) {
-        MMI_HILOGE("Permission denied: uid=%{private}d, required=%{private}d", uid, config->uid_);
-        return ERROR_NO_PERMISSION;
     }
     if (inFlightPlugins_.find(uuid) != inFlightPlugins_.end()) {
         MMI_HILOGI("Plugin %{private}s operation in flight", uuid.c_str());
@@ -908,18 +914,21 @@ int32_t InputPluginManager::SendPluginMessage(int32_t uid, const std::string &uu
         MMI_HILOGE("Plugin config not found for uuid: %{private}s", uuid.c_str());
         return PARAM_INPUT_INVALID;
     }
+    // Ownership precedes the mode check: the mode-specific rejection code
+    // (UNSUPPORTED) is visible only to the owner.
+    if (config->uid_ != uid) {
+        MMI_HILOGE("Permission denied: uid=%{private}d, required=%{private}d", uid, config->uid_);
+        // Auth failure: ERROR_NO_PERMISSION for all four gated operations.
+        return ERROR_NO_PERMISSION;
+    }
     if (config->mode_ == "autorun") {
-        // The message channel is dynamic-only; a no-uid config closes the new-API domain.
+        // Defensive backstop: unreachable after the uid match; a no-uid
+        // config stays outside the new-API domain.
         if (config->uid_ <= 0) {
             return ERROR_NO_PERMISSION;
         }
         MMI_HILOGE("Message channel not supported for autorun plugin %{private}s", uuid.c_str());
         return ERR_PLUGIN_UNSUPPORTED;
-    }
-    if (config->uid_ != uid) {
-        MMI_HILOGE("Permission denied: uid=%{private}d, required=%{private}d", uid, config->uid_);
-        // Auth failure: ERROR_NO_PERMISSION for all four gated operations.
-        return ERROR_NO_PERMISSION;
     }
     // Never bypass this lookup with a cached callback (unloaded code is gone).
     auto plugin = FindLoadedPlugin(uuid);
@@ -1643,6 +1652,7 @@ bool InputPlugin::UnregisterSettingObserver(int32_t observerId)
                    observerId, ret);
         return false;
     }
+    entry.observer->Drain();
     MMI_HILOGI("Plugin '%{public}s' unregistered observer ID=%{public}d successfully",
         name_.c_str(), observerId);
     return true;

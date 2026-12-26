@@ -1135,5 +1135,246 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_InterceptorHandlePointerEvent_
     mgr->plugins_.erase(InputPluginStage::INPUT_BEFORE_INTERCEPT);
 }
 #endif // OHOS_BUILD_ENABLE_POINTER
+
+namespace {
+// Counting next handler: observes which chain tail the re-dispatch
+// continuation delivers to.
+class MockNextHandler : public EventInterceptorHandler {
+public:
+#ifdef OHOS_BUILD_ENABLE_TOUCH
+    void HandleTouchEvent(const std::shared_ptr<PointerEvent> pointerEvent) override
+    {
+        ++touch;
+    }
+#endif // OHOS_BUILD_ENABLE_TOUCH
+#ifdef OHOS_BUILD_ENABLE_POINTER
+    void HandlePointerEvent(const std::shared_ptr<PointerEvent> pointerEvent) override
+    {
+        ++pointer;
+    }
+#endif // OHOS_BUILD_ENABLE_POINTER
+    int32_t touch = 0;
+    int32_t pointer = 0;
+};
+} // namespace
+
+#ifdef OHOS_BUILD_ENABLE_TOUCH
+/**
+ * @tc.name: PluginFrameworkTest_InterceptorHandleTouchEvent_001
+ * @tc.desc: A plugin that consumes the touch event before intercept ends
+ *           the dispatch in the touch path.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_InterceptorHandleTouchEvent_001, TestSize.Level1)
+{
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    auto mock = std::make_shared<DispatchMockPlugin>();
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    ASSERT_EQ(plugin->Init(mock), RET_OK);
+    mgr->plugins_[InputPluginStage::INPUT_BEFORE_INTERCEPT].push_back(plugin);
+    EventInterceptorHandler handler;
+    auto pointerEvent = PointerEvent::Create();
+    ASSERT_NE(pointerEvent, nullptr);
+    handler.HandleTouchEvent(pointerEvent);
+    EXPECT_EQ(mock->dispatched, 1);
+    mgr->plugins_.erase(InputPluginStage::INPUT_BEFORE_INTERCEPT);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_InterceptorHandleTouchEvent_002
+ * @tc.desc: A plugin that declines (NotUse) lets the touch dispatch
+ *           continue through the interceptor.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_InterceptorHandleTouchEvent_002, TestSize.Level1)
+{
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    auto mock = std::make_shared<DispatchMockPlugin>();
+    mock->result = PluginResult::NotUse;
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    ASSERT_EQ(plugin->Init(mock), RET_OK);
+    mgr->plugins_[InputPluginStage::INPUT_BEFORE_INTERCEPT].push_back(plugin);
+    EventInterceptorHandler handler;
+    auto pointerEvent = PointerEvent::Create();
+    ASSERT_NE(pointerEvent, nullptr);
+    handler.HandleTouchEvent(pointerEvent);
+    EXPECT_EQ(mock->dispatched, 1);
+    mgr->plugins_.erase(InputPluginStage::INPUT_BEFORE_INTERCEPT);
+}
+#endif // OHOS_BUILD_ENABLE_TOUCH
+
+#if defined(OHOS_BUILD_ENABLE_POINTER) || defined(OHOS_BUILD_ENABLE_TOUCH)
+/**
+ * @tc.name: PluginFrameworkTest_InterceptorReDispatchChain_001
+ * @tc.desc: The re-dispatch continuation delivers a touchscreen event to
+ *           the next handler's touch entry.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_InterceptorReDispatchChain_001, TestSize.Level1)
+{
+    EventInterceptorHandler handler;
+    auto next = std::make_shared<MockNextHandler>();
+    handler.nextHandler_ = next;
+    auto pointerEvent = PointerEvent::Create();
+    ASSERT_NE(pointerEvent, nullptr);
+    pointerEvent->SetSourceType(PointerEvent::SOURCE_TYPE_TOUCHSCREEN);
+    handler.OnPluginReDispatchEvent(pointerEvent, 0);
+#ifdef OHOS_BUILD_ENABLE_TOUCH
+    EXPECT_EQ(next->touch, 1);
+#else
+    EXPECT_EQ(next->touch, 0);
+#endif
+    EXPECT_EQ(next->pointer, 0);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_InterceptorReDispatchChain_002
+ * @tc.desc: The re-dispatch continuation delivers a non-touchscreen event
+ *           to the next handler's pointer entry.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_InterceptorReDispatchChain_002, TestSize.Level1)
+{
+    EventInterceptorHandler handler;
+    auto next = std::make_shared<MockNextHandler>();
+    handler.nextHandler_ = next;
+    auto pointerEvent = PointerEvent::Create();
+    ASSERT_NE(pointerEvent, nullptr);
+    pointerEvent->SetSourceType(PointerEvent::SOURCE_TYPE_MOUSE);
+    handler.OnPluginReDispatchEvent(pointerEvent, 0);
+    EXPECT_EQ(next->touch, 0);
+#ifdef OHOS_BUILD_ENABLE_POINTER
+    EXPECT_EQ(next->pointer, 1);
+#else
+    EXPECT_EQ(next->pointer, 0);
+#endif
+}
+#endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
+
+/**
+ * @tc.name: PluginFrameworkTest_InputPluginDtorObserverCleanup_001
+ * @tc.desc: The destructor detaches and drains every registered observer
+ *           (unload safety): after destruction the callback slot is empty
+ *           and OnChange is a no-op.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_InputPluginDtorObserverCleanup_001, TestSize.Level1)
+{
+    sptr<SettingObserver> observer = new SettingObserver();
+    ASSERT_NE(observer, nullptr);
+    int32_t calls = 0;
+    SettingObserver::UpdateFunc func = [&calls](const std::string &) { ++calls; };
+    observer->SetKey("test.plugin.key");
+    observer->SetUpdateFunc(func);
+    observer->OnChange();
+    EXPECT_EQ(calls, 1);
+    {
+        auto plugin = std::make_shared<InputPlugin>(nullptr);
+        InputPlugin::ObserverEntry entry;
+        entry.observer = observer;
+        entry.uri = "datashare:///test";
+        plugin->observers_[1] = entry;
+    } // destructor: detach + drain (DataShare not ready, unregister skipped)
+    observer->OnChange();
+    EXPECT_EQ(calls, 1); // detached: no further invocations
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_CleanupFrameworkResources_001
+ * @tc.desc: The unload cleanup cancels every tracked timer id: timerIds_
+ *           is drained by CleanupFrameworkResources.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_CleanupFrameworkResources_001, TestSize.Level1)
+{
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    plugin->timerIds_.push_back(5);
+    plugin->timerIds_.push_back(7);
+    plugin->CleanupFrameworkResources();
+    EXPECT_TRUE(plugin->timerIds_.empty());
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_RegisterAutorunPlugin_005
+ * @tc.desc: A uuid already registered keeps its original plugin: the
+ *           registration skips duplicates.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_RegisterAutorunPlugin_005, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, -1, "autorun", "auto-plugin");
+    auto first = std::make_shared<InputPlugin>(nullptr);
+    mgr->RegisterAutorunPlugin("auto-plugin", first);
+    auto second = std::make_shared<InputPlugin>(nullptr);
+    mgr->RegisterAutorunPlugin("auto-plugin", second);
+    EXPECT_EQ(mgr->autorunPlugins_[TEST_UUID], first); // the original wins
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_PluginConfigIsValid_001
+ * @tc.desc: Config validity: empty uuid/name, an unknown mode and a
+ *           missing deployment file are all rejected (mode directory
+ *           consistency).
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_PluginConfigIsValid_001, TestSize.Level1)
+{
+    EXPECT_FALSE(MakeConfig("", 1, "dynamic", "n").IsValid());
+    EXPECT_FALSE(MakeConfig("u", 1, "dynamic", "").IsValid());
+    EXPECT_FALSE(MakeConfig("u", 1, "banana", "n").IsValid());
+    EXPECT_FALSE(MakeConfig("u", 1, "dynamic", "n").IsValid()); // .so absent
+    EXPECT_FALSE(MakeConfig("u", 1, "autorun", "n").IsValid());  // .so absent
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_EnablePluginById_011
+ * @tc.desc: A non-owner calling Enable on an autorun plugin gets
+ *           ERROR_NO_PERMISSION (not the mode-specific RET_OK or
+ *           PARAM): the ownership check precedes the mode branch.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_011, TestSize.Level1)
+{
+    ManagerEntryGuard aux(AUX_UUID);
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[AUX_UUID] = MakeConfig(AUX_UUID, TEST_UID, "dynamic", "aux");
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, 999, "autorun", "auto-plugin");
+    mgr->autorunPlugins_[TEST_UUID] = std::make_shared<InputPlugin>(nullptr);
+    auto result = std::make_shared<std::promise<int32_t>>();
+    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_DisablePluginById_009
+ * @tc.desc: A non-owner calling Disable on an autorun plugin gets
+ *           ERROR_NO_PERMISSION (not the mode-specific
+ *           ERR_PLUGIN_UNSUPPORTED).
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DisablePluginById_009, TestSize.Level1)
+{
+    ManagerEntryGuard aux(AUX_UUID);
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[AUX_UUID] = MakeConfig(AUX_UUID, TEST_UID, "dynamic", "aux");
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, 999, "autorun", "auto-plugin");
+    EXPECT_EQ(mgr->DisablePluginById(TEST_UID, TEST_UUID), ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_SendPluginMessage_009
+ * @tc.desc: A non-owner calling SendMessage on an autorun plugin gets
+ *           ERROR_NO_PERMISSION (not the mode-specific
+ *           ERR_PLUGIN_UNSUPPORTED).
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_SendPluginMessage_009, TestSize.Level1)
+{
+    ManagerEntryGuard aux(AUX_UUID);
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[AUX_UUID] = MakeConfig(AUX_UUID, TEST_UID, "dynamic", "aux");
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, 999, "autorun", "auto-plugin");
+    PluginMsgParcel msg;
+    EXPECT_EQ(mgr->SendPluginMessage(TEST_UID, TEST_UUID, msg), ERROR_NO_PERMISSION);
+}
 } // namespace MMI
 } // namespace OHOS

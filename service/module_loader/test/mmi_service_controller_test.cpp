@@ -161,5 +161,119 @@ HWTEST_F(MmiServiceControllerTest, MmiServiceControllerTest_IsRunning_002, TestS
     mmiService.state_ = ServiceRunningState::STATE_RUNNING;
     EXPECT_TRUE(mmiService.IsRunning());
 }
+
+/**
+ * @tc.name: MmiServiceControllerTest_GetPluginPolicies_001
+ * @tc.desc: The policy query IPC entry rejects calls while the service is
+ *           not running.
+ */
+HWTEST_F(MmiServiceControllerTest, MmiServiceControllerTest_GetPluginPolicies_001, TestSize.Level1)
+{
+    MMIService mmiService;
+    int32_t enablePolicy = -1;
+    EXPECT_EQ(mmiService.GetPluginPolicies("11111111-2222-3333-4444-555555555555", enablePolicy),
+        MMISERVICE_NOT_RUNNING);
+}
+
+/**
+ * @tc.name: MmiServiceControllerTest_GetPluginPolicies_002
+ * @tc.desc: With the service running and the delegate executing inline
+ *           (worker-thread id injected), the entry forwards to the manager
+ *           gate: empty uuid -> PARAM_INPUT_INVALID, unknown caller/uuid ->
+ *           ERROR_NO_PERMISSION.
+ */
+HWTEST_F(MmiServiceControllerTest, MmiServiceControllerTest_GetPluginPolicies_002, TestSize.Level1)
+{
+    MMIService mmiService;
+    mmiService.state_ = ServiceRunningState::STATE_RUNNING;
+    mmiService.delegateTasks_.SetWorkerThreadId(GetThisThreadId());
+    int32_t enablePolicy = -1;
+    EXPECT_EQ(mmiService.GetPluginPolicies("", enablePolicy), PARAM_INPUT_INVALID);
+    EXPECT_EQ(mmiService.GetPluginPolicies("11111111-2222-3333-4444-555555555555", enablePolicy),
+        ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: MmiServiceControllerTest_EnablePluginById_001
+ * @tc.desc: The enable IPC entry rejects calls while the service is not
+ *           running.
+ */
+HWTEST_F(MmiServiceControllerTest, MmiServiceControllerTest_EnablePluginById_001, TestSize.Level1)
+{
+    MMIService mmiService;
+    EXPECT_EQ(mmiService.EnablePluginById("11111111-2222-3333-4444-555555555555"),
+        MMISERVICE_NOT_RUNNING);
+}
+
+/**
+ * @tc.name: MmiServiceControllerTest_EnablePluginById_002
+ * @tc.desc: With the delegate executing inline, the two-stage enable runs
+ *           synchronously: the promise settles with the manager gate code.
+ */
+HWTEST_F(MmiServiceControllerTest, MmiServiceControllerTest_EnablePluginById_002, TestSize.Level1)
+{
+    MMIService mmiService;
+    mmiService.state_ = ServiceRunningState::STATE_RUNNING;
+    mmiService.delegateTasks_.SetWorkerThreadId(GetThisThreadId());
+    EXPECT_EQ(mmiService.EnablePluginById(""), PARAM_INPUT_INVALID);
+    EXPECT_EQ(mmiService.EnablePluginById("11111111-2222-3333-4444-555555555555"),
+        ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: MmiServiceControllerTest_DisablePluginById_001
+ * @tc.desc: The disable IPC entry rejects calls while the service is not
+ *           running.
+ */
+HWTEST_F(MmiServiceControllerTest, MmiServiceControllerTest_DisablePluginById_001, TestSize.Level1)
+{
+    MMIService mmiService;
+    EXPECT_EQ(mmiService.DisablePluginById("11111111-2222-3333-4444-555555555555"),
+        MMISERVICE_NOT_RUNNING);
+}
+
+/**
+ * @tc.name: MmiServiceControllerTest_DisablePluginById_002
+ * @tc.desc: With the delegate executing inline, the disable entry forwards
+ *           to the manager gate.
+ */
+HWTEST_F(MmiServiceControllerTest, MmiServiceControllerTest_DisablePluginById_002, TestSize.Level1)
+{
+    MMIService mmiService;
+    mmiService.state_ = ServiceRunningState::STATE_RUNNING;
+    mmiService.delegateTasks_.SetWorkerThreadId(GetThisThreadId());
+    EXPECT_EQ(mmiService.DisablePluginById(""), PARAM_INPUT_INVALID);
+    EXPECT_EQ(mmiService.DisablePluginById("11111111-2222-3333-4444-555555555555"),
+        ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: MmiServiceControllerTest_SendPluginMessage_001
+ * @tc.desc: The message IPC entry rejects calls while the service is not
+ *           running.
+ */
+HWTEST_F(MmiServiceControllerTest, MmiServiceControllerTest_SendPluginMessage_001, TestSize.Level1)
+{
+    MMIService mmiService;
+    PluginMsgParcel msg;
+    EXPECT_EQ(mmiService.SendPluginMessage("11111111-2222-3333-4444-555555555555", msg),
+        MMISERVICE_NOT_RUNNING);
+}
+
+/**
+ * @tc.name: MmiServiceControllerTest_SendPluginMessage_002
+ * @tc.desc: With the delegate executing inline, the message entry forwards
+ *           to the manager gate with its own message copy.
+ */
+HWTEST_F(MmiServiceControllerTest, MmiServiceControllerTest_SendPluginMessage_002, TestSize.Level1)
+{
+    MMIService mmiService;
+    mmiService.state_ = ServiceRunningState::STATE_RUNNING;
+    mmiService.delegateTasks_.SetWorkerThreadId(GetThisThreadId());
+    PluginMsgParcel msg;
+    EXPECT_EQ(mmiService.SendPluginMessage("", msg), PARAM_INPUT_INVALID);
+    EXPECT_EQ(mmiService.SendPluginMessage("11111111-2222-3333-4444-555555555555", msg),
+        ERROR_NO_PERMISSION);
+}
 } // namespace MMI
 } // namespace OHOS

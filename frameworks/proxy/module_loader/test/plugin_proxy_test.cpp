@@ -20,6 +20,7 @@
 #include <gmock/gmock.h>
 
 #include "define_multimodal.h"
+#include "message_parcel.h"
 #include "plugin_lifecycle.h"
 #include "plugin_proxy.h"
 #include "plugin_recovery_manager.h"
@@ -65,6 +66,19 @@ HWTEST_F(PluginProxyTest, PluginProxyTest_OpsWithoutService_001, TestSize.Level1
     EXPECT_EQ(proxy.Enable(), ERR_SERVICE_EXCEPTION);
     EXPECT_EQ(proxy.Disable(), ERR_SERVICE_EXCEPTION);
     MessageParcel data;
+    EXPECT_EQ(proxy.SendMessage(data), ERR_SERVICE_EXCEPTION);
+}
+
+/**
+ * @tc.name: PluginProxyTest_OpsWithoutService_002
+ * @tc.desc: SendMessage with a non-empty parcel exercises the raw-byte copy
+ *           path before the channel rejects with the service-exception code.
+ */
+HWTEST_F(PluginProxyTest, PluginProxyTest_OpsWithoutService_002, TestSize.Level1)
+{
+    PluginProxy proxy(TEST_UUID, IPlugin::EnablePolicy::MANUAL);
+    MessageParcel data;
+    ASSERT_TRUE(data.WriteInt32(42));
     EXPECT_EQ(proxy.SendMessage(data), ERR_SERVICE_EXCEPTION);
 }
 
