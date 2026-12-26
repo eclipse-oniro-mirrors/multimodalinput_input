@@ -57,9 +57,11 @@ ohos_fuzztest("IsWindowVisibleFuzzTest") {
     "-Dprivate=public",
     "-Dprotected=public",
   ]
+  ldflags = [ "-rdynamic" ]
   sources = [
     "iswindowvisible_fuzzer.cpp",
     "${mmi_path}/test/fuzztest/mmi_fuzzer_helper/mmi_fuzzer_helper.cpp",
+    "${mmi_path}/test/fuzztest/mmi_fuzzer_helper/wms_lite_stub.cpp",
   ]
 
   configs = [

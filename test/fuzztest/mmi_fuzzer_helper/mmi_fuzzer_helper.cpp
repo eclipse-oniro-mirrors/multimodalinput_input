@@ -23,8 +23,9 @@
 namespace OHOS {
 namespace MMI {
 namespace {
-constexpr auto EXIT_GRACE_PERIOD { std::chrono::milliseconds(100) };
+constexpr auto EXIT_GRACE_PERIOD { std::chrono::milliseconds(20) };
 }
+
 static void CleanupAtExit()
 {
     auto accountMgr = AccountManager::GetInstanceIfCreated();
