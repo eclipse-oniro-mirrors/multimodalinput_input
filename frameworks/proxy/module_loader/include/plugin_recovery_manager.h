@@ -56,6 +56,7 @@ private:
     std::mutex mutex_;
     std::set<std::string> trackedPlugins_;
     std::atomic<bool> started_ { false };
+    std::atomic<bool> recovering_ { false };
 };
 } // namespace MMI
 } // namespace OHOS

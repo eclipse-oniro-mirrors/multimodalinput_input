@@ -41,7 +41,7 @@ public:
     void Detach();
     // Bounded wait for in-flight OnChange invocations (including their
     // copies' destruction) to finish — before the owning .so is unmapped.
-    void Drain();
+    bool Drain();
 private:
     std::string key_ {};
     // Atomic slot with copy-execute semantics: the last holder to release

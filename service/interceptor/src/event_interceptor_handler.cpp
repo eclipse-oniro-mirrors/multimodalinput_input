@@ -177,7 +177,7 @@ void EventInterceptorHandler::OnPluginReDispatchEvent(PluginEventType pluginEven
 {
     (void)frameTime;
     auto event = std::get_if<std::shared_ptr<PointerEvent>>(&pluginEvent);
-    if (!event) {
+    if (!event || *event == nullptr) {
         MMI_HILOGW("Re-dispatched event type not supported at this stage");
         return;
     }

@@ -585,7 +585,10 @@ int32_t InputPluginManager::LoadDynamicPlugin(int32_t uid, const std::string &uu
         }
         if (pluginMgr->loading_.load()) {
             if (session != nullptr) {
-                // New channel only: repost to the main thread and mark in progress.
+                if (delegate == nullptr) {
+                    session->Settle(ERR_PLUGIN_LOAD_FAILED);
+                    return;
+                }
                 delegate->OnPostSyncTask([pluginMgr, uuid, session]() {
                     pluginMgr->ClearInFlight(uuid);
                     session->Settle(ERR_PLUGIN_IN_PROGRESS);
@@ -1398,13 +1401,7 @@ InputPlugin::InputPlugin(void *handle)
 InputPlugin::~InputPlugin()
 {
     // LCOV_EXCL_START
-    // Reset .so-referencing members before dlclose (member dtors run after the body); plugin_ first.
-    plugin_.reset();
-    unintPlugin_ = nullptr;
-    callback_ = nullptr;
-    // Snapshot observers under the lock (Detach is a non-blocking atomic
-    // store), unregister from DataShare and drain outside it — copy-out
-    // pattern, same as UnregisterSettingObserver.
+    // Observer cleanup first (drain in-flight callbacks while the plugin object is alive).
     std::vector<ObserverEntry> pending;
     {
         std::lock_guard<std::mutex> lock(observersMutex_);
@@ -1424,10 +1421,21 @@ InputPlugin::~InputPlugin()
             auto& settingHelper = SettingDataShare::GetInstance(MULTIMODAL_INPUT_SERVICE_ID);
             settingHelper.UnregisterObserver(entry.observer, entry.uri);
         }
-        // Drain before dlclose: an in-flight OnChange holds a private copy
-        // of the plugin callback whose destruction runs plugin-side code.
-        entry.observer->Drain();
+        if (!entry.observer->Drain()) {
+            // In-flight callback may still reference .so code. Leak the
+            // handle to avoid UAF (dlclose would unmap the callback code).
+            handle_ = nullptr;
+        }
     }
+
+    // Cancel framework-managed resources (idempotent: vectors are empty
+    // when the explicit Disable/Unload path already ran this).
+    CleanupFrameworkResources();
+
+    // Release .so-referencing members before dlclose.
+    plugin_.reset();
+    unintPlugin_ = nullptr;
+    callback_ = nullptr;
 
     if (handle_ != nullptr) {
         dlclose(handle_);
@@ -1553,7 +1561,11 @@ bool InputPlugin::UnRegisterCommonEventCallback(int32_t callbackId)
         MMI_HILOGE("Get account manager failed");
         return false;
     }
-    return ACCOUNT_MGR->UnRegisterCommonEventCallback(callbackId);
+    bool result = ACCOUNT_MGR->UnRegisterCommonEventCallback(callbackId);
+    commonEventCallbackIds_.erase(
+        std::remove(commonEventCallbackIds_.begin(), commonEventCallbackIds_.end(), callbackId),
+        commonEventCallbackIds_.end());
+    return result;
 }
 
 bool InputPlugin::GetSettingValue(const std::string& uri, const std::string& key, std::string& value)

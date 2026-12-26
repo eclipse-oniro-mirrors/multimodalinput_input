@@ -69,12 +69,19 @@ void PluginRecoveryManager::Erase(const std::string &uuid)
 
 void PluginRecoveryManager::OnServiceDied()
 {
-    std::lock_guard<std::mutex> guard(mutex_);
-    if (trackedPlugins_.empty()) {
+    {
+        std::lock_guard<std::mutex> guard(mutex_);
+        if (trackedPlugins_.empty()) {
+            return;
+        }
+    }
+    if (recovering_.exchange(true)) {
         return;
     }
-    // The connect manager reconnects in its own thread; this thread only re-enables.
-    std::thread([self = shared_from_this()]() { self->RecoverAll(); }).detach();
+    std::thread([self = shared_from_this()]() {
+        self->RecoverAll();
+        self->recovering_.store(false);
+    }).detach();
 }
 
 void PluginRecoveryManager::RecoverAll()
