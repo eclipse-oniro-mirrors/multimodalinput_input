@@ -19,6 +19,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
+#include "cJSON.h"
 #include "event_interceptor_handler.h"
 #include "i_delegate_interface.h"
 #include "message_parcel.h"
@@ -447,8 +448,8 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_004, TestSize
 
 /**
  * @tc.name: PluginFrameworkTest_EnablePluginById_005
- * @tc.desc: An autorun plugin declared in config but not deployed in the
- *           autorun directory is a deployment mismatch: PARAM_INPUT_INVALID.
+ * @tc.desc: An autorun plugin declared in config but not loaded at init is a
+ *           load failure per spec: ERR_PLUGIN_LOAD_FAILED.
  */
 HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_005, TestSize.Level2)
 {
@@ -457,7 +458,7 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_005, TestSize
     ASSERT_NE(mgr, nullptr);
     mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "autorun", "missing-autorun");
     auto result = std::make_shared<std::promise<int32_t>>();
-    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), PARAM_INPUT_INVALID);
+    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), ERR_PLUGIN_LOAD_FAILED);
 }
 
 /**
@@ -868,6 +869,16 @@ public:
     bool HasHandler(const std::string &) const override { return false; }
 };
 
+// Post-rejecting mock: stands in for an unreachable main loop (the FFRT fallback).
+class FailingPostDelegate : public IDelegateInterface {
+public:
+    int32_t OnPostSyncTask(DTaskCallback cb) const override { return RET_ERR; }
+    int32_t OnPostAsyncTask(DTaskCallback cb) const override { return RET_ERR; }
+    int32_t AddHandler(InputHandlerType, const HandlerSummary &) override { return RET_OK; }
+    void RemoveHandler(InputHandlerType, const std::string &) override {}
+    bool HasHandler(const std::string &) const override { return false; }
+};
+
 // Counting dispatch mock: records HandleEvent calls and returns a steerable result.
 class DispatchMockPlugin : public MessageMockPlugin {
 public:
@@ -947,7 +958,8 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadDynamicPlugin_004, TestSiz
 
 /**
  * @tc.name: PluginFrameworkTest_LoadDynamicPlugin_005
- * @tc.desc: A missing deployment file is rejected before the async submit.
+ * @tc.desc: A missing deployment file is a load failure (ERR_PLUGIN_LOAD_FAILED),
+ *           rejected before the async submit.
  */
 HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadDynamicPlugin_005, TestSize.Level2)
 {
@@ -955,7 +967,7 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadDynamicPlugin_005, TestSiz
     auto *mgr = InputPluginManager::GetInstance();
     ASSERT_NE(mgr, nullptr);
     mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "no-such-file.so");
-    EXPECT_EQ(mgr->LoadDynamicPlugin(TEST_UID, TEST_UUID, nullptr), PARAM_INPUT_INVALID);
+    EXPECT_EQ(mgr->LoadDynamicPlugin(TEST_UID, TEST_UUID, nullptr), ERR_PLUGIN_LOAD_FAILED);
 }
 
 /**
@@ -988,6 +1000,41 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadPluginAsync_002, TestSize.
     mgr->LoadPluginAsync(std::make_shared<InlineDelegate>(), TEST_UUID, "no-such-path", session);
     EXPECT_EQ(session->result->get_future().get(), ERR_PLUGIN_LOAD_FAILED);
     EXPECT_TRUE(mgr->inFlightPlugins_.find(TEST_UUID) == mgr->inFlightPlugins_.end());
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_LoadPluginAsync_003
+ * @tc.desc: A repost failure (main loop unreachable) settles LOAD_FAILED and
+ *           leaves the in-flight mark in place: the mark is main-thread-owned
+ *           state and the FFRT fallback only settles the promise.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadPluginAsync_003, TestSize.Level2)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->inFlightPlugins_.insert(TEST_UUID);
+    auto session = MakeSession();
+    mgr->LoadPluginAsync(std::make_shared<FailingPostDelegate>(), TEST_UUID, "no-such-path", session);
+    EXPECT_EQ(session->result->get_future().get(), ERR_PLUGIN_LOAD_FAILED);
+    EXPECT_TRUE(mgr->inFlightPlugins_.find(TEST_UUID) != mgr->inFlightPlugins_.end()); // residue kept
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_LoadPluginAsync_004
+ * @tc.desc: Without a delegate the load settles LOAD_FAILED and the in-flight
+ *           mark stays: settle-only is the uniform off-main-thread semantics.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadPluginAsync_004, TestSize.Level2)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->inFlightPlugins_.insert(TEST_UUID);
+    auto session = MakeSession();
+    mgr->LoadPluginAsync(nullptr, TEST_UUID, "no-such-path", session);
+    EXPECT_EQ(session->result->get_future().get(), ERR_PLUGIN_LOAD_FAILED);
+    EXPECT_TRUE(mgr->inFlightPlugins_.find(TEST_UUID) != mgr->inFlightPlugins_.end());
 }
 
 /**
@@ -1276,6 +1323,126 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_InputPluginDtorObserverCleanup
     EXPECT_EQ(calls, 1); // detached: no further invocations
 }
 
+namespace {
+// Counts UnintPlugin invocations so tests can prove UnInit ran (or was skipped).
+int32_t g_uninitCalls { 0 };
+int32_t StubUnint(std::shared_ptr<IInputPlugin> &plugin)
+{
+    ++g_uninitCalls;
+    return RET_OK;
+}
+} // namespace
+
+/**
+ * @tc.name: PluginFrameworkTest_DetachAndDrainObservers_001
+ * @tc.desc: A healthy observer set drains fully: the map is cleared, the
+ *           callback slot is detached and true is returned.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DetachAndDrainObservers_001, TestSize.Level1)
+{
+    sptr<SettingObserver> observer = new SettingObserver();
+    ASSERT_NE(observer, nullptr);
+    int32_t calls = 0;
+    SettingObserver::UpdateFunc func = [&calls](const std::string &) { ++calls; };
+    observer->SetKey("test.plugin.key");
+    observer->SetUpdateFunc(func);
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    InputPlugin::ObserverEntry entry;
+    entry.observer = observer;
+    entry.uri = "datashare:///test";
+    plugin->observers_[1] = entry;
+    EXPECT_TRUE(plugin->DetachAndDrainObservers());
+    EXPECT_TRUE(plugin->observers_.empty());
+    observer->OnChange();
+    EXPECT_EQ(calls, 0); // detached during the drain
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_DisableZombieOnStuckObserver_001
+ * @tc.desc: A stuck observer callback (drain timeout) makes Disable keep the
+ *           whole wrapper alive: UnInit and dlclose are skipped, the plugin
+ *           leaves the dispatch tables and the caller still gets RET_OK.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DisableZombieOnStuckObserver_001, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "dyn-plugin");
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    ASSERT_EQ(plugin->Init(std::make_shared<MessageMockPlugin>()), RET_OK);
+    g_uninitCalls = 0;
+    plugin->unintPlugin_ = StubUnint;
+    sptr<SettingObserver> observer = new SettingObserver();
+    observer->active_.store(1); // simulate an OnChange stuck mid-execution
+    InputPlugin::ObserverEntry entry;
+    entry.observer = observer;
+    entry.uri = "datashare:///test";
+    plugin->observers_[1] = entry;
+    mgr->dynamicPlugins_[TEST_UUID] = plugin;
+    std::weak_ptr<InputPlugin> weak = plugin;
+    plugin = nullptr; // only the manager map (or the zombie set) keeps it alive
+    EXPECT_EQ(mgr->DisablePluginById(TEST_UID, TEST_UUID), RET_OK);
+    EXPECT_TRUE(mgr->dynamicPlugins_.find(TEST_UUID) == mgr->dynamicPlugins_.end());
+    EXPECT_EQ(g_uninitCalls, 0); // UnInit skipped: plugin state stays intact
+    EXPECT_NE(weak.lock(), nullptr); // wrapper zombie-retained, not destroyed
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_DisableTeardownNormal_001
+ * @tc.desc: With no stuck callbacks the teardown runs the full path: UnInit
+ *           is invoked and the wrapper is destroyed after Disable.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DisableTeardownNormal_001, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "dyn-plugin");
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    ASSERT_EQ(plugin->Init(std::make_shared<MessageMockPlugin>()), RET_OK);
+    g_uninitCalls = 0;
+    plugin->unintPlugin_ = StubUnint;
+    mgr->dynamicPlugins_[TEST_UUID] = plugin;
+    std::weak_ptr<InputPlugin> weak = plugin;
+    plugin = nullptr;
+    EXPECT_EQ(mgr->DisablePluginById(TEST_UID, TEST_UUID), RET_OK);
+    EXPECT_TRUE(mgr->dynamicPlugins_.find(TEST_UUID) == mgr->dynamicPlugins_.end());
+    EXPECT_EQ(g_uninitCalls, 1); // UnInit ran
+    EXPECT_EQ(weak.lock(), nullptr); // fully destroyed
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_UnloadZombieOnStuckObserver_001
+ * @tc.desc: The legacy unload path shares the pre-drain ordering: a stuck
+ *           observer zombie-retains the wrapper (UnInit skipped) and the
+ *           caller still gets RET_OK.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_UnloadZombieOnStuckObserver_001, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "dyn-plugin");
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    ASSERT_EQ(plugin->Init(std::make_shared<MessageMockPlugin>()), RET_OK);
+    g_uninitCalls = 0;
+    plugin->unintPlugin_ = StubUnint;
+    sptr<SettingObserver> observer = new SettingObserver();
+    observer->active_.store(1); // simulate an OnChange stuck mid-execution
+    InputPlugin::ObserverEntry entry;
+    entry.observer = observer;
+    entry.uri = "datashare:///test";
+    plugin->observers_[1] = entry;
+    mgr->dynamicPlugins_[TEST_UUID] = plugin;
+    std::weak_ptr<InputPlugin> weak = plugin;
+    plugin = nullptr; // only the manager map (or the zombie set) keeps it alive
+    EXPECT_EQ(mgr->UnloadDynamicPlugin(TEST_UID, TEST_UUID), RET_OK);
+    EXPECT_TRUE(mgr->dynamicPlugins_.find(TEST_UUID) == mgr->dynamicPlugins_.end());
+    EXPECT_EQ(g_uninitCalls, 0); // UnInit skipped: plugin state stays intact
+    EXPECT_NE(weak.lock(), nullptr); // wrapper zombie-retained, not destroyed
+}
+
 /**
  * @tc.name: PluginFrameworkTest_CleanupFrameworkResources_001
  * @tc.desc: The unload cleanup cancels every tracked timer id: timerIds_
@@ -1319,8 +1486,58 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_PluginConfigIsValid_001, TestS
     EXPECT_FALSE(MakeConfig("", 1, "dynamic", "n").IsValid());
     EXPECT_FALSE(MakeConfig("u", 1, "dynamic", "").IsValid());
     EXPECT_FALSE(MakeConfig("u", 1, "banana", "n").IsValid());
-    EXPECT_FALSE(MakeConfig("u", 1, "dynamic", "n").IsValid()); // .so absent
-    EXPECT_FALSE(MakeConfig("u", 1, "autorun", "n").IsValid());  // .so absent
+    EXPECT_TRUE(MakeConfig("u", 1, "dynamic", "n").IsValid()); // structurally valid; deployment is runtime state
+    EXPECT_TRUE(MakeConfig("u", 1, "autorun", "n").IsValid()); // structurally valid; deployment is runtime state
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_ParsePluginItem_001
+ * @tc.desc: A declared config whose .so is not deployed still parses and
+ *           enters the config table: the owner stays authorized and Enable
+ *           reports ERR_PLUGIN_LOAD_FAILED (deployment is runtime state).
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_ParsePluginItem_001, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    cJSON *item = cJSON_CreateObject();
+    ASSERT_NE(item, nullptr);
+    cJSON_AddStringToObject(item, "uuid", TEST_UUID.c_str());
+    cJSON_AddNumberToObject(item, "uid", TEST_UID);
+    cJSON_AddStringToObject(item, "name", "not-deployed.so");
+    cJSON_AddStringToObject(item, "mode", "dynamic");
+    EXPECT_TRUE(mgr->ParsePluginItem(item)); // .so absence is not a parse error
+    cJSON_Delete(item);
+    auto *config = mgr->FindPluginConfig(TEST_UUID);
+    ASSERT_NE(config, nullptr);
+    EXPECT_EQ(config->uid_, TEST_UID);
+    EXPECT_EQ(config->name_, "not-deployed.so");
+    EXPECT_EQ(config->mode_, "dynamic");
+    // The owner keeps authorization and Enable reports the load failure per spec.
+    auto result = std::make_shared<std::promise<int32_t>>();
+    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), ERR_PLUGIN_LOAD_FAILED);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_ParsePluginItem_002
+ * @tc.desc: A structurally invalid entry (unknown mode) is still rejected at
+ *           parse time: only the deployment check left IsValid.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_ParsePluginItem_002, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    cJSON *item = cJSON_CreateObject();
+    ASSERT_NE(item, nullptr);
+    cJSON_AddStringToObject(item, "uuid", TEST_UUID.c_str());
+    cJSON_AddNumberToObject(item, "uid", TEST_UID);
+    cJSON_AddStringToObject(item, "name", "not-deployed.so");
+    cJSON_AddStringToObject(item, "mode", "banana");
+    EXPECT_FALSE(mgr->ParsePluginItem(item));
+    cJSON_Delete(item);
+    EXPECT_TRUE(mgr->pluginConfigs_.find(TEST_UUID) == mgr->pluginConfigs_.end());
 }
 
 /**

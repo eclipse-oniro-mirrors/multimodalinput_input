@@ -72,32 +72,33 @@ std::vector<std::shared_ptr<IInputPlugin>>& GetZombiePlugins()
     static std::vector<std::shared_ptr<IInputPlugin>> zombiePlugins;
     return zombiePlugins;
 }
+
+// Wrappers whose observer pre-drain failed at unload: kept whole (ctx + plugin
+// + .so) so residual plugin code stays safe; UnInit/cleanup/dlclose all skipped.
+std::vector<std::shared_ptr<InputPlugin>>& GetZombiePluginWrappers()
+{
+    static std::vector<std::shared_ptr<InputPlugin>> zombieWrappers;
+    return zombieWrappers;
+}
 } // namespace
 
 bool InputPluginManager::PluginConfig::IsValid() const
 {
+    // Structural validity only; .so presence is runtime state, checked at Enable time.
     if ((uuid_.empty()) || (name_.empty())) {
         return false;
     }
-    // Mode/directory consistency: a declared plugin must sit in the directory its mode implies.
-    std::filesystem::path pluginPath;
-    if (mode_ == "autorun") {
-        pluginPath = FOLDER_PATH;
-    } else if (mode_ == "dynamic") {
-        pluginPath = DYNAMIC_FOLDER_PATH;
-    } else {
-        return false;
-    }
-    pluginPath /= name_;
-
-    std::error_code ec;
-    return std::filesystem::exists(pluginPath, ec);
+    return (mode_ == "autorun") || (mode_ == "dynamic");
 }
 
 InputPluginManager::~InputPluginManager()
 {
     // LCOV_EXCL_START
     for (auto &[name, plugin] : dynamicPlugins_) {
+        if (!plugin->DetachAndDrainObservers()) {
+            GetZombiePluginWrappers().push_back(plugin);
+            continue; // stuck callback: keep the wrapper, skip UnInit
+        }
         plugin->UnInit();
     }
     dynamicPlugins_.clear();
@@ -584,7 +585,7 @@ int32_t InputPluginManager::LoadDynamicPlugin(int32_t uid, const std::string &uu
 
     if (!std::filesystem::exists(pluginPath, ec)) {
         MMI_HILOGE("Plugin file not found: %{private}s", pluginPath.string().c_str());
-        return PARAM_INPUT_INVALID;
+        return ERR_PLUGIN_LOAD_FAILED;
     }
 
     // Shared load base for both channels; a null session keeps fire-and-forget semantics.
@@ -646,7 +647,7 @@ void InputPluginManager::LoadPluginAsync(std::shared_ptr<IDelegateInterface> del
                 return RET_OK;
             });
             if (post != RET_OK) {
-                ClearInFlight(uuid);
+                // Main loop unreachable: settle only, the in-flight mark is service-lifetime bound.
                 session->Settle(ERR_PLUGIN_LOAD_FAILED);
             }
         }
@@ -658,9 +659,7 @@ void InputPluginManager::LoadPluginAsync(std::shared_ptr<IDelegateInterface> del
         return RET_OK;
     });
     if (post != RET_OK) {
-        // Cannot repost the registration to the main thread: fail the load,
-        // clear the in-flight mark and settle the promise.
-        ClearInFlight(uuid);
+        // Main loop unreachable: settle only, the in-flight mark is service-lifetime bound.
         if (session != nullptr) {
             session->Settle(ERR_PLUGIN_LOAD_FAILED);
         }
@@ -825,10 +824,10 @@ int32_t InputPluginManager::EnablePluginById(int32_t uid, const std::string &uui
     }
     if (config->mode_ == "autorun") {
         if (FindLoadedPlugin(uuid) == nullptr) {
-            // Declared autorun but not deployed in the autorun directory — reject.
+            // Declared but not loadable (missing or failed .so): a load failure per spec.
             MMI_HILOGE("Autorun plugin %{private}s not loaded at init (deployment mismatch)",
                 uuid.c_str());
-            return settle(PARAM_INPUT_INVALID);
+            return settle(ERR_PLUGIN_LOAD_FAILED);
         }
         MMI_HILOGI("Plugin %{private}s already enabled (idempotent)", uuid.c_str());
         return settle(RET_OK); // already loaded by Init — idempotent
@@ -870,6 +869,21 @@ int32_t InputPluginManager::EnablePluginById(int32_t uid, const std::string &uui
     return ret;
 }
 
+bool InputPluginManager::TeardownPlugin(const std::string &uuid, const std::shared_ptr<InputPlugin> &plugin)
+{
+    RemovePluginFromStages(plugin);
+    if (!plugin->DetachAndDrainObservers()) {
+        // A stuck callback still references plugin state: UnInit or dlclose here would be UAF.
+        GetZombiePluginWrappers().push_back(plugin);
+        MMI_HILOGE("Plugin %{private}s observer drain failed, zombie-retained (UnInit/dlclose skipped)",
+            uuid.c_str());
+        return false;
+    }
+    plugin->UnInit();
+    plugin->CleanupFrameworkResources();
+    return true;
+}
+
 int32_t InputPluginManager::DisablePluginById(int32_t uid, const std::string &uuid)
 {
     CALL_DEBUG_ENTER;
@@ -904,11 +918,9 @@ int32_t InputPluginManager::DisablePluginById(int32_t uid, const std::string &uu
         MMI_HILOGI("Plugin %{private}s already disabled (idempotent)", uuid.c_str());
         return RET_OK;
     }
-    // Main-thread single stage: unstage → UnInit (thread-stop barrier) → cleanup → destroy.
-    auto &plugin = it->second;
-    RemovePluginFromStages(plugin);
-    plugin->UnInit();
-    plugin->CleanupFrameworkResources();
+    // Main-thread single stage: unstage → drain observers → UnInit (thread-stop barrier) → cleanup → destroy.
+    auto plugin = it->second;
+    (void)TeardownPlugin(uuid, plugin);
     dynamicPlugins_.erase(it);
     TransitionState(uuid, PluginState::DISABLED); // state write-back
     MMI_HILOGI("Plugin %{private}s disabled by new channel", uuid.c_str());
@@ -986,11 +998,9 @@ int32_t InputPluginManager::UnloadDynamicPlugin(int32_t uid, const std::string &
         MMI_HILOGW("Dynamic plugin %{private}s not found", uuid.c_str());
         return RET_ERR;
     }
-    auto &plugin = it->second;
-    RemovePluginFromStages(plugin);
+    auto plugin = it->second;
     // Same ordering as the new channel — see DisablePluginById.
-    plugin->UnInit();
-    plugin->CleanupFrameworkResources();
+    (void)TeardownPlugin(uuid, plugin);
     dynamicPlugins_.erase(it);
     // Best-effort state mirror; the load tables are the source of truth.
     (void)TransitionState(uuid, PluginState::DISABLED);
@@ -1215,6 +1225,36 @@ void InputPlugin::CleanupFrameworkResources()
 #endif
 }
 
+bool InputPlugin::DetachAndDrainObservers()
+{
+    // Detach stops new callbacks first; Drain bounded-waits the in-flight ones.
+    std::vector<ObserverEntry> pending;
+    {
+        std::lock_guard<std::mutex> lock(observersMutex_);
+        for (auto& [id, entry] : observers_) {
+            if (entry.observer != nullptr) {
+                entry.observer->Detach();
+            }
+            pending.push_back(entry);
+        }
+        observers_.clear();
+    }
+    bool anyDrainFailed = drainFailed_.load();
+    for (auto& entry : pending) {
+        if (entry.observer == nullptr) {
+            continue;
+        }
+        if (IsDataShareReady()) {
+            auto& settingHelper = SettingDataShare::GetInstance(MULTIMODAL_INPUT_SERVICE_ID);
+            settingHelper.UnregisterObserver(entry.observer, entry.uri);
+        }
+        if (!entry.observer->Drain()) {
+            anyDrainFailed = true;
+        }
+    }
+    return !anyDrainFailed;
+}
+
 int32_t InputPlugin::DeliverMessage(MessageParcel &data)
 {
     // Main-thread entry; dispatch invoked = success (the plugin's return is its own protocol detail).
@@ -1411,41 +1451,20 @@ InputPlugin::InputPlugin(void *handle)
 InputPlugin::~InputPlugin()
 {
     // LCOV_EXCL_START
-    // Observer cleanup first (drain in-flight callbacks while the plugin object is alive).
-    std::vector<ObserverEntry> pending;
-    {
-        std::lock_guard<std::mutex> lock(observersMutex_);
-        for (auto& [id, entry] : observers_) {
-            if (entry.observer != nullptr) {
-                entry.observer->Detach();
-            }
-            pending.push_back(entry);
-        }
-        observers_.clear();
-    }
-    bool anyDrainFailed = drainFailed_.load();
-    for (auto& entry : pending) {
-        if (entry.observer == nullptr) {
-            continue;
-        }
-        if (IsDataShareReady()) {
-            auto& settingHelper = SettingDataShare::GetInstance(MULTIMODAL_INPUT_SERVICE_ID);
-            settingHelper.UnregisterObserver(entry.observer, entry.uri);
-        }
-        if (!entry.observer->Drain()) {
-            anyDrainFailed = true;
-        }
-    }
+    // Belt-and-braces: the Disable/Unload paths drained observers BEFORE UnInit
+    // (TeardownPlugin); this covers destruction paths that skipped the pre-drain.
+    bool drained = DetachAndDrainObservers();
 
     // Cancel framework-managed resources (idempotent: vectors are empty
     // when the explicit Disable/Unload path already ran this).
     CleanupFrameworkResources();
 
-    if (anyDrainFailed) {
+    if (!drained) {
         // An in-flight callback still references plugin-side state and .so code.
         // Transfer ownership to the global zombie set: the plugin object stays
         // alive and the .so stays mapped. This is a deliberate leak; destroying
-        // either would be UAF.
+        // either would be UAF. (Last resort only — TeardownPlugin's pre-drain
+        // zombie rescues the whole wrapper and never reaches this point.)
         MMI_HILOGE("~InputPlugin: drain timeout, leaking plugin object and .so handle");
         GetZombiePlugins().push_back(plugin_);
         plugin_ = nullptr;

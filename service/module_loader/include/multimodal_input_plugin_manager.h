@@ -72,6 +72,8 @@ public:
     void UnInit();
     // Runtime-unload only: after UnInit, before dlclose; never at process exit.
     void CleanupFrameworkResources();
+    // Detach all observers and drain in-flight callbacks; false when any drain fails.
+    bool DetachAndDrainObservers();
     std::string GetName() override;
     int32_t GetPriority() override;
     std::shared_ptr<IInputPlugin> GetPlugin() override;
@@ -225,6 +227,8 @@ private:
     bool ProcessSequenceKeys(const std::vector<ISequenceKey> &sequenceKeys);
     void AddPluginToStages(const std::shared_ptr<IPluginContext> &cPin);
     void RemovePluginFromStages(const std::shared_ptr<IPluginContext> &plugin);
+    // Unstage, drain observers, UnInit and cleanup; false = zombie-retained (UnInit skipped).
+    bool TeardownPlugin(const std::string &uuid, const std::shared_ptr<InputPlugin> &plugin);
     void LoadPluginConfig();
     bool ParsePluginConfig(const char *cfgPath, cJSON *jsonCfg);
     bool ParsePluginItem(cJSON *item);
