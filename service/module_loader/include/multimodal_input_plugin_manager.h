@@ -150,6 +150,7 @@ private:
     };
     std::map<int32_t, ObserverEntry> observers_;  // ID -> observer+uri mapping
     std::mutex observersMutex_;
+    std::atomic<bool> drainFailed_ { false };
     int32_t nextObserverId_ { 1 };  // Next available observer ID (start from 1)
 };
 

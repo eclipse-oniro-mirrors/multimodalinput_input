@@ -72,11 +72,13 @@ void EventInterceptorHandler::HandlePointerEvent(const std::shared_ptr<PointerEv
     if (pluginMgr != nullptr && pluginMgr->HasStagePlugins(InputPluginStage::INPUT_BEFORE_INTERCEPT)) {
         std::shared_ptr<IPluginData> data = std::make_shared<IPluginData>();
         data->stage = InputPluginStage::INPUT_BEFORE_INTERCEPT;
-        // Re-dispatch hook: without it ctx->DispatchEvent silently drops the event.
-        auto callback = [this](PluginEventType pluginEvent, int64_t frameTime) {
-            this->OnPluginReDispatchEvent(pluginEvent, frameTime);
-        };
-        pluginMgr->PluginAssignmentCallBack(callback, InputPluginStage::INPUT_BEFORE_INTERCEPT);
+        // Re-dispatch hook: cached, not constructed per event.
+        if (!reDispatchCallback_) {
+            reDispatchCallback_ = [this](PluginEventType pluginEvent, int64_t frameTime) {
+                this->OnPluginReDispatchEvent(pluginEvent, frameTime);
+            };
+        }
+        pluginMgr->PluginAssignmentCallBack(reDispatchCallback_, InputPluginStage::INPUT_BEFORE_INTERCEPT);
         auto snapshot = std::make_shared<PointerEvent>(*pointerEvent);
         if (pluginMgr->HandleEvent(snapshot, data) == RET_DO) {
             MMI_HILOGD("Plugin consumed the pointer event before intercept");
@@ -97,16 +99,18 @@ void EventInterceptorHandler::HandlePointerEvent(const std::shared_ptr<PointerEv
 void EventInterceptorHandler::HandleTouchEvent(const std::shared_ptr<PointerEvent> pointerEvent)
 {
     CHKPV(pointerEvent);
-    // INPUT_BEFORE_INTERCEPT mount point: primary path for accessibility plugins.
+    // INPUT_BEFORE_INTERCEPT mount point: plugins consume events before the interceptor chain.
     auto pluginMgr = InputPluginManager::GetInstance();
     if (pluginMgr != nullptr && pluginMgr->HasStagePlugins(InputPluginStage::INPUT_BEFORE_INTERCEPT)) {
         std::shared_ptr<IPluginData> data = std::make_shared<IPluginData>();
         data->stage = InputPluginStage::INPUT_BEFORE_INTERCEPT;
-        // Re-dispatch hook: without it ctx->DispatchEvent silently drops the event.
-        auto callback = [this](PluginEventType pluginEvent, int64_t frameTime) {
-            this->OnPluginReDispatchEvent(pluginEvent, frameTime);
-        };
-        pluginMgr->PluginAssignmentCallBack(callback, InputPluginStage::INPUT_BEFORE_INTERCEPT);
+        // Re-dispatch hook: cached, not constructed per event.
+        if (!reDispatchCallback_) {
+            reDispatchCallback_ = [this](PluginEventType pluginEvent, int64_t frameTime) {
+                this->OnPluginReDispatchEvent(pluginEvent, frameTime);
+            };
+        }
+        pluginMgr->PluginAssignmentCallBack(reDispatchCallback_, InputPluginStage::INPUT_BEFORE_INTERCEPT);
         auto snapshot = std::make_shared<PointerEvent>(*pointerEvent);
         if (pluginMgr->HandleEvent(snapshot, data) == RET_DO) {
             MMI_HILOGD("Plugin consumed the touch event before intercept");

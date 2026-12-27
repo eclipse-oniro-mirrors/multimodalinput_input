@@ -66,6 +66,8 @@ public:
 private:
     void InitSessionLostCallback();
     void OnSessionLost(SessionPtr session);
+    // Cached re-dispatch callback: same lambda every event, no per-event construction.
+    std::function<void(PluginEventType, int64_t)> reDispatchCallback_;
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
     bool TouchPadKnuckleDoubleClickHandle(std::shared_ptr<KeyEvent> event);
 #endif // OHOS_BUILD_ENABLE_KEYBOARD

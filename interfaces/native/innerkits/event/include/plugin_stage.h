@@ -24,11 +24,12 @@
 #include "pointer_event.h"
 #include "axis_event.h"
 #include "input_device.h"
-#include "libinput.h"
 #include "net_packet.h"
 #include "iremote_broker.h"
 #include "i_input_device_consumer.h"
 #include "device_observer.h"
+
+struct libinput_event;
 
 namespace OHOS {
 namespace EventFwk {
