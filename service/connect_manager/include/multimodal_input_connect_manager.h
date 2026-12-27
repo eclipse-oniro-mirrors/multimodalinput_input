@@ -16,6 +16,7 @@
 #ifndef MULTIMODAL_INPUT_CONNECT_MANAGER_H
 #define MULTIMODAL_INPUT_CONNECT_MANAGER_H
 
+#include <atomic>
 #include <system_ability_definition.h>
 
 #include "i_input_service_watcher.h"
@@ -248,9 +249,9 @@ private:
     int32_t tokenType_ { -1 };
     std::mutex lock_;
     std::set<std::shared_ptr<IInputServiceWatcher>> watchers_;
-    std::mutex displayBindMutex;
-    std::unordered_map<int32_t, int32_t> displayBindCache;
-    bool rawEventSwitchCache_ { false };
+    std::mutex displayBindMutex_;
+    std::unordered_map<int32_t, int32_t> displayBindCache_;
+    std::atomic<bool> rawEventSwitchCache_ { false };
 };
 } // namespace MMI
 } // namespace OHOS
