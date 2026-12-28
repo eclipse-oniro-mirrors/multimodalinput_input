@@ -1312,34 +1312,62 @@ int32_t MultimodalInputConnectManager::EnableInputExtension(const std::string &u
 int32_t MultimodalInputConnectManager::GetPluginPolicies(const std::string &uuid, int32_t &enablePolicy)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetPluginPolicies(uuid, enablePolicy);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    if (multimodalInputConnectService == nullptr) {
+        MMI_HILOGE("GetPluginPolicies failed, multimodalInputConnectService_ is nullptr");
+        return INVALID_HANDLER_ID;
+    }
+    return multimodalInputConnectService->GetPluginPolicies(uuid, enablePolicy);
 }
 
 int32_t MultimodalInputConnectManager::EnablePluginById(const std::string &uuid)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->EnablePluginById(uuid);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    if (multimodalInputConnectService == nullptr) {
+        MMI_HILOGE("EnablePluginById failed, multimodalInputConnectService_ is nullptr");
+        return INVALID_HANDLER_ID;
+    }
+    return multimodalInputConnectService->EnablePluginById(uuid);
 }
 
 int32_t MultimodalInputConnectManager::DisablePluginById(const std::string &uuid)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->DisablePluginById(uuid);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    if (multimodalInputConnectService == nullptr) {
+        MMI_HILOGE("DisablePluginById failed, multimodalInputConnectService_ is nullptr");
+        return INVALID_HANDLER_ID;
+    }
+    return multimodalInputConnectService->DisablePluginById(uuid);
 }
 
 int32_t MultimodalInputConnectManager::SendPluginMessage(const std::string &uuid,
     const PluginMsgParcel &msgData)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SendPluginMessage(uuid, msgData);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    if (multimodalInputConnectService == nullptr) {
+        MMI_HILOGE("SendPluginMessage failed, multimodalInputConnectService_ is nullptr");
+        return INVALID_HANDLER_ID;
+    }
+    return multimodalInputConnectService->SendPluginMessage(uuid, msgData);
 }
 
 int32_t MultimodalInputConnectManager::ShiftAppPointerEvent(const ShiftWindowParam &param, bool autoGenDown)
