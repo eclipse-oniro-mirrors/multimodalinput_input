@@ -88,20 +88,28 @@ int32_t MultimodalInputConnectManager::GetClientSocketFdOfAllocedSocketPair() co
 
 int32_t MultimodalInputConnectManager::GetDisplayBindInfo(DisplayBindInfos &infos)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     infos.clear();
-    int32_t ret = multimodalInputConnectService_->GetDisplayBindInfo(infos);
+    int32_t ret = multimodalInputConnectService->GetDisplayBindInfo(infos);
     return ret;
 }
 
 int32_t MultimodalInputConnectManager::GetAllMmiSubscribedEvents(std::map<std::tuple<int32_t, int32_t, std::string>,
     int32_t> &datas)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     struct MmiEventMap mmiEventMap;
-    auto ret = multimodalInputConnectService_->GetAllMmiSubscribedEvents(mmiEventMap);
+    auto ret = multimodalInputConnectService->GetAllMmiSubscribedEvents(mmiEventMap);
     datas.clear();
     datas = std::move(mmiEventMap.datas);
     return ret;
@@ -109,10 +117,14 @@ int32_t MultimodalInputConnectManager::GetAllMmiSubscribedEvents(std::map<std::t
 
 int32_t MultimodalInputConnectManager::SetDisplayBind(int32_t deviceId, int32_t displayId, std::string &msg)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
 
-    int32_t ret = multimodalInputConnectService_->SetDisplayBind(deviceId, displayId, msg);
+    int32_t ret = multimodalInputConnectService->SetDisplayBind(deviceId, displayId, msg);
     if (ret != RET_OK) {
         MMI_HILOGE("SetDisplayBind failed, ret:%{public}d", ret);
         return ret;
@@ -125,9 +137,13 @@ int32_t MultimodalInputConnectManager::SetDisplayBind(int32_t deviceId, int32_t 
 
 int32_t MultimodalInputConnectManager::BindToDisplay(int32_t deviceId, int32_t displayId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    int32_t ret = multimodalInputConnectService_->BindToDisplay(deviceId, displayId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    int32_t ret = multimodalInputConnectService->BindToDisplay(deviceId, displayId);
     if (ret != RET_OK) {
         MMI_HILOGE("BindToDisplay failed, ret:%{public}d", ret);
     }
@@ -136,265 +152,397 @@ int32_t MultimodalInputConnectManager::BindToDisplay(int32_t deviceId, int32_t d
 
 int32_t MultimodalInputConnectManager::GetWindowPid(int32_t windowId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     int32_t windowPid = INVALID_PID;
-    multimodalInputConnectService_->GetWindowPid(windowId, windowPid);
+    multimodalInputConnectService->GetWindowPid(windowId, windowPid);
     return windowPid;
 }
 
 int32_t MultimodalInputConnectManager::AddInputEventFilter(sptr<IEventFilter> filter, int32_t filterId,
     int32_t priority, uint32_t deviceTags)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->AddInputEventFilter(filter, filterId, priority, deviceTags);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->AddInputEventFilter(filter, filterId, priority, deviceTags);
 }
 
 int32_t MultimodalInputConnectManager::NotifyNapOnline()
 {
     // LCOV_EXCL_START
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->NotifyNapOnline();
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->NotifyNapOnline();
     // LCOV_EXCL_STOP
 }
 
 int32_t MultimodalInputConnectManager::RemoveInputEventObserver()
 {
     // LCOV_EXCL_START
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->RemoveInputEventObserver();
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->RemoveInputEventObserver();
     // LCOV_EXCL_STOP
 }
 
 int32_t MultimodalInputConnectManager::RemoveInputEventFilter(int32_t filterId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->RemoveInputEventFilter(filterId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->RemoveInputEventFilter(filterId);
 }
 
 int32_t MultimodalInputConnectManager::SetMouseScrollRows(int32_t rows)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetMouseScrollRows(rows);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetMouseScrollRows(rows);
 }
 
 int32_t MultimodalInputConnectManager::SetCustomCursor(int32_t windowId, int32_t focusX, int32_t focusY,
     void* pixelMap)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     CHKPR(pixelMap, ERR_INVALID_VALUE);
     CursorPixelMap curPixelMap {};
     curPixelMap.pixelMap = pixelMap;
-    return multimodalInputConnectService_->SetCustomCursorPixelMap(windowId, focusX, focusY, curPixelMap);
+    return multimodalInputConnectService->SetCustomCursorPixelMap(windowId, focusX, focusY, curPixelMap);
 }
 
 int32_t MultimodalInputConnectManager::SetMouseIcon(int32_t windowId, void* pixelMap)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     CHKPR(pixelMap, ERR_INVALID_VALUE);
     CursorPixelMap curPixelMap {};
     curPixelMap.pixelMap = pixelMap;
-    return multimodalInputConnectService_->SetMouseIcon(windowId, curPixelMap);
+    return multimodalInputConnectService->SetMouseIcon(windowId, curPixelMap);
 }
 
 int32_t MultimodalInputConnectManager::SetMouseHotSpot(
     int32_t pid, int32_t windowId, int32_t hotSpotX, int32_t hotSpotY)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetMouseHotSpot(pid, windowId, hotSpotX, hotSpotY);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetMouseHotSpot(pid, windowId, hotSpotX, hotSpotY);
 }
 
 int32_t MultimodalInputConnectManager::GetMouseScrollRows(int32_t &rows)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetMouseScrollRows(rows);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetMouseScrollRows(rows);
 }
 
 int32_t MultimodalInputConnectManager::SetPointerSize(int32_t size)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetPointerSize(size);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetPointerSize(size);
 }
 
 int32_t MultimodalInputConnectManager::SetNapStatus(int32_t pid, int32_t uid,
     const std::string &bundleName, int32_t napStatus)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetNapStatus(pid, uid, bundleName, napStatus);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetNapStatus(pid, uid, bundleName, napStatus);
 }
 
 int32_t MultimodalInputConnectManager::GetPointerSize(int32_t &size)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetPointerSize(size);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetPointerSize(size);
 }
 
 int32_t MultimodalInputConnectManager::GetCursorSurfaceId(uint64_t &surfaceId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetCursorSurfaceId(surfaceId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetCursorSurfaceId(surfaceId);
 }
 
 int32_t MultimodalInputConnectManager::SetMousePrimaryButton(int32_t primaryButton)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetMousePrimaryButton(primaryButton);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetMousePrimaryButton(primaryButton);
 }
 
 int32_t MultimodalInputConnectManager::GetMousePrimaryButton(int32_t &primaryButton)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetMousePrimaryButton(primaryButton);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetMousePrimaryButton(primaryButton);
 }
 
 int32_t MultimodalInputConnectManager::SetHoverScrollState(bool state)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetHoverScrollState(state);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetHoverScrollState(state);
 }
 
 int32_t MultimodalInputConnectManager::GetHoverScrollState(bool &state)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetHoverScrollState(state);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetHoverScrollState(state);
 }
 
 int32_t MultimodalInputConnectManager::SetPointerVisible(bool visible, int32_t priority)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetPointerVisible(visible, priority);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetPointerVisible(visible, priority);
 }
 
 int32_t MultimodalInputConnectManager::IsPointerVisible(bool &visible)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->IsPointerVisible(visible);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->IsPointerVisible(visible);
 }
 
 int32_t MultimodalInputConnectManager::MarkProcessed(int32_t eventType, int32_t eventId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->MarkProcessed(eventType, eventId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->MarkProcessed(eventType, eventId);
 }
 
 int32_t MultimodalInputConnectManager::SetPointerColor(int32_t color)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetPointerColor(color);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetPointerColor(color);
 }
 
 int32_t MultimodalInputConnectManager::GetPointerColor(int32_t &color)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetPointerColor(color);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetPointerColor(color);
 }
 
 int32_t MultimodalInputConnectManager::SetPointerSpeed(int32_t speed)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetPointerSpeed(speed);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetPointerSpeed(speed);
 }
 
 int32_t MultimodalInputConnectManager::GetPointerSpeed(int32_t &speed)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetPointerSpeed(speed);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetPointerSpeed(speed);
 }
 
 int32_t MultimodalInputConnectManager::SetPointerStyle(int32_t windowId, PointerStyle pointerStyle,
     const sptr<IRemoteObject> &token)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     if (token == nullptr) {
-        return multimodalInputConnectService_->SetPointerStyle(windowId, pointerStyle);
+        return multimodalInputConnectService->SetPointerStyle(windowId, pointerStyle);
     } else {
-        return multimodalInputConnectService_->SetUIExtensionPointerStyle(windowId, pointerStyle, token);
+        return multimodalInputConnectService->SetUIExtensionPointerStyle(windowId, pointerStyle, token);
     }
 }
 
 int32_t MultimodalInputConnectManager::ClearWindowPointerStyle(int32_t pid, int32_t windowId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->ClearWindowPointerStyle(pid, windowId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->ClearWindowPointerStyle(pid, windowId);
 }
 
 int32_t MultimodalInputConnectManager::GetPointerStyle(int32_t windowId, PointerStyle &pointerStyle,
     const sptr<IRemoteObject> &token)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     if (token == nullptr) {
-        return multimodalInputConnectService_->GetPointerStyle(windowId, pointerStyle);
+        return multimodalInputConnectService->GetPointerStyle(windowId, pointerStyle);
     } else {
-        return multimodalInputConnectService_->GetUIExtensionPointerStyle(windowId, pointerStyle, token);
+        return multimodalInputConnectService->GetUIExtensionPointerStyle(windowId, pointerStyle, token);
     }
 }
 
 int32_t MultimodalInputConnectManager::RegisterDevListener()
 {
     // LCOV_EXCL_START
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->RegisterDevListener();
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->RegisterDevListener();
     // LCOV_EXCL_STOP
 }
 
 int32_t MultimodalInputConnectManager::UnregisterDevListener()
 {
     // LCOV_EXCL_START
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->UnregisterDevListener();
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->UnregisterDevListener();
     // LCOV_EXCL_STOP
 }
 
 int32_t MultimodalInputConnectManager::SupportKeys(int32_t deviceId, std::vector<int32_t> &keys,
     std::vector<bool> &keystroke)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SupportKeys(deviceId, keys, keystroke);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SupportKeys(deviceId, keys, keystroke);
 }
 
 int32_t MultimodalInputConnectManager::GetDeviceIds(std::vector<int32_t> &ids)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetDeviceIds(ids);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetDeviceIds(ids);
 }
 
 int32_t MultimodalInputConnectManager::GetDevice(int32_t deviceId, std::shared_ptr<InputDevice> &inputDevice)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     InputDevice device = {};
-    auto ret = multimodalInputConnectService_->GetDevice(deviceId, device);
+    auto ret = multimodalInputConnectService->GetDevice(deviceId, device);
     if (ret == RET_OK) {
         inputDevice = std::make_shared<InputDevice>(device);
         CHKPR(inputDevice, ERROR_NULL_POINTER);
@@ -404,93 +552,141 @@ int32_t MultimodalInputConnectManager::GetDevice(int32_t deviceId, std::shared_p
 
 int32_t MultimodalInputConnectManager::GetKeyboardType(int32_t deviceId, int32_t &keyboardType)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetKeyboardType(deviceId, keyboardType);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetKeyboardType(deviceId, keyboardType);
 }
 
 int32_t MultimodalInputConnectManager::SetKeyboardRepeatDelay(int32_t delay)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetKeyboardRepeatDelay(delay);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetKeyboardRepeatDelay(delay);
 }
 
 int32_t MultimodalInputConnectManager::SetKeyboardRepeatRate(int32_t rate)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetKeyboardRepeatRate(rate);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetKeyboardRepeatRate(rate);
 }
 
 int32_t MultimodalInputConnectManager::GetKeyboardRepeatDelay(int32_t &delay)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetKeyboardRepeatDelay(delay);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetKeyboardRepeatDelay(delay);
 }
 
 int32_t MultimodalInputConnectManager::GetKeyboardRepeatRate(int32_t &rate)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetKeyboardRepeatRate(rate);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetKeyboardRepeatRate(rate);
 }
 
 int32_t MultimodalInputConnectManager::AddInputHandler(InputHandlerType handlerType, HandleEventType eventType,
     int32_t priority, uint32_t deviceTags, std::vector<int32_t> actionsType, bool isCapi)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->AddInputHandler(handlerType, eventType, priority, deviceTags, actionsType,
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->AddInputHandler(handlerType, eventType, priority, deviceTags, actionsType,
         isCapi);
 }
 
 int32_t MultimodalInputConnectManager::RemoveInputHandler(InputHandlerType handlerType, HandleEventType eventType,
     int32_t priority, uint32_t deviceTags, std::vector<int32_t> actionsType, bool isCapi)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->RemoveInputHandler(handlerType, eventType, priority, deviceTags,
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->RemoveInputHandler(handlerType, eventType, priority, deviceTags,
         actionsType, isCapi);
 }
 
 int32_t MultimodalInputConnectManager::AddPreInputHandler(int32_t handlerId, HandleEventType eventType,
     std::vector<int32_t> keys)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->AddPreInputHandler(handlerId, eventType, keys);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->AddPreInputHandler(handlerId, eventType, keys);
 }
 
 int32_t MultimodalInputConnectManager::RemovePreInputHandler(int32_t handlerId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->RemovePreInputHandler(handlerId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->RemovePreInputHandler(handlerId);
 }
 
 int32_t MultimodalInputConnectManager::AddGestureMonitor(InputHandlerType handlerType,
     HandleEventType eventType, TouchGestureType gestureType, int32_t fingers)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->AddGestureMonitor(handlerType, eventType, gestureType, fingers);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->AddGestureMonitor(handlerType, eventType, gestureType, fingers);
 }
 
 int32_t MultimodalInputConnectManager::RemoveGestureMonitor(InputHandlerType handlerType,
     HandleEventType eventType, TouchGestureType gestureType, int32_t fingers)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->RemoveGestureMonitor(handlerType, eventType, gestureType, fingers);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->RemoveGestureMonitor(handlerType, eventType, gestureType, fingers);
 }
 
 int32_t MultimodalInputConnectManager::MarkEventConsumed(int32_t eventId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->MarkEventConsumed(eventId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->MarkEventConsumed(eventId);
 }
 
 int32_t MultimodalInputConnectManager::SubscribeKeyEvent(int32_t subscribeId, const std::shared_ptr<KeyOption> option)
@@ -500,19 +696,25 @@ int32_t MultimodalInputConnectManager::SubscribeKeyEvent(int32_t subscribeId, co
     bool isPowerManager = (programName == POWER_MANAGER_PROCESS &&
         option->GetFinalKey() == KeyEvent::KEYCODE_POWER);
     if (!isPowerManager) {
-        std::lock_guard<std::mutex> guard(lock_);
-        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-        return multimodalInputConnectService_->SubscribeKeyEvent(subscribeId, *option);
+        sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+        {
+            std::lock_guard<std::mutex> guard(lock_);
+            CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+            multimodalInputConnectService = multimodalInputConnectService_;
+        }
+        return multimodalInputConnectService->SubscribeKeyEvent(subscribeId, *option);
     }
     constexpr int32_t MAX_RETRY_COUNT = 5;
     constexpr int32_t RETRY_INTERVAL_MS = 1000;
     for (int32_t retryIndex = 0; retryIndex <= MAX_RETRY_COUNT; ++retryIndex) {
         int32_t ret = RET_ERR;
+        sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
         {
             std::lock_guard<std::mutex> guard(lock_);
             CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-            ret = multimodalInputConnectService_->SubscribeKeyEvent(subscribeId, *option);
+            multimodalInputConnectService = multimodalInputConnectService_;
         }
+        ret = multimodalInputConnectService->SubscribeKeyEvent(subscribeId, *option);
         if (ret == RET_OK) {
             MMI_HILOGI("SubscribeKeyEvent success for power manager on attempt %{public}d", retryIndex);
             return ret;
@@ -533,186 +735,282 @@ int32_t MultimodalInputConnectManager::SubscribeKeyEvent(int32_t subscribeId, co
 
 int32_t MultimodalInputConnectManager::UnsubscribeKeyEvent(int32_t subscribeId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->UnsubscribeKeyEvent(subscribeId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->UnsubscribeKeyEvent(subscribeId);
 }
 
 int32_t MultimodalInputConnectManager::SubscribeHotkey(int32_t subscribeId, const std::shared_ptr<KeyOption> option)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     CHKPR(option, ERR_INVALID_VALUE);
-    return multimodalInputConnectService_->SubscribeHotkey(subscribeId, *option);
+    return multimodalInputConnectService->SubscribeHotkey(subscribeId, *option);
 }
 
 int32_t MultimodalInputConnectManager::UnsubscribeHotkey(int32_t subscribeId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->UnsubscribeHotkey(subscribeId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->UnsubscribeHotkey(subscribeId);
 }
 
 #ifdef OHOS_BUILD_ENABLE_KEY_PRESSED_HANDLER
 int32_t MultimodalInputConnectManager::SubscribeKeyMonitor(const KeyMonitorOption &keyOption)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SubscribeKeyMonitor(keyOption);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SubscribeKeyMonitor(keyOption);
 }
 
 int32_t MultimodalInputConnectManager::UnsubscribeKeyMonitor(const KeyMonitorOption &keyOption)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->UnsubscribeKeyMonitor(keyOption);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->UnsubscribeKeyMonitor(keyOption);
 }
 #endif // OHOS_BUILD_ENABLE_KEY_PRESSED_HANDLER
 
 int32_t MultimodalInputConnectManager::SubscribeSwitchEvent(int32_t subscribeId, int32_t switchType)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SubscribeSwitchEvent(subscribeId, switchType);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SubscribeSwitchEvent(subscribeId, switchType);
 }
 
 int32_t MultimodalInputConnectManager::UnsubscribeSwitchEvent(int32_t subscribeId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->UnsubscribeSwitchEvent(subscribeId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->UnsubscribeSwitchEvent(subscribeId);
 }
 
 int32_t MultimodalInputConnectManager::QuerySwitchStatus(int32_t switchType, int32_t& state)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->QuerySwitchStatus(switchType, state);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->QuerySwitchStatus(switchType, state);
 }
 
 int32_t MultimodalInputConnectManager::SubscribeTabletProximity(int32_t subscribeId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SubscribeTabletProximity(subscribeId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SubscribeTabletProximity(subscribeId);
 }
 
 int32_t MultimodalInputConnectManager::UnsubscribetabletProximity(int32_t subscribeId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->UnsubscribetabletProximity(subscribeId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->UnsubscribetabletProximity(subscribeId);
 }
 
 int32_t MultimodalInputConnectManager::SubscribeLongPressEvent(int32_t subscribeId,
     const LongPressRequest &longPressRequest)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SubscribeLongPressEvent(subscribeId, longPressRequest);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SubscribeLongPressEvent(subscribeId, longPressRequest);
 }
 
 int32_t MultimodalInputConnectManager::UnsubscribeLongPressEvent(int32_t subscribeId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->UnsubscribeLongPressEvent(subscribeId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->UnsubscribeLongPressEvent(subscribeId);
 }
 
 int32_t MultimodalInputConnectManager::MoveMouseEvent(int32_t offsetX, int32_t offsetY)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->MoveMouseEvent(offsetX, offsetY);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->MoveMouseEvent(offsetX, offsetY);
 }
 
 int32_t MultimodalInputConnectManager::InjectKeyEvent(const std::shared_ptr<KeyEvent> event, bool isNativeInject)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     CHKPR(event, ERR_INVALID_VALUE);
-    return multimodalInputConnectService_->InjectKeyEvent(*event, isNativeInject);
+    return multimodalInputConnectService->InjectKeyEvent(*event, isNativeInject);
 }
 
 int32_t MultimodalInputConnectManager::InjectPointerEvent(const std::shared_ptr<PointerEvent> pointerEvent,
     bool isNativeInject, int32_t useCoordinate)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     CHKPR(pointerEvent, ERR_INVALID_VALUE);
-    return multimodalInputConnectService_->InjectPointerEvent(*pointerEvent, isNativeInject, useCoordinate);
+    return multimodalInputConnectService->InjectPointerEvent(*pointerEvent, isNativeInject, useCoordinate);
 }
 
 int32_t MultimodalInputConnectManager::InjectTouchPadEvent(std::shared_ptr<PointerEvent> pointerEvent,
     const TouchpadCDG &touchpadCDG, bool isNativeInject)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     CHKPR(pointerEvent, ERR_INVALID_VALUE);
-    return multimodalInputConnectService_->InjectTouchPadEvent(*pointerEvent.get(), touchpadCDG, isNativeInject);
+    return multimodalInputConnectService->InjectTouchPadEvent(*pointerEvent.get(), touchpadCDG, isNativeInject);
 }
 
 #ifdef OHOS_BUILD_ENABLE_CONTROLLER_INJECT
 int32_t MultimodalInputConnectManager::CreateTouchController()
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->CreateTouchController();
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->CreateTouchController();
 }
 #endif // OHOS_BUILD_ENABLE_CONTROLLER_INJECT
 
 int32_t MultimodalInputConnectManager::CreateMouseController()
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->CreateMouseController();
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->CreateMouseController();
 }
 
 int32_t MultimodalInputConnectManager::CreateKeyboardController()
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->CreateKeyboardController();
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->CreateKeyboardController();
 }
 
 int32_t MultimodalInputConnectManager::SetAnrObserver()
 {
     // LCOV_EXCL_START
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetAnrObserver();
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetAnrObserver();
     // LCOV_EXCL_STOP
 }
 
 int32_t MultimodalInputConnectManager::GetFunctionKeyState(int32_t funcKey, bool &state)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetFunctionKeyState(funcKey, state);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetFunctionKeyState(funcKey, state);
 }
 
 int32_t MultimodalInputConnectManager::SetFunctionKeyState(int32_t funcKey, bool enable)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetFunctionKeyState(funcKey, enable);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetFunctionKeyState(funcKey, enable);
 }
 
 int32_t MultimodalInputConnectManager::SetPointerLocation(int32_t x, int32_t y, int32_t displayId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetPointerLocation(x, y, displayId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetPointerLocation(x, y, displayId);
 }
 
 int32_t MultimodalInputConnectManager::GetPointerLocation(int32_t &displayId, double &displayX, double &displayY)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetPointerLocation(displayId, displayX, displayY);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetPointerLocation(displayId, displayX, displayY);
 }
 
 int32_t MultimodalInputConnectManager::GetGlobalCoordinates(int32_t displayId, int32_t displayX,
@@ -799,8 +1097,12 @@ void MultimodalInputConnectManager::Clean(const wptr<IRemoteObject> &remoteObj)
 void MultimodalInputConnectManager::NotifyServiceDeath()
 {
     // LCOV_EXCL_START
-    std::lock_guard<std::mutex> guard(lock_);
-    for (const auto &watcher : watchers_) {
+    std::vector<std::shared_ptr<IInputServiceWatcher>> watchers;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        watchers.assign(watchers_.begin(), watchers_.end());
+    }
+    for (const auto &watcher : watchers) {
         watcher->OnServiceDied();
     }
     // LCOV_EXCL_STOP
@@ -823,193 +1125,301 @@ void MultimodalInputConnectManager::NotifyDeath()
 
 int32_t MultimodalInputConnectManager::SetMouseCaptureMode(int32_t windowId, bool isCaptureMode)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetMouseCaptureMode(windowId, isCaptureMode);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetMouseCaptureMode(windowId, isCaptureMode);
 }
 
 int32_t MultimodalInputConnectManager::AppendExtraData(const ExtraData &extraData)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->AppendExtraData(extraData);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->AppendExtraData(extraData);
 }
 
 int32_t MultimodalInputConnectManager::EnableCombineKey(bool enable)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->EnableCombineKey(enable);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->EnableCombineKey(enable);
 }
 
 int32_t MultimodalInputConnectManager::EnableInputDevice(bool enable)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->EnableInputDevice(enable);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->EnableInputDevice(enable);
 }
 
 int32_t MultimodalInputConnectManager::SetKeyDownDuration(const std::string &businessId, int32_t delay)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetKeyDownDuration(businessId, delay);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetKeyDownDuration(businessId, delay);
 }
 
 int32_t MultimodalInputConnectManager::SetTouchpadScrollSwitch(bool switchFlag)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetTouchpadScrollSwitch(switchFlag);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetTouchpadScrollSwitch(switchFlag);
 }
 
 int32_t MultimodalInputConnectManager::GetTouchpadScrollSwitch(bool &switchFlag)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetTouchpadScrollSwitch(switchFlag);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetTouchpadScrollSwitch(switchFlag);
 }
 
 int32_t MultimodalInputConnectManager::SetTouchpadScrollDirection(bool state)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetTouchpadScrollDirection(state);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetTouchpadScrollDirection(state);
 }
 
 int32_t MultimodalInputConnectManager::GetTouchpadScrollDirection(bool &state)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetTouchpadScrollDirection(state);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetTouchpadScrollDirection(state);
 }
 
 int32_t MultimodalInputConnectManager::SetTouchpadTapSwitch(bool switchFlag)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetTouchpadTapSwitch(switchFlag);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetTouchpadTapSwitch(switchFlag);
 }
 
 int32_t MultimodalInputConnectManager::GetTouchpadTapSwitch(bool &switchFlag)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetTouchpadTapSwitch(switchFlag);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetTouchpadTapSwitch(switchFlag);
 }
 
 int32_t MultimodalInputConnectManager::SetTouchpadPointerSpeed(int32_t speed)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetTouchpadPointerSpeed(speed);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetTouchpadPointerSpeed(speed);
 }
 
 int32_t MultimodalInputConnectManager::GetTouchpadPointerSpeed(int32_t &speed)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetTouchpadPointerSpeed(speed);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetTouchpadPointerSpeed(speed);
 }
 
 int32_t MultimodalInputConnectManager::GetTouchpadCDG(TouchpadCDG &touchpadCDG)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetTouchpadCDG(touchpadCDG);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetTouchpadCDG(touchpadCDG);
 }
 
 int32_t MultimodalInputConnectManager::SetTouchpadPinchSwitch(bool switchFlag)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetTouchpadPinchSwitch(switchFlag);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetTouchpadPinchSwitch(switchFlag);
 }
 
 int32_t MultimodalInputConnectManager::GetTouchpadPinchSwitch(bool &switchFlag)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetTouchpadPinchSwitch(switchFlag);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetTouchpadPinchSwitch(switchFlag);
 }
 
 int32_t MultimodalInputConnectManager::SetTouchpadSwipeSwitch(bool switchFlag)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetTouchpadSwipeSwitch(switchFlag);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetTouchpadSwipeSwitch(switchFlag);
 }
 
 int32_t MultimodalInputConnectManager::GetTouchpadSwipeSwitch(bool &switchFlag)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetTouchpadSwipeSwitch(switchFlag);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetTouchpadSwipeSwitch(switchFlag);
 }
 
 int32_t MultimodalInputConnectManager::SetTouchpadRightClickType(int32_t type)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetTouchpadRightClickType(type);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetTouchpadRightClickType(type);
 }
 
 int32_t MultimodalInputConnectManager::GetTouchpadRightClickType(int32_t &type)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetTouchpadRightClickType(type);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetTouchpadRightClickType(type);
 }
 
 int32_t MultimodalInputConnectManager::SetTouchpadRotateSwitch(bool rotateSwitch)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetTouchpadRotateSwitch(rotateSwitch);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetTouchpadRotateSwitch(rotateSwitch);
 }
 
 int32_t MultimodalInputConnectManager::GetTouchpadRotateSwitch(bool &rotateSwitch)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetTouchpadRotateSwitch(rotateSwitch);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetTouchpadRotateSwitch(rotateSwitch);
 }
 
 int32_t MultimodalInputConnectManager::SetTouchpadDoubleTapAndDragState(bool switchFlag)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetTouchpadDoubleTapAndDragState(switchFlag);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetTouchpadDoubleTapAndDragState(switchFlag);
 }
 
 int32_t MultimodalInputConnectManager::GetTouchpadDoubleTapAndDragState(bool &switchFlag)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetTouchpadDoubleTapAndDragState(switchFlag);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetTouchpadDoubleTapAndDragState(switchFlag);
 }
 
 int32_t MultimodalInputConnectManager::SetShieldStatus(int32_t shieldMode, bool isShield)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetShieldStatus(shieldMode, isShield);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetShieldStatus(shieldMode, isShield);
 }
 
 int32_t MultimodalInputConnectManager::GetShieldStatus(int32_t shieldMode, bool &isShield)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetShieldStatus(shieldMode, isShield);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetShieldStatus(shieldMode, isShield);
 }
 
 int32_t MultimodalInputConnectManager::GetKeyState(std::vector<int32_t> &pressedKeys,
     std::map<int32_t, int32_t> &specialKeysState)
 {
-    std::lock_guard<std::mutex> guard(lock_);
     std::unordered_map<int32_t, int32_t> unorderedSpecialKeysState;
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    auto ret = multimodalInputConnectService_->GetKeyState(pressedKeys, unorderedSpecialKeysState);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    auto ret = multimodalInputConnectService->GetKeyState(pressedKeys, unorderedSpecialKeysState);
     specialKeysState.clear();
     for (const auto& [key, value] : unorderedSpecialKeysState) {
         specialKeysState[key] = value;
@@ -1032,47 +1442,71 @@ void MultimodalInputConnectManager::RemoveServiceWatcher(std::shared_ptr<IInputS
 
 int32_t MultimodalInputConnectManager::Authorize(bool isAuthorize)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->Authorize(isAuthorize);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->Authorize(isAuthorize);
 }
 
 int32_t MultimodalInputConnectManager::CancelInjection()
 {
     // LCOV_EXCL_START
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->CancelInjection();
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->CancelInjection();
     // LCOV_EXCL_STOP
 }
 
 int32_t MultimodalInputConnectManager::RequestInjection(int32_t &status, int32_t &reqId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->RequestInjection(status, reqId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->RequestInjection(status, reqId);
 }
 
 int32_t MultimodalInputConnectManager::QueryAuthorizedStatus(int32_t &status)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->QueryAuthorizedStatus(status);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->QueryAuthorizedStatus(status);
 }
 
 int32_t MultimodalInputConnectManager::HasIrEmitter(bool &hasIrEmitter)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->HasIrEmitter(hasIrEmitter);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->HasIrEmitter(hasIrEmitter);
 }
 
 int32_t MultimodalInputConnectManager::GetInfraredFrequencies(std::vector<InfraredFrequency>& requencys)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     std::vector<InfraredFrequency> infos = {};
-    auto ret = multimodalInputConnectService_->GetInfraredFrequencies(infos);
+    auto ret = multimodalInputConnectService->GetInfraredFrequencies(infos);
     for (auto& info : infos) {
         requencys.push_back(info);
     }
@@ -1081,35 +1515,51 @@ int32_t MultimodalInputConnectManager::GetInfraredFrequencies(std::vector<Infrar
 
 int32_t MultimodalInputConnectManager::TransmitInfrared(int64_t number, std::vector<int64_t>& pattern)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->TransmitInfrared(number, pattern);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->TransmitInfrared(number, pattern);
 }
 
 #ifdef OHOS_BUILD_ENABLE_VKEYBOARD
 int32_t MultimodalInputConnectManager::CreateVKeyboardDevice(sptr<IRemoteObject> &vkeyboardDevice)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->CreateVKeyboardDevice(vkeyboardDevice);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->CreateVKeyboardDevice(vkeyboardDevice);
 }
 #endif // OHOS_BUILD_ENABLE_VKEYBOARD
 
 int32_t MultimodalInputConnectManager::SetPixelMapData(int32_t infoId, void* pixelMap)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     CHKPR(pixelMap, ERR_INVALID_VALUE);
     CursorPixelMap curPixelMap {};
     curPixelMap.pixelMap = pixelMap;
-    return multimodalInputConnectService_->SetPixelMapData(infoId, curPixelMap);
+    return multimodalInputConnectService->SetPixelMapData(infoId, curPixelMap);
 }
 
 int32_t MultimodalInputConnectManager::SetCurrentUser(int32_t userId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetCurrentUser(userId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetCurrentUser(userId);
 }
 
 int32_t MultimodalInputConnectManager::SetTouchpadRawEventSwitch(bool enable)
@@ -1125,8 +1575,7 @@ int32_t MultimodalInputConnectManager::SetTouchpadRawEventSwitch(bool enable)
     }
     int32_t ret = multimodalInputConnectService->SetTouchpadRawEventSwitch(enable);
     if (ret == RET_OK) {
-        std::lock_guard<std::mutex> guard(lock_);
-        rawEventSwitchCache_ = enable;
+        rawEventSwitchCache_.store(enable);
     }
     return ret;
 }
@@ -1134,12 +1583,12 @@ int32_t MultimodalInputConnectManager::SetTouchpadRawEventSwitch(bool enable)
 void MultimodalInputConnectManager::RestoreRawEventSwitch()
 {
     // LCOV_EXCL_START
+    if (!rawEventSwitchCache_.load()) {
+        return;
+    }
     sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
     {
         std::lock_guard<std::mutex> guard(lock_);
-        if (!rawEventSwitchCache_) {
-            return;
-        }
         multimodalInputConnectService = multimodalInputConnectService_;
     }
     if (multimodalInputConnectService == nullptr) {
@@ -1157,32 +1606,48 @@ void MultimodalInputConnectManager::RestoreRawEventSwitch()
 
 int32_t MultimodalInputConnectManager::SetTouchpadThreeFingersTapSwitch(bool switchFlag)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetTouchpadThreeFingersTapSwitch(switchFlag);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetTouchpadThreeFingersTapSwitch(switchFlag);
 }
 
 int32_t MultimodalInputConnectManager::GetTouchpadThreeFingersTapSwitch(bool &switchFlag)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetTouchpadThreeFingersTapSwitch(switchFlag);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetTouchpadThreeFingersTapSwitch(switchFlag);
 }
 
 int32_t MultimodalInputConnectManager::SetMoveEventFilters(bool flag)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetMoveEventFilters(flag);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetMoveEventFilters(flag);
 }
 
 #ifdef OHOS_BUILD_ENABLE_MAGICCURSOR
 int32_t MultimodalInputConnectManager::GetPointerSnapshot(void *pixelMapPtr)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     CursorPixelMap curPixelMap {};
-    auto ret = multimodalInputConnectService_->GetPointerSnapshot(curPixelMap);
+    auto ret = multimodalInputConnectService->GetPointerSnapshot(curPixelMap);
     CHKPR(curPixelMap.pixelMap, ERR_INVALID_VALUE);
     pixelMapPtr = curPixelMap.pixelMap;
     return ret;
@@ -1191,73 +1656,116 @@ int32_t MultimodalInputConnectManager::GetPointerSnapshot(void *pixelMapPtr)
 
 int32_t MultimodalInputConnectManager::SetTouchpadScrollRows(int32_t rows)
 {
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetTouchpadScrollRows(rows);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetTouchpadScrollRows(rows);
 }
 
 int32_t MultimodalInputConnectManager::GetTouchpadScrollRows(int32_t &rows)
 {
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetTouchpadScrollRows(rows);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetTouchpadScrollRows(rows);
 }
 
 int32_t MultimodalInputConnectManager::AddVirtualInputDevice(std::shared_ptr<InputDevice> device, int32_t &deviceId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     CHKPR(device, ERROR_NULL_POINTER);
-    return multimodalInputConnectService_->AddVirtualInputDevice(*device, deviceId);
+    return multimodalInputConnectService->AddVirtualInputDevice(*device, deviceId);
 }
 
 int32_t MultimodalInputConnectManager::RemoveVirtualInputDevice(int32_t deviceId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->RemoveVirtualInputDevice(deviceId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->RemoveVirtualInputDevice(deviceId);
 }
 
 #ifdef OHOS_BUILD_ENABLE_ANCO
 int32_t MultimodalInputConnectManager::AncoAddChannel(sptr<IAncoChannel> channel)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->AncoAddChannel(channel);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->AncoAddChannel(channel);
 }
 
 int32_t MultimodalInputConnectManager::AncoRemoveChannel(sptr<IAncoChannel> channel)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->AncoRemoveChannel(channel);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->AncoRemoveChannel(channel);
 }
 
 int32_t MultimodalInputConnectManager::CheckKnuckleEvent(float pointX, float pointY, bool &touchType)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->CheckKnuckleEvent(pointX, pointY, touchType);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->CheckKnuckleEvent(pointX, pointY, touchType);
 }
 #endif // OHOS_BUILD_ENABLE_ANCO
 
 int32_t MultimodalInputConnectManager::SkipPointerLayer(bool isSkip)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SkipPointerLayer(isSkip);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SkipPointerLayer(isSkip);
 }
 
 int32_t MultimodalInputConnectManager::SetClientInfo(int32_t pid, uint64_t readThreadId)
 {
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetClientInfo(pid, readThreadId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetClientInfo(pid, readThreadId);
 }
 
 int32_t MultimodalInputConnectManager::GetIntervalSinceLastInput(int64_t &timeInterval)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetIntervalSinceLastInput(timeInterval);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetIntervalSinceLastInput(timeInterval);
 }
 
 int32_t MultimodalInputConnectManager::GetLastInputEventTimeByDisplay(int32_t displayId,
@@ -1275,10 +1783,14 @@ int32_t MultimodalInputConnectManager::GetLastInputEventTimeByDisplay(int32_t di
 int32_t MultimodalInputConnectManager::GetAllSystemHotkeys(std::vector<std::unique_ptr<KeyOption>> &keyOptions)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     std::vector<KeyOption> keyOptionsArray;
-    auto ret = multimodalInputConnectService_->GetAllSystemHotkeys(keyOptionsArray);
+    auto ret = multimodalInputConnectService->GetAllSystemHotkeys(keyOptionsArray);
     for (auto& opt : keyOptionsArray) {
         keyOptions.push_back(std::make_unique<KeyOption>(std::move(opt)));
     }
@@ -1288,102 +1800,150 @@ int32_t MultimodalInputConnectManager::GetAllSystemHotkeys(std::vector<std::uniq
 
 int32_t MultimodalInputConnectManager::SetInputDeviceEnabled(int32_t deviceId, bool enable, int32_t index)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetInputDeviceEnabled(deviceId, enable, index);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetInputDeviceEnabled(deviceId, enable, index);
 }
 
 int32_t MultimodalInputConnectManager::DisableInputEventDispatch(bool disabled)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->DisableInputEventDispatch(disabled);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->DisableInputEventDispatch(disabled);
 }
 
 int32_t MultimodalInputConnectManager::EnableInputExtension(const std::string &uuid, bool enabled)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->EnableInputExtension(uuid, enabled);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->EnableInputExtension(uuid, enabled);
 }
 
 int32_t MultimodalInputConnectManager::ShiftAppPointerEvent(const ShiftWindowParam &param, bool autoGenDown)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->ShiftAppPointerEvent(param, autoGenDown);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->ShiftAppPointerEvent(param, autoGenDown);
 }
 
 int32_t MultimodalInputConnectManager::SetCustomCursor(int32_t windowId, CustomCursor cursor, CursorOptions options,
     const sptr<IRemoteObject> &token)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     CHKPR(cursor.pixelMap, RET_ERR);
     CustomCursorParcel curParcel(cursor.pixelMap, cursor.focusX, cursor.focusY);
     CursorOptionsParcel cOptionParcel {};
     cOptionParcel.followSystem = options.followSystem;
     if (token == nullptr) {
-        return multimodalInputConnectService_->SetCustomCursor(windowId, curParcel, cOptionParcel);
+        return multimodalInputConnectService->SetCustomCursor(windowId, curParcel, cOptionParcel);
     } else {
-        return multimodalInputConnectService_->SetUIExtensionCustomCursor(windowId, curParcel, cOptionParcel, token);
+        return multimodalInputConnectService->SetUIExtensionCustomCursor(windowId, curParcel, cOptionParcel, token);
     }
 }
 
 int32_t MultimodalInputConnectManager::SetGlobalPriorityCursor(const CustomCursor &cursor)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     CHKPR(cursor.pixelMap, RET_ERR);
     CustomCursorParcel curParcel(cursor.pixelMap, cursor.focusX, cursor.focusY);
-    return multimodalInputConnectService_->SetGlobalPriorityCursor(curParcel);
+    return multimodalInputConnectService->SetGlobalPriorityCursor(curParcel);
 }
 
 int32_t MultimodalInputConnectManager::UnsetGlobalPriorityCursor()
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->UnsetGlobalPriorityCursor();
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->UnsetGlobalPriorityCursor();
 }
 
 int32_t MultimodalInputConnectManager::SetMultiWindowScreenId(uint64_t screenId, uint64_t displayNodeScreenId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetMultiWindowScreenId(screenId, displayNodeScreenId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetMultiWindowScreenId(screenId, displayNodeScreenId);
 }
 
 int32_t MultimodalInputConnectManager::SetKnuckleSwitch(bool knuckleSwitch)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetKnuckleSwitch(knuckleSwitch);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetKnuckleSwitch(knuckleSwitch);
 }
 
 int32_t MultimodalInputConnectManager::GetKnuckleSwitch(bool &knuckleSwitch)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetKnuckleSwitch(knuckleSwitch);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetKnuckleSwitch(knuckleSwitch);
 }
 
 int32_t MultimodalInputConnectManager::LaunchAiScreenAbility()
 {
     // LCOV_EXCL_START
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->LaunchAiScreenAbility();
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->LaunchAiScreenAbility();
     // LCOV_EXCL_STOP
 }
 
 int32_t MultimodalInputConnectManager::GetMaxMultiTouchPointNum(int32_t &pointNum)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetMaxMultiTouchPointNum(pointNum);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetMaxMultiTouchPointNum(pointNum);
 }
 
 int32_t MultimodalInputConnectManager::SubscribeInputActive(int32_t subscribeId, int64_t interval)
@@ -1410,197 +1970,294 @@ int32_t MultimodalInputConnectManager::UnsubscribeInputActive(int32_t subscribeI
 
 int32_t MultimodalInputConnectManager::SetMouseAccelerateMotionSwitch(int32_t deviceId, bool enable)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetMouseAccelerateMotionSwitch(deviceId, enable);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetMouseAccelerateMotionSwitch(deviceId, enable);
 }
 
 int32_t MultimodalInputConnectManager::SwitchScreenCapturePermission(uint32_t permissionType, bool enable)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SwitchScreenCapturePermission(permissionType, enable);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SwitchScreenCapturePermission(permissionType, enable);
 }
 
 int32_t MultimodalInputConnectManager::ClearMouseHideFlag(int32_t eventId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->ClearMouseHideFlag(eventId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->ClearMouseHideFlag(eventId);
 }
 
 int32_t MultimodalInputConnectManager::QueryPointerRecord(
     int32_t count, std::vector<std::shared_ptr<PointerEvent>> &pointerList)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->QueryPointerRecord(count, pointerList);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->QueryPointerRecord(count, pointerList);
 }
 
 int32_t MultimodalInputConnectManager::AddKeyEventHook(int32_t &hookId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->AddKeyEventHook(hookId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->AddKeyEventHook(hookId);
 }
 
 int32_t MultimodalInputConnectManager::RemoveKeyEventHook(int32_t hookId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->RemoveKeyEventHook(hookId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->RemoveKeyEventHook(hookId);
 }
 
 int32_t MultimodalInputConnectManager::DispatchToNextHandler(int32_t eventId)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->DispatchToNextHandler(eventId);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->DispatchToNextHandler(eventId);
 }
 
 int32_t MultimodalInputConnectManager::NotifyHookEventResult(int32_t eventId, HookEventType hookEventType,
     bool isConsumed)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->NotifyHookEventResult(eventId, hookEventType, isConsumed);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->NotifyHookEventResult(eventId, hookEventType, isConsumed);
 }
 
 int32_t MultimodalInputConnectManager::GetExternalObject(
     const std::string &pluginName, sptr<IRemoteObject> &pluginRemoteStub)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetExternalObject(pluginName, pluginRemoteStub);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetExternalObject(pluginName, pluginRemoteStub);
 }
 
 int32_t MultimodalInputConnectManager::AddInputEventHook(HookEventType hookEventType)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->AddInputEventHook(hookEventType);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->AddInputEventHook(hookEventType);
 }
 
 int32_t MultimodalInputConnectManager::RemoveInputEventHook(HookEventType hookEventType)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->RemoveInputEventHook(hookEventType);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->RemoveInputEventHook(hookEventType);
 }
 
 int32_t MultimodalInputConnectManager::CheckHookPermission()
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->CheckHookPermission();
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->CheckHookPermission();
 }
 
 int32_t MultimodalInputConnectManager::SetKeyStatusRecord(bool enable, int32_t timeout)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->SetKeyStatusRecord(enable, timeout);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->SetKeyStatusRecord(enable, timeout);
 }
 
 int32_t MultimodalInputConnectManager::GetCurrentCursorInfo(bool& visible, PointerStyle& pointerStyle)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->GetCurrentCursorInfo(visible, pointerStyle);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->GetCurrentCursorInfo(visible, pointerStyle);
 }
 
 int32_t MultimodalInputConnectManager::GetUserDefinedCursorPixelMap(void *pixelMapPtr)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
     CHKPR(pixelMapPtr, ERROR_NULL_POINTER);
     std::shared_ptr<Media::PixelMap> *newPixelMapPtr = static_cast<std::shared_ptr<Media::PixelMap> *>(pixelMapPtr);
-    return multimodalInputConnectService_->GetUserDefinedCursorPixelMap(*newPixelMapPtr);
+    return multimodalInputConnectService->GetUserDefinedCursorPixelMap(*newPixelMapPtr);
 }
 
 int32_t MultimodalInputConnectManager::IsPointerInit(bool &status)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->IsPointerInit(status);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->IsPointerInit(status);
 }
 
 #ifdef OHOS_BUILD_ENABLE_ANCO_GAME_EVENT_MAPPING
 int32_t MultimodalInputConnectManager::ControlMouseEventToAnco(int32_t windowId, bool enable)
 {
-    std::lock_guard<std::mutex> guard(lock_);
-    CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
-    return multimodalInputConnectService_->ControlMouseEventToAnco(windowId, enable);
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        CHKPR(multimodalInputConnectService_, INVALID_HANDLER_ID);
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    return multimodalInputConnectService->ControlMouseEventToAnco(windowId, enable);
 }
 #endif // OHOS_BUILD_ENABLE_ANCO_GAME_EVENT_MAPPING
 
 int32_t MultimodalInputConnectManager::DeliverNonce(const std::string &nonce)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    if (multimodalInputConnectService_ == nullptr) {
-        MMI_HILOGE("MultimodalInputConnectService_ is nullptr");
-        return INVALID_HANDLER_ID;
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        if (multimodalInputConnectService_ == nullptr) {
+            MMI_HILOGE("MultimodalInputConnectService_ is nullptr");
+            return INVALID_HANDLER_ID;
+        }
+        multimodalInputConnectService = multimodalInputConnectService_;
     }
-    return multimodalInputConnectService_->DeliverNonce(nonce);
+    return multimodalInputConnectService->DeliverNonce(nonce);
 }
 
 int32_t MultimodalInputConnectManager::RedispatchInputEvent(std::shared_ptr<PointerEvent> pointerEvent)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    if (multimodalInputConnectService_ == nullptr) {
-        MMI_HILOGE("MultimodalInputConnectService_ is nullptr");
-        return INVALID_HANDLER_ID;
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        if (multimodalInputConnectService_ == nullptr) {
+            MMI_HILOGE("MultimodalInputConnectService_ is nullptr");
+            return INVALID_HANDLER_ID;
+        }
+        multimodalInputConnectService = multimodalInputConnectService_;
     }
-    return multimodalInputConnectService_->RedispatchInputEvent(*pointerEvent);
+    return multimodalInputConnectService->RedispatchInputEvent(*pointerEvent);
 }
 
 int32_t MultimodalInputConnectManager::SetMouseScrollDirection(bool state)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    if (multimodalInputConnectService_ == nullptr) {
-        MMI_HILOGE("MultimodalInputConnectService_ is nullptr");
-        return INVALID_HANDLER_ID;
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        if (multimodalInputConnectService_ == nullptr) {
+            MMI_HILOGE("MultimodalInputConnectService_ is nullptr");
+            return INVALID_HANDLER_ID;
+        }
+        multimodalInputConnectService = multimodalInputConnectService_;
     }
-    return multimodalInputConnectService_->SetMouseScrollDirection(state);
+    return multimodalInputConnectService->SetMouseScrollDirection(state);
 }
 
 int32_t MultimodalInputConnectManager::GetMouseScrollDirection(bool &state)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    if (multimodalInputConnectService_ == nullptr) {
-        MMI_HILOGE("MultimodalInputConnectService_ is nullptr");
-        return INVALID_HANDLER_ID;
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        if (multimodalInputConnectService_ == nullptr) {
+            MMI_HILOGE("MultimodalInputConnectService_ is nullptr");
+            return INVALID_HANDLER_ID;
+        }
+        multimodalInputConnectService = multimodalInputConnectService_;
     }
-    return multimodalInputConnectService_->GetMouseScrollDirection(state);
+    return multimodalInputConnectService->GetMouseScrollDirection(state);
 }
 
 int32_t MultimodalInputConnectManager::UpdateUIExtensionInfo(const std::vector<UIExtensionInfo> &uiExtensionInfos)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> guard(lock_);
-    if (multimodalInputConnectService_ == nullptr) {
-        MMI_HILOGE("MultimodalInputConnectService_ is nullptr");
-        return INVALID_HANDLER_ID;
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        if (multimodalInputConnectService_ == nullptr) {
+            MMI_HILOGE("MultimodalInputConnectService_ is nullptr");
+            return INVALID_HANDLER_ID;
+        }
+        multimodalInputConnectService = multimodalInputConnectService_;
     }
-    return multimodalInputConnectService_->UpdateUIExtensionInfo(uiExtensionInfos);
+    return multimodalInputConnectService->UpdateUIExtensionInfo(uiExtensionInfos);
 }
 
 void MultimodalInputConnectManager::OnServiceDiedCallback()
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> lock(displayBindMutex);
-    if (multimodalInputConnectService_ == nullptr) {
-        MMI_HILOGE("MultimodalInputConnectService_ is nullptr");
-        return;
+    sptr<IMultimodalInputConnect> multimodalInputConnectService = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(lock_);
+        if (multimodalInputConnectService_ == nullptr) {
+            MMI_HILOGE("MultimodalInputConnectService_ is nullptr");
+            return;
+        }
+        multimodalInputConnectService = multimodalInputConnectService_;
+    }
+    std::unordered_map<int32_t, int32_t> displayBindCache;
+    {
+        std::lock_guard<std::mutex> guard(displayBindMutex_);
+        displayBindCache = displayBindCache_;
     }
     for (const auto& [deviceId, displayId] : displayBindCache) {
         std::string msg;
-        int32_t ret = multimodalInputConnectService_->SetDisplayBind(deviceId, displayId, msg);
+        int32_t ret = multimodalInputConnectService->SetDisplayBind(deviceId, displayId, msg);
         if (ret != RET_OK) {
             MMI_HILOGE("Failed to restore bind for deviceId:%{public}d, ret:%{public}d", deviceId, ret);
         }
@@ -1611,8 +2268,8 @@ void MultimodalInputConnectManager::OnServiceDiedCallback()
 void MultimodalInputConnectManager::CacheDisplayBindRelationship(int32_t deviceId, int32_t displayId)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard<std::mutex> lock(displayBindMutex);
-    displayBindCache[deviceId] = displayId;
+    std::lock_guard<std::mutex> lock(displayBindMutex_);
+    displayBindCache_[deviceId] = displayId;
     MMI_HILOGI("Cached display bind: deviceId:%{public}d, displayId:%{public}d", deviceId, displayId);
 }
 } // namespace MMI

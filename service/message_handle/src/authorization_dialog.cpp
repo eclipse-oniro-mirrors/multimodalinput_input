@@ -98,8 +98,8 @@ void AuthorizationDialog::DialogAbilityConnection::OnAbilityConnectDone(
     if (remoteObject_ == nullptr) {
         remoteObject_ = remoteObject;
     }
-    ffrt::submit([&] {
-        this->OpenDialog();
+    ffrt::submit([self = sptr<DialogAbilityConnection>(this)] {
+        self->OpenDialog();
     });
 }
 
