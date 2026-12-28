@@ -171,6 +171,7 @@ ScreenPointer::ScreenPointer(hwcmgr_ptr_t hwcMgr, handler_ptr_t handler, const O
     }
     isCurrentOffScreenRendering_ = di.isCurrentOffScreenRendering;
     bufferSize_ = static_cast<uint32_t>(GetCursorBufferSize());
+    SetDirectionAndDisplayDirection(di.direction, di.displayDirection);
     MMI_HILOGI("Construct with DisplayInfo, id=%{public}" PRIu64 ", shape=(%{public}u, %{public}u), mode=%{public}u, "
         "rotation=%{public}u, dpi=%{public}f", screenId_, width_, height_, mode_, rotation_.load(), dpi_);
 }
