@@ -10088,8 +10088,9 @@ void InputWindowsManager::EnterMouseCaptureMode(const OLD::DisplayGroupInfo &dis
             pointerEvent->SetTargetDisplayId(pointerLockedWindow_.displayId);
             pointerEvent->SetTargetWindowId(pointerLockedWindow_.id);
             pointerEvent->SetAgentWindowId(pointerLockedWindow_.agentWindowId);
-            if (!CursorDrawingComponent::GetInstance().GetMouseDisplayState()) {
+            if (!POINTER_DEV_MGR.isPointerVisible.load()) {
                 pointerEvent->AddFlag(InputEvent::EVENT_FLAG_HIDE_POINTER);
+                CursorDrawingComponent::GetInstance().SetMouseDisplayState(false);
                 MMI_HILOGD("mouse capture pointer event add hide flag");
             }
             SetPrivacyModeFlag(pointerLockedWindow_.privacyMode, pointerEvent);
