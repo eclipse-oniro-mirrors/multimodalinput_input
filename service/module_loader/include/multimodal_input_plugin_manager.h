@@ -20,6 +20,7 @@
 #include <dlfcn.h>
 #include <atomic>
 #include <future>
+#include <chrono>
 #include <map>
 #include <set>
 #include <vector>
@@ -70,7 +71,8 @@ public:
     virtual ~InputPlugin();
     int32_t Init(std::shared_ptr<IInputPlugin> pin);
     void UnInit();
-    // Runtime-unload only: after UnInit, before dlclose; never at process exit.
+    // Runtime-unload and manager-shutdown paths (after UnInit, before dlclose);
+    // skipped for zombie-retained wrappers (singletons may be dead at exit).
     void CleanupFrameworkResources();
     // Detach all observers and drain in-flight callbacks; false when any drain fails.
     bool DetachAndDrainObservers();
@@ -250,6 +252,8 @@ private:
     std::shared_ptr<InputPlugin> FindLoadedPlugin(const std::string &uuid);
     // Reposted to the main thread (in-flight state is main-thread data).
     void ClearInFlight(const std::string &uuid);
+    // In-flight check that reclaims stale marks (main thread only).
+    bool HasLiveInFlightMark(const std::string &uuid);
 
     std::weak_ptr<IDelegateInterface> delegate_;
     UDSServer* udsServer_ {nullptr};
@@ -260,7 +264,8 @@ private:
     // New-channel state: autorun registry, state machine, in-flight set (main thread only).
     std::map<std::string, std::shared_ptr<InputPlugin>> autorunPlugins_;
     std::map<std::string, PluginState> pluginStates_;
-    std::set<std::string> inFlightPlugins_;
+    // In-flight loads with insert time; stale marks (congestion residue) reclaim on access.
+    std::map<std::string, std::chrono::steady_clock::time_point> inFlightPlugins_;
     std::atomic_bool loading_ { false };
     inline static InputPluginManager* instance_ { nullptr };
     inline static std::once_flag init_flag_;

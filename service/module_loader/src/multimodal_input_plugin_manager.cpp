@@ -63,6 +63,7 @@ const int32_t TIMEOUT_USE_EVENT_US = 2500;
 const std::string EDM_ADMIN_PLUGIN_UUID { "A1B2C3D4-E5F6-7890-ABCD-EF1234567890" };
 const int32_t EDM_ADMIN_PLUGIN_UID { 6696 };
 const std::string PARAM_EDM_ENABLE { "persist.edm.edm_enable" };
+const int32_t IN_FLIGHT_STALE_MS { 30000 };
 
 // Plugins that failed to drain: kept alive to avoid UAF on in-flight callbacks.
 // The .so handle is also leaked to prevent dlclose from unmapping callback code.
@@ -562,6 +563,11 @@ int32_t InputPluginManager::LoadDynamicPlugin(int32_t uid, const std::string &uu
         MMI_HILOGE("Plugin uuid is empty");
         return PARAM_INPUT_INVALID;
     }
+    // Caller gate before id validation (same as the new channel): converges the probe surface.
+    if (!IsAuthorizedCaller(uid)) {
+        MMI_HILOGE("Caller uid=%{private}d is not authorized for any plugin", uid);
+        return ERROR_NO_PERMISSION;
+    }
     // Legacy error-code semantics: param validation first, per-plugin uid match below.
     auto config = FindPluginConfig(uuid);
     if (config == nullptr) {
@@ -794,6 +800,21 @@ void InputPluginManager::ClearInFlight(const std::string &uuid)
     inFlightPlugins_.erase(uuid);
 }
 
+bool InputPluginManager::HasLiveInFlightMark(const std::string &uuid)
+{
+    auto it = inFlightPlugins_.find(uuid);
+    if (it == inFlightPlugins_.end()) {
+        return false;
+    }
+    if (std::chrono::steady_clock::now() - it->second < std::chrono::milliseconds(IN_FLIGHT_STALE_MS)) {
+        return true;
+    }
+    // Congestion residue (the repost was never queued): reclaim so later calls are not stuck.
+    MMI_HILOGW("Reclaim stale in-flight mark, uuid:%{private}s", uuid.c_str());
+    inFlightPlugins_.erase(it);
+    return false;
+}
+
 int32_t InputPluginManager::EnablePluginById(int32_t uid, const std::string &uuid,
     const std::shared_ptr<std::promise<int32_t>> &result)
 {
@@ -837,7 +858,7 @@ int32_t InputPluginManager::EnablePluginById(int32_t uid, const std::string &uui
         MMI_HILOGI("Plugin %{private}s already enabled (idempotent)", uuid.c_str());
         return settle(RET_OK);
     }
-    if (inFlightPlugins_.find(uuid) != inFlightPlugins_.end()) {
+    if (HasLiveInFlightMark(uuid)) {
         MMI_HILOGI("Plugin %{private}s operation in flight", uuid.c_str());
         return settle(ERR_PLUGIN_IN_PROGRESS);
     }
@@ -856,7 +877,7 @@ int32_t InputPluginManager::EnablePluginById(int32_t uid, const std::string &uui
         // No main-thread repost channel: fail fast before touching in-flight.
         return settle(ERR_PLUGIN_LOAD_FAILED);
     }
-    inFlightPlugins_.insert(uuid);
+    inFlightPlugins_[uuid] = std::chrono::steady_clock::now();
     auto session = std::make_shared<LoadSession>();
     session->result = result;
     session->settled = std::make_shared<std::atomic_bool>(false);
@@ -909,7 +930,7 @@ int32_t InputPluginManager::DisablePluginById(int32_t uid, const std::string &uu
         MMI_HILOGE("Cannot disable autorun plugin %{private}s", uuid.c_str());
         return ERR_PLUGIN_UNSUPPORTED;
     }
-    if (inFlightPlugins_.find(uuid) != inFlightPlugins_.end()) {
+    if (HasLiveInFlightMark(uuid)) {
         MMI_HILOGI("Plugin %{private}s operation in flight", uuid.c_str());
         return ERR_PLUGIN_IN_PROGRESS;
     }
@@ -982,6 +1003,11 @@ int32_t InputPluginManager::UnloadDynamicPlugin(int32_t uid, const std::string &
     if (uuid.empty()) {
         MMI_HILOGE("Plugin uuid is empty");
         return PARAM_INPUT_INVALID;
+    }
+    // Caller gate before id validation (same as the new channel): converges the probe surface.
+    if (!IsAuthorizedCaller(uid)) {
+        MMI_HILOGE("Caller uid=%{private}d is not authorized for any plugin", uid);
+        return ERROR_NO_PERMISSION;
     }
     // Legacy error-code semantics, same as LoadDynamicPlugin above.
     auto config = FindPluginConfig(uuid);
@@ -1252,6 +1278,11 @@ bool InputPlugin::DetachAndDrainObservers()
             anyDrainFailed = true;
         }
     }
+    if (anyDrainFailed) {
+        // Persist for a later destructor re-run (exit-time static destruction of
+        // the zombie set): it must still skip cleanup and dlclose.
+        drainFailed_.store(true);
+    }
     return !anyDrainFailed;
 }
 
@@ -1455,16 +1486,13 @@ InputPlugin::~InputPlugin()
     // (TeardownPlugin); this covers destruction paths that skipped the pre-drain.
     bool drained = DetachAndDrainObservers();
 
-    // Cancel framework-managed resources (idempotent: vectors are empty
-    // when the explicit Disable/Unload path already ran this).
-    CleanupFrameworkResources();
-
     if (!drained) {
         // An in-flight callback still references plugin-side state and .so code.
-        // Transfer ownership to the global zombie set: the plugin object stays
-        // alive and the .so stays mapped. This is a deliberate leak; destroying
-        // either would be UAF. (Last resort only — TeardownPlugin's pre-drain
-        // zombie rescues the whole wrapper and never reaches this point.)
+        // Zombie-retained plugins do NOTHING here: no resource cleanup (the
+        // framework singletons may already be destroyed at exit-time static
+        // destruction) and no dlclose (the .so must stay mapped for stuck
+        // callbacks). Deliberate leak over UAF. (Last resort only —
+        // TeardownPlugin's pre-drain zombie rescues the whole wrapper.)
         MMI_HILOGE("~InputPlugin: drain timeout, leaking plugin object and .so handle");
         GetZombiePlugins().push_back(plugin_);
         plugin_ = nullptr;
@@ -1473,6 +1501,10 @@ InputPlugin::~InputPlugin()
         handle_ = nullptr;
         return;
     }
+
+    // Cancel framework-managed resources (idempotent: vectors are empty
+    // when the explicit Disable/Unload path already ran this).
+    CleanupFrameworkResources();
 
     // Release .so-referencing members before dlclose.
     plugin_.reset();

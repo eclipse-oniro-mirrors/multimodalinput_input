@@ -522,7 +522,7 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_EnablePluginById_009, TestSize
     auto *mgr = InputPluginManager::GetInstance();
     ASSERT_NE(mgr, nullptr);
     mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "busy-plugin");
-    mgr->inFlightPlugins_.insert(TEST_UUID);
+    mgr->inFlightPlugins_[TEST_UUID] = std::chrono::steady_clock::now();
     auto result = std::make_shared<std::promise<int32_t>>();
     EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), ERR_PLUGIN_IN_PROGRESS);
 }
@@ -622,7 +622,7 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DisablePluginById_007, TestSiz
     auto *mgr = InputPluginManager::GetInstance();
     ASSERT_NE(mgr, nullptr);
     mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "busy-plugin");
-    mgr->inFlightPlugins_.insert(TEST_UUID);
+    mgr->inFlightPlugins_[TEST_UUID] = std::chrono::steady_clock::now();
     EXPECT_EQ(mgr->DisablePluginById(TEST_UID, TEST_UUID), ERR_PLUGIN_IN_PROGRESS);
 }
 
@@ -971,6 +971,51 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadDynamicPlugin_005, TestSiz
 }
 
 /**
+ * @tc.name: PluginFrameworkTest_LoadDynamicPlugin_006
+ * @tc.desc: An unauthorized caller (uid owning no config) gets NO_PERM for
+ *           both existing and unknown uuids: the caller gate runs before id
+ *           validation, so uuid existence is not probeable.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadDynamicPlugin_006, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, 999, "dynamic", "other-owner");
+    EXPECT_EQ(mgr->LoadDynamicPlugin(TEST_UID, TEST_UUID, nullptr), ERROR_NO_PERMISSION); // exists
+    EXPECT_EQ(mgr->LoadDynamicPlugin(TEST_UID, AUX_UUID, nullptr), ERROR_NO_PERMISSION); // unknown
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_LoadDynamicPlugin_007
+ * @tc.desc: A negative uid (GetCallingUid failure) is rejected by the caller
+ *           gate before it can match a config that defaults its uid to -1.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadDynamicPlugin_007, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, -1, "dynamic", "neg-owner");
+    EXPECT_EQ(mgr->LoadDynamicPlugin(-1, TEST_UUID, nullptr), ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_UnloadDynamicPlugin_001
+ * @tc.desc: The legacy unload path carries the same caller gate: an
+ *           unauthorized caller gets NO_PERM regardless of uuid existence.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_UnloadDynamicPlugin_001, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, 999, "dynamic", "other-owner");
+    EXPECT_EQ(mgr->UnloadDynamicPlugin(TEST_UID, TEST_UUID), ERROR_NO_PERMISSION); // exists
+    EXPECT_EQ(mgr->UnloadDynamicPlugin(TEST_UID, AUX_UUID), ERROR_NO_PERMISSION); // unknown
+}
+
+/**
  * @tc.name: PluginFrameworkTest_LoadPluginAsync_001
  * @tc.desc: Without a delegate the load base settles the session with
  *           ERR_PLUGIN_LOAD_FAILED (the binder thread observes the same).
@@ -995,7 +1040,7 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadPluginAsync_002, TestSize.
     auto *mgr = InputPluginManager::GetInstance();
     ASSERT_NE(mgr, nullptr);
     mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "no-such-file.so");
-    mgr->inFlightPlugins_.insert(TEST_UUID);
+    mgr->inFlightPlugins_[TEST_UUID] = std::chrono::steady_clock::now();
     auto session = MakeSession();
     mgr->LoadPluginAsync(std::make_shared<InlineDelegate>(), TEST_UUID, "no-such-path", session);
     EXPECT_EQ(session->result->get_future().get(), ERR_PLUGIN_LOAD_FAILED);
@@ -1013,7 +1058,7 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadPluginAsync_003, TestSize.
     ManagerEntryGuard target(TEST_UUID);
     auto *mgr = InputPluginManager::GetInstance();
     ASSERT_NE(mgr, nullptr);
-    mgr->inFlightPlugins_.insert(TEST_UUID);
+    mgr->inFlightPlugins_[TEST_UUID] = std::chrono::steady_clock::now();
     auto session = MakeSession();
     mgr->LoadPluginAsync(std::make_shared<FailingPostDelegate>(), TEST_UUID, "no-such-path", session);
     EXPECT_EQ(session->result->get_future().get(), ERR_PLUGIN_LOAD_FAILED);
@@ -1030,11 +1075,47 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_LoadPluginAsync_004, TestSize.
     ManagerEntryGuard target(TEST_UUID);
     auto *mgr = InputPluginManager::GetInstance();
     ASSERT_NE(mgr, nullptr);
-    mgr->inFlightPlugins_.insert(TEST_UUID);
+    mgr->inFlightPlugins_[TEST_UUID] = std::chrono::steady_clock::now();
     auto session = MakeSession();
     mgr->LoadPluginAsync(nullptr, TEST_UUID, "no-such-path", session);
     EXPECT_EQ(session->result->get_future().get(), ERR_PLUGIN_LOAD_FAILED);
     EXPECT_TRUE(mgr->inFlightPlugins_.find(TEST_UUID) != mgr->inFlightPlugins_.end());
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_StaleInFlightReclaim_001
+ * @tc.desc: A stale in-flight mark (congestion residue: the repost was never
+ *           queued, so nothing will ever clear it) is reclaimed on access:
+ *           Enable proceeds instead of answering IN_PROGRESS forever.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_StaleInFlightReclaim_001, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "no-such-file.so");
+    mgr->inFlightPlugins_[TEST_UUID] =
+        std::chrono::steady_clock::now() - std::chrono::milliseconds(31000); // aged past the window
+    auto result = std::make_shared<std::promise<int32_t>>();
+    EXPECT_EQ(mgr->EnablePluginById(TEST_UID, TEST_UUID, result), ERR_PLUGIN_LOAD_FAILED); // reclaimed, proceeded
+    EXPECT_EQ(result->get_future().get(), ERR_PLUGIN_LOAD_FAILED);
+    EXPECT_TRUE(mgr->inFlightPlugins_.find(TEST_UUID) == mgr->inFlightPlugins_.end()); // not re-inserted
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_StaleInFlightReclaim_002
+ * @tc.desc: Disable-side reclaim: a stale mark must not mask the idempotent
+ *           RET_OK of an unloaded plugin.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_StaleInFlightReclaim_002, TestSize.Level1)
+{
+    ManagerEntryGuard target(TEST_UUID);
+    auto *mgr = InputPluginManager::GetInstance();
+    ASSERT_NE(mgr, nullptr);
+    mgr->pluginConfigs_[TEST_UUID] = MakeConfig(TEST_UUID, TEST_UID, "dynamic", "dyn-plugin");
+    mgr->inFlightPlugins_[TEST_UUID] =
+        std::chrono::steady_clock::now() - std::chrono::milliseconds(31000);
+    EXPECT_EQ(mgr->DisablePluginById(TEST_UID, TEST_UUID), RET_OK); // reclaimed, idempotent
 }
 
 /**
@@ -1050,7 +1131,7 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_OnPluginLoaded_001, TestSize.L
     auto mock = std::make_shared<MessageMockPlugin>();
     auto plugin = std::make_shared<InputPlugin>(nullptr);
     ASSERT_EQ(plugin->Init(mock), RET_OK);
-    mgr->inFlightPlugins_.insert(TEST_UUID);
+    mgr->inFlightPlugins_[TEST_UUID] = std::chrono::steady_clock::now();
     auto session = MakeSession();
     mgr->OnPluginLoaded(TEST_UUID, plugin, session);
     EXPECT_EQ(mgr->dynamicPlugins_[TEST_UUID], plugin);
@@ -1441,6 +1522,48 @@ HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_UnloadZombieOnStuckObserver_00
     EXPECT_TRUE(mgr->dynamicPlugins_.find(TEST_UUID) == mgr->dynamicPlugins_.end());
     EXPECT_EQ(g_uninitCalls, 0); // UnInit skipped: plugin state stays intact
     EXPECT_NE(weak.lock(), nullptr); // wrapper zombie-retained, not destroyed
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_DrainFailedPersisted_001
+ * @tc.desc: A failed pre-drain persists into drainFailed_ so a later
+ *           destructor re-run (exit-time static destruction) still takes
+ *           the zombie branch instead of cleanup/dlclose.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DrainFailedPersisted_001, TestSize.Level1)
+{
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    sptr<SettingObserver> observer = new SettingObserver();
+    observer->active_.store(1); // simulate an OnChange stuck mid-execution
+    InputPlugin::ObserverEntry entry;
+    entry.observer = observer;
+    entry.uri = "datashare:///test";
+    plugin->observers_[1] = entry;
+    EXPECT_FALSE(plugin->DetachAndDrainObservers());
+    EXPECT_TRUE(plugin->drainFailed_.load()); // persisted across invocations
+}
+
+/**
+ * @tc.name: PluginFrameworkTest_DtorZombieSkipsDestructiveWork_001
+ * @tc.desc: Destruction with drainFailed_ set (the exit-time shape) takes the
+ *           zombie branch: the re-run drain reads the persisted flag and the
+ *           plugin object survives — the normal branch would have reset it.
+ */
+HWTEST_F(PluginFrameworkTest, PluginFrameworkTest_DtorZombieSkipsDestructiveWork_001, TestSize.Level1)
+{
+    auto mock = std::make_shared<MessageMockPlugin>();
+    auto plugin = std::make_shared<InputPlugin>(nullptr);
+    ASSERT_EQ(plugin->Init(mock), RET_OK);
+    sptr<SettingObserver> observer = new SettingObserver();
+    observer->active_.store(1);
+    InputPlugin::ObserverEntry entry;
+    entry.observer = observer;
+    entry.uri = "datashare:///test";
+    plugin->observers_[1] = entry;
+    EXPECT_FALSE(plugin->DetachAndDrainObservers()); // fails and persists
+    std::weak_ptr<IInputPlugin> weak = mock;
+    plugin = nullptr; // wrapper destructs now; the dtor re-run reads drainFailed_
+    EXPECT_NE(weak.lock(), nullptr); // dtor zombie: the normal branch would reset the mock
 }
 
 /**
