@@ -1230,7 +1230,6 @@ void InputPlugin::UnInit()
 
 void InputPlugin::CleanupFrameworkResources()
 {
-    // Runtime-unload-only (see header); runs AFTER UnInit, before dlclose.
     for (int32_t id : timerIds_) {
         TimerMgr->RemoveTimer(id, name_);
     }
@@ -1485,7 +1484,6 @@ InputPlugin::~InputPlugin()
     // Belt-and-braces: the Disable/Unload paths drained observers BEFORE UnInit
     // (TeardownPlugin); this covers destruction paths that skipped the pre-drain.
     bool drained = DetachAndDrainObservers();
-
     if (!drained) {
         // An in-flight callback still references plugin-side state and .so code.
         // Zombie-retained plugins do NOTHING here: no resource cleanup (the
