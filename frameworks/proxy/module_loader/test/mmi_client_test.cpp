@@ -16,6 +16,10 @@
 #include <gtest/gtest.h>
 #include <unistd.h>
 
+#include <fcntl.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
 #include "mmi_client.h"
 #include "mmi_log.h"
 
@@ -553,6 +557,101 @@ HWTEST_F(MMIClientTest, GetCurrentConnectedStatus_AfterStop, TestSize.Level1)
     client->Stop();
     bool status = client->GetCurrentConnectedStatus();
     EXPECT_TRUE(status);
+}
+
+/**
+ * @tc.name: MMIClientTest_HasPendingInputData_NoFd_001
+ * @tc.desc: A client without a valid fd reports no pending input data.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(MMIClientTest, MMIClientTest_HasPendingInputData_NoFd_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    MMIClient client;
+    EXPECT_LT(client.GetFd(), 0);
+    EXPECT_FALSE(client.HasPendingInputData());
+}
+
+/**
+ * @tc.name: MMIClientTest_HasPendingInputData_NotConnected_001
+ * @tc.desc: Even with a valid fd, an unconnected client reports no pending input data.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(MMIClientTest, MMIClientTest_HasPendingInputData_NotConnected_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    int32_t sv[2] = { -1, -1 };
+    ASSERT_EQ(socketpair(AF_UNIX, SOCK_STREAM, 0, sv), 0);
+    MMIClient client;
+    client.fd_ = sv[0];
+    client.isConnected_ = false;
+    EXPECT_FALSE(client.HasPendingInputData());
+    client.fd_ = -1;
+    close(sv[0]);
+    close(sv[1]);
+}
+
+/**
+ * @tc.name: MMIClientTest_HasPendingInputData_HasData_001
+ * @tc.desc: A connected client whose socket holds readable bytes reports pending input data.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(MMIClientTest, MMIClientTest_HasPendingInputData_HasData_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    int32_t sv[2] = { -1, -1 };
+    ASSERT_EQ(socketpair(AF_UNIX, SOCK_STREAM, 0, sv), 0);
+    const char payload[] = "x";
+    ASSERT_EQ(write(sv[1], payload, sizeof(payload)), static_cast<ssize_t>(sizeof(payload)));
+    MMIClient client;
+    client.fd_ = sv[0];
+    client.isConnected_ = true;
+    EXPECT_TRUE(client.HasPendingInputData());
+    client.fd_ = -1;
+    close(sv[0]);
+    close(sv[1]);
+}
+
+/**
+ * @tc.name: MMIClientTest_HasPendingInputData_NoData_001
+ * @tc.desc: A connected client whose socket holds no readable bytes reports no pending input data.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(MMIClientTest, MMIClientTest_HasPendingInputData_NoData_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    int32_t sv[2] = { -1, -1 };
+    ASSERT_EQ(socketpair(AF_UNIX, SOCK_STREAM, 0, sv), 0);
+    MMIClient client;
+    client.fd_ = sv[0];
+    client.isConnected_ = true;
+    EXPECT_FALSE(client.HasPendingInputData());
+    client.fd_ = -1;
+    close(sv[0]);
+    close(sv[1]);
+}
+
+/**
+ * @tc.name: MMIClientTest_HasPendingInputData_IoctlFailed_001
+ * @tc.desc: When ioctl(FIONREAD) fails (closed fd), HasPendingInputData returns false.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(MMIClientTest, MMIClientTest_HasPendingInputData_IoctlFailed_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    int32_t fd = open("/dev/null", O_RDONLY);
+    ASSERT_GE(fd, 0);
+    close(fd);
+    MMIClient client;
+    client.fd_ = fd;
+    client.isConnected_ = true;
+    EXPECT_FALSE(client.HasPendingInputData());
+    client.fd_ = -1;
 }
 }
 } // namespace MMI
