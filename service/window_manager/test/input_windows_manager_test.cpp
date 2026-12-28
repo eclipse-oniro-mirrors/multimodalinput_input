@@ -18890,12 +18890,16 @@ HWTEST_F(InputWindowsManagerTest, InputWindowsManagerTest_IsTouchDragging_001, T
     manager.extraData_.pullId = 1;
     manager.extraData_.userId = 100;
 
+    int32_t deviceId = 1;
+
     manager.extraData_.displayId = -1;
-    EXPECT_TRUE(manager.IsTouchDragging(77));
+    EXPECT_TRUE(manager.IsTouchDragging(77, deviceId));
+    deviceId = 0xAAAAAAFF;
+    EXPECT_TRUE(manager.IsTouchDragging(77, deviceId));
 
     manager.extraData_.displayId = 100;
-    EXPECT_TRUE(manager.IsTouchDragging(999));
-    EXPECT_TRUE(manager.IsTouchDragging(100));
+    EXPECT_TRUE(manager.IsTouchDragging(999, 1));
+    EXPECT_TRUE(manager.IsTouchDragging(100, deviceId));
 }
 
 /**
