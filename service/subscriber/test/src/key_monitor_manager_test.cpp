@@ -537,6 +537,109 @@ HWTEST_F(KeyMonitorManagerTest, KeyMonitorManagerTest_Want_07, TestSize.Level1)
 }
 
 /**
+ * @tc.name: KeyMonitorManagerTest_Want_08
+ * @tc.desc: Verify slide key Want with ONLY_DOWN passes DOWN and blocks UP
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyMonitorManagerTest, KeyMonitorManagerTest_Want_08, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    const std::vector<int32_t> slideKeys = {
+        KeyEvent::KEYCODE_FINGERPRINT_SLIDE_UP,
+        KeyEvent::KEYCODE_FINGERPRINT_SLIDE_DOWN,
+    };
+    for (int32_t slideKey : slideKeys) {
+        KeyMonitorManager::Monitor monitor {
+            .session_ = 1,
+            .key_ = slideKey,
+            .action_ = KeyMonitorManager::MonitorType::MONITOR_ACTION_ONLY_DOWN,
+            .isRepeat_ = false,
+        };
+        std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
+        ASSERT_NE(keyEvent, nullptr);
+        keyEvent->SetKeyCode(slideKey);
+        keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+        EXPECT_TRUE(monitor.Want(keyEvent));
+ 
+        keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
+        EXPECT_FALSE(monitor.Want(keyEvent));
+    }
+}
+
+/**
+ * @tc.name: KeyMonitorManagerTest_Want_09
+ * @tc.desc: Verify slide key Want with DOWN_AND_UP passes both DOWN and UP
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyMonitorManagerTest, KeyMonitorManagerTest_Want_09, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    const std::vector<int32_t> slideKeys = {
+        KeyEvent::KEYCODE_FINGERPRINT_SLIDE_UP,
+        KeyEvent::KEYCODE_FINGERPRINT_SLIDE_DOWN,
+    };
+    for (int32_t slideKey : slideKeys) {
+        KeyMonitorManager::Monitor monitor {
+            .session_ = 1,
+            .key_ = slideKey,
+            .action_ = KeyMonitorManager::MonitorType::MONITOR_ACTION_DOWN_AND_UP,
+            .isRepeat_ = false,
+        };
+        std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
+        ASSERT_NE(keyEvent, nullptr);
+        keyEvent->SetKeyCode(slideKey);
+        keyEvent->SetRepeatKey(false);
+        keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+        EXPECT_TRUE(monitor.Want(keyEvent));
+ 
+        keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
+        EXPECT_TRUE(monitor.Want(keyEvent));
+ 
+        keyEvent->SetRepeatKey(true);
+        EXPECT_TRUE(monitor.Want(keyEvent));
+ 
+        keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_CANCEL);
+        EXPECT_FALSE(monitor.Want(keyEvent));
+    }
+}
+
+/**
+ * @tc.name: KeyMonitorManagerTest_Want_10
+ * @tc.desc: Verify slide key Want returns false with invalid MonitorType
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyMonitorManagerTest, KeyMonitorManagerTest_Want_10, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    KeyMonitorManager::Monitor monitor {
+        .session_ = 1,
+        .key_ = KeyEvent::KEYCODE_FINGERPRINT_SLIDE_DOWN,
+        .action_ = KeyMonitorManager::MonitorType::MONITOR_ACTION_UNKNOWN,
+        .isRepeat_ = false,
+    };
+    std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_FINGERPRINT_SLIDE_DOWN);
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    EXPECT_FALSE(monitor.Want(keyEvent));
+ 
+    KeyMonitorManager::Monitor monitor1 {
+        .session_ = 1,
+        .key_ = KeyEvent::KEYCODE_FINGERPRINT_SLIDE_UP,
+        .action_ = KeyMonitorManager::MonitorType::MONITOR_ACTION_CANCEL,
+        .isRepeat_ = false,
+    };
+    std::shared_ptr<KeyEvent> keyEvent1 = KeyEvent::Create();
+    ASSERT_NE(keyEvent1, nullptr);
+    keyEvent1->SetKeyCode(KeyEvent::KEYCODE_FINGERPRINT_SLIDE_UP);
+    keyEvent1->SetKeyAction(KeyEvent::KEY_ACTION_UP);
+    EXPECT_FALSE(monitor1.Want(keyEvent1));
+}
+
+/**
  * @tc.name: KeyMonitorManagerTest_AddMonitor_02
  * @tc.desc: Verify the AddMonitor
  * @tc.type: FUNC

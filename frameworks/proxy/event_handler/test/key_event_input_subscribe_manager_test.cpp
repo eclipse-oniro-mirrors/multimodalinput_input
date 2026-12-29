@@ -198,6 +198,13 @@ HWTEST_F(KeyEventInputSubscribeManagerTest, KeyEventInputSubscribeManagerTest_Su
 }
 
 #ifdef OHOS_BUILD_ENABLE_KEY_PRESSED_HANDLER
+namespace {
+/* Must match enum SubcriberType values in key_event_input_subscribe_manager.cpp (anonymous namespace) */
+constexpr int32_t ACTION_UNKNOWN { 0 };
+constexpr int32_t ACTION_CANCEL { 1 };
+constexpr int32_t ACTION_ONLY_DOWN { 2 };
+constexpr int32_t ACTION_DOWN_AND_UP { 3 };
+} // namespace
 /**
  * @tc.name: KeyEventInputSubscribeManagerTest_SubscribeKeyMonitor001
  * @tc.desc: Verify SubscribeKeyMonitor
@@ -527,6 +534,164 @@ HWTEST_F(KeyEventInputSubscribeManagerTest, KeyEventInputSubscribeManagerTest_Mo
     monitorId.action_ = KeyEvent::KEY_ACTION_UP;
     monitorId.key_ = KeyEvent::KEYCODE_VOLUME_DOWN;
     EXPECT_FALSE(monitorId < monitorId2);
+}
+
+/**
+ * @tc.name: KeyEventInputSubscribeManagerTest_Want001
+ * @tc.desc: Verify slide key MonitorIdentity::Want with ACTION_ONLY_DOWN passes DOWN and blocks UP
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyEventInputSubscribeManagerTest, KeyEventInputSubscribeManagerTest_Want001,
+    TestSize.Level1)
+{
+    const std::vector<int32_t> slideKeys = {
+        KeyEvent::KEYCODE_FINGERPRINT_SLIDE_UP,
+        KeyEvent::KEYCODE_FINGERPRINT_SLIDE_DOWN,
+    };
+    for (int32_t slideKey : slideKeys) {
+        KeyEventInputSubscribeManager::MonitorIdentity monitorId;
+        monitorId.key_ = slideKey;
+        monitorId.action_ = ACTION_ONLY_DOWN;
+        monitorId.isRepeat_ = false;
+ 
+        std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
+        EXPECT_NE(keyEvent, nullptr);
+        keyEvent->SetKeyCode(slideKey);
+        keyEvent->SetRepeatKey(false);
+        keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+        EXPECT_TRUE(monitorId.Want(keyEvent));
+ 
+        keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
+        EXPECT_FALSE(monitorId.Want(keyEvent));
+ 
+        keyEvent->SetRepeatKey(true);
+        keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+        EXPECT_TRUE(monitorId.Want(keyEvent));
+    }
+}
+
+/**
+ * @tc.name: KeyEventInputSubscribeManagerTest_Want002
+ * @tc.desc: Verify slide key MonitorIdentity::Want with ACTION_DOWN_AND_UP passes both DOWN and UP
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyEventInputSubscribeManagerTest, KeyEventInputSubscribeManagerTest_Want002,
+    TestSize.Level1)
+{
+    const std::vector<int32_t> slideKeys = {
+        KeyEvent::KEYCODE_FINGERPRINT_SLIDE_UP,
+        KeyEvent::KEYCODE_FINGERPRINT_SLIDE_DOWN,
+    };
+    for (int32_t slideKey : slideKeys) {
+        KeyEventInputSubscribeManager::MonitorIdentity monitorId;
+        monitorId.key_ = slideKey;
+        monitorId.action_ = ACTION_DOWN_AND_UP;
+        monitorId.isRepeat_ = false;
+ 
+        std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
+        EXPECT_NE(keyEvent, nullptr);
+        keyEvent->SetKeyCode(slideKey);
+        keyEvent->SetRepeatKey(false);
+        keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+        EXPECT_TRUE(monitorId.Want(keyEvent));
+ 
+        keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
+        EXPECT_TRUE(monitorId.Want(keyEvent));
+ 
+        keyEvent->SetRepeatKey(true);
+        EXPECT_TRUE(monitorId.Want(keyEvent));
+ 
+        keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_CANCEL);
+        EXPECT_FALSE(monitorId.Want(keyEvent));
+    }
+}
+
+/**
+ * @tc.name: KeyEventInputSubscribeManagerTest_Want003
+ * @tc.desc: Verify slide key MonitorIdentity::Want returns false with invalid SubcriberType
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyEventInputSubscribeManagerTest, KeyEventInputSubscribeManagerTest_Want003,
+    TestSize.Level1)
+{
+    KeyEventInputSubscribeManager::MonitorIdentity monitorId;
+    monitorId.key_ = KeyEvent::KEYCODE_FINGERPRINT_SLIDE_DOWN;
+    monitorId.action_ = ACTION_UNKNOWN;
+    monitorId.isRepeat_ = false;
+ 
+    std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
+    EXPECT_NE(keyEvent, nullptr);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_FINGERPRINT_SLIDE_DOWN);
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    EXPECT_FALSE(monitorId.Want(keyEvent));
+ 
+    KeyEventInputSubscribeManager::MonitorIdentity monitorId1;
+    monitorId1.key_ = KeyEvent::KEYCODE_FINGERPRINT_SLIDE_UP;
+    monitorId1.action_ = ACTION_CANCEL;
+    monitorId1.isRepeat_ = false;
+ 
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_FINGERPRINT_SLIDE_UP);
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
+    EXPECT_FALSE(monitorId1.Want(keyEvent));
+}
+
+/**
+ * @tc.name: KeyEventInputSubscribeManagerTest_Want004
+ * @tc.desc: Verify non-slide key MonitorIdentity::Want with ACTION_ONLY_DOWN keeps original repeat logic
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyEventInputSubscribeManagerTest, KeyEventInputSubscribeManagerTest_Want004,
+    TestSize.Level1)
+{
+    KeyEventInputSubscribeManager::MonitorIdentity monitorId;
+    monitorId.key_ = KeyEvent::KEYCODE_VOLUME_UP;
+    monitorId.action_ = ACTION_ONLY_DOWN;
+    monitorId.isRepeat_ = false;
+ 
+    std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
+    EXPECT_NE(keyEvent, nullptr);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_VOLUME_UP);
+    keyEvent->SetRepeatKey(false);
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    EXPECT_TRUE(monitorId.Want(keyEvent));
+ 
+    keyEvent->SetRepeatKey(true);
+    EXPECT_FALSE(monitorId.Want(keyEvent));
+ 
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
+    EXPECT_FALSE(monitorId.Want(keyEvent));
+}
+
+/**
+ * @tc.name: KeyEventInputSubscribeManagerTest_Want005
+ * @tc.desc: Verify non-slide key MonitorIdentity::Want with ACTION_DOWN_AND_UP keeps original repeat logic
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(KeyEventInputSubscribeManagerTest, KeyEventInputSubscribeManagerTest_Want005,
+    TestSize.Level1)
+{
+    KeyEventInputSubscribeManager::MonitorIdentity monitorId;
+    monitorId.key_ = KeyEvent::KEYCODE_VOLUME_UP;
+    monitorId.action_ = ACTION_DOWN_AND_UP;
+    monitorId.isRepeat_ = false;
+ 
+    std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
+    EXPECT_NE(keyEvent, nullptr);
+    keyEvent->SetKeyCode(KeyEvent::KEYCODE_VOLUME_UP);
+    keyEvent->SetRepeatKey(false);
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
+    EXPECT_TRUE(monitorId.Want(keyEvent));
+ 
+    keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
+    EXPECT_FALSE(monitorId.Want(keyEvent));
+ 
+    keyEvent->SetRepeatKey(true);
+    EXPECT_TRUE(monitorId.Want(keyEvent));
 }
 #endif
 } // namespace MMI
