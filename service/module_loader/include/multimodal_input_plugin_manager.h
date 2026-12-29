@@ -19,7 +19,13 @@
 #include <dirent.h>
 #include <dlfcn.h>
 #include <atomic>
+#include <future>
+#include <chrono>
 #include <map>
+#include <set>
+#include <vector>
+#include "plugin_lifecycle.h"
+#include "plugin_msg.h"
 #include "plugin_stage.h"
 #include "timer_manager.h"
 #include "uds_server.h"
@@ -65,6 +71,8 @@ public:
     virtual ~InputPlugin();
     int32_t Init(std::shared_ptr<IInputPlugin> pin);
     void UnInit();
+    void CleanupFrameworkResources();
+    bool DetachAndDrainObservers();
     std::string GetName() override;
     int32_t GetPriority() override;
     std::shared_ptr<IInputPlugin> GetPlugin() override;
@@ -116,12 +124,19 @@ public:
     int32_t EnableInputDeviceForPlugin(int32_t deviceId) override;
     int32_t DisableInputDeviceForPlugin(int32_t deviceId) override;
     double ConvertVPToPX(double vp) const override;
+    // Framework-internal delivery entry (main thread): forwards the parcel to the plugin's OnMessage.
+    int32_t DeliverMessage(MessageParcel &data);
+    int32_t GetWindowTypeById(int32_t windowId, int32_t displayId, int32_t &windowType) override;
 
     int32_t prio_ = 200;
     std::function<void(PluginEventType, int64_t)> callback_;
     UnintPlugin unintPlugin_ = nullptr;
     std::shared_ptr<IInputPlugin> plugin_;
     std::string name_;
+    // Framework-held resource ids owned by this plugin; mutable: registration API is const.
+    std::vector<int32_t> commonEventCallbackIds_;
+    std::vector<int32_t> timerIds_;
+    mutable std::vector<int32_t> keyMonitorCallbackIds_;
 
 private:
     bool IsDataShareReady();
@@ -136,11 +151,24 @@ private:
     };
     std::map<int32_t, ObserverEntry> observers_;  // ID -> observer+uri mapping
     std::mutex observersMutex_;
+    std::atomic<bool> drainFailed_ { false };
     int32_t nextObserverId_ { 1 };  // Next available observer ID (start from 1)
 };
 
 class InputPluginManager final {
 private:
+    // Enable result channel: the binder thread waits on the promise; settled exactly once.
+    struct LoadSession {
+        std::shared_ptr<std::promise<int32_t>> result { nullptr };
+        std::shared_ptr<std::atomic_bool> settled { nullptr };
+        void Settle(int32_t code) const
+        {
+            if (result == nullptr || settled == nullptr || settled->exchange(true)) {
+                return;
+            }
+            result->set_value(code);
+        }
+    };
     struct PluginConfig {
         std::string uuid_;
         int32_t uid_ { -1 };
@@ -161,6 +189,8 @@ public:
     int32_t Init(UDSServer &udsServer);
     void Dump(int fd);
     void PluginAssignmentCallBack(std::function<void(PluginEventType, int64_t)> callback, InputPluginStage stage);
+    // Cheap stage-occupancy check for high-frequency mount points (main-thread access).
+    bool HasStagePlugins(InputPluginStage stage) const;
     void PrintPlugins();
     std::shared_ptr<IPluginData> GetPluginDataFromLibInput(libinput_event *event);
     PluginResult ProcessEvent(
@@ -175,8 +205,15 @@ public:
     bool HandleSequenceKeys(const Sequence &sequence);
     void NotifyDisplayChange();
 
-    int32_t LoadDynamicPlugin(int32_t uid, const std::string &uuid);
+    int32_t LoadDynamicPlugin(int32_t uid, const std::string &uuid,
+        const std::shared_ptr<struct LoadSession> &session = nullptr);
     int32_t UnloadDynamicPlugin(int32_t uid, const std::string &uuid);
+    int32_t GetPluginPolicy(int32_t uid, const std::string &uuid, int32_t &enablePolicy);
+    // New-channel orchestration: Enable two-stage (promise settled in stage 2), Disable synchronous.
+    int32_t EnablePluginById(int32_t uid, const std::string &uuid,
+        const std::shared_ptr<std::promise<int32_t>> &result);
+    int32_t DisablePluginById(int32_t uid, const std::string &uuid);
+    int32_t SendPluginMessage(int32_t uid, const std::string &uuid, const PluginMsgParcel &msgData);
     void EnableEdmPlugin();
     void DisableEdmPlugin();
 
@@ -189,17 +226,30 @@ private:
     bool ProcessSequenceKeys(const std::vector<ISequenceKey> &sequenceKeys);
     void AddPluginToStages(const std::shared_ptr<IPluginContext> &cPin);
     void RemovePluginFromStages(const std::shared_ptr<IPluginContext> &plugin);
+    bool TeardownPlugin(const std::string &uuid, const std::shared_ptr<InputPlugin> &plugin);
     void LoadPluginConfig();
     bool ParsePluginConfig(const char *cfgPath, cJSON *jsonCfg);
     bool ParsePluginItem(cJSON *item);
     bool ReadStringField(cJSON *obj, const char *field, std::string &out);
     bool ReadNumberField(cJSON *obj, const char *field, int32_t &out);
     PluginConfig* FindPluginConfig(const std::string &uuid);
+    // Caller gate: a uid in no plugin config fails auth before uuid validation (no probing).
+    bool IsAuthorizedCaller(int32_t uid) const;
     void LoadPluginAsync(std::shared_ptr<IDelegateInterface> delegate,
-        const std::string &uuid, const std::string &pluginPath);
-    void OnPluginLoaded(const std::string &uuid, std::shared_ptr<InputPlugin> plugin);
+        const std::string &uuid, const std::string &pluginPath,
+        const std::shared_ptr<struct LoadSession> &session);
+    void OnPluginLoaded(const std::string &uuid, std::shared_ptr<InputPlugin> plugin,
+        const std::shared_ptr<struct LoadSession> &session);
     void AddCallbackToPlugin(const std::shared_ptr<IPluginContext> &cPin);
     void CheckAndLoadEdmPluginAtStartup();
+    // State machine helpers; FindLoadedPlugin guards delivery against a dlclose'd plugin.
+    int32_t TransitionState(const std::string &uuid, PluginState target);
+    void RegisterAutorunPlugin(const std::string &soName, const std::shared_ptr<InputPlugin> &plugin);
+    std::shared_ptr<InputPlugin> FindLoadedPlugin(const std::string &uuid);
+    // Reposted to the main thread (in-flight state is main-thread data).
+    void ClearInFlight(const std::string &uuid);
+    // In-flight check that reclaims stale marks (main thread only).
+    bool HasLiveInFlightMark(const std::string &uuid);
 
     std::weak_ptr<IDelegateInterface> delegate_;
     UDSServer* udsServer_ {nullptr};
@@ -207,6 +257,11 @@ private:
     std::map<InputPluginStage, std::list<std::shared_ptr<IPluginContext>>> plugins_;
     std::map<std::string, std::shared_ptr<InputPlugin>> dynamicPlugins_;
     std::map<std::string, PluginConfig> pluginConfigs_;
+    // New-channel state: autorun registry, state machine, in-flight set (main thread only).
+    std::map<std::string, std::shared_ptr<InputPlugin>> autorunPlugins_;
+    std::map<std::string, PluginState> pluginStates_;
+    // In-flight loads with insert time; stale marks (congestion residue) reclaim on access.
+    std::map<std::string, std::chrono::steady_clock::time_point> inFlightPlugins_;
     std::atomic_bool loading_ { false };
     inline static InputPluginManager* instance_ { nullptr };
     inline static std::once_flag init_flag_;

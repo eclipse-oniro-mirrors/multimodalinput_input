@@ -197,6 +197,11 @@ public:
     MOCK_METHOD(int32_t, SkipPointerLayer, (bool isSkip), (override));
     MOCK_METHOD(int32_t, GetAllSystemHotkeys, (std::vector<std::unique_ptr<KeyOption>> & keyOptions), (override));
     MOCK_METHOD(int32_t, SetInputDeviceEnabled, (int32_t deviceId, bool enable, int32_t index), (override));
+    MOCK_METHOD(int32_t, GetPluginPolicies, (const std::string &uuid, int32_t &enablePolicy), (override));
+    MOCK_METHOD(int32_t, EnablePluginById, (const std::string &uuid), (override));
+    MOCK_METHOD(int32_t, DisablePluginById, (const std::string &uuid), (override));
+    MOCK_METHOD(int32_t, SendPluginMessage, (const std::string &uuid, const PluginMsgParcel &msgData),
+        (override));
     MOCK_METHOD(int32_t, ShiftAppPointerEvent, (const ShiftWindowParam &param, bool autoGenDown), (override));
     MOCK_METHOD(int32_t, SetMultiWindowScreenId, (uint64_t screenId, uint64_t displayNodeScreenId), (override));
     MOCK_METHOD(int32_t, SetKnuckleSwitch, (bool knuckleSwitch), (override));

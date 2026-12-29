@@ -25,6 +25,7 @@
 #include "i_input_event_handler.h"
 #include "i_input_event_collection_handler.h"
 #include "input_device.h"
+#include "plugin_stage.h"
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
 #include "local_hotkey_handler.h"
 #endif // OHOS_BUILD_ENABLE_KEYBOARD
@@ -55,6 +56,8 @@ public:
 #endif // OHOS_BUILD_ENABLE_KEYBOARD
 #if defined(OHOS_BUILD_ENABLE_POINTER) || defined(OHOS_BUILD_ENABLE_TOUCH)
     bool OnHandleEvent(std::shared_ptr<PointerEvent> pointerEvent);
+    // Continuation for a plugin re-dispatched event (ctx->DispatchEvent).
+    void OnPluginReDispatchEvent(PluginEventType pluginEvent, int64_t frameTime);
 #endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
     void Dump(int32_t fd, const std::vector<std::string> &args);
     static bool CheckInputDeviceSource(
@@ -63,6 +66,8 @@ public:
 private:
     void InitSessionLostCallback();
     void OnSessionLost(SessionPtr session);
+    // Cached re-dispatch callback: same lambda every event, no per-event construction.
+    std::function<void(PluginEventType, int64_t)> reDispatchCallback_;
 #ifdef OHOS_BUILD_ENABLE_KEYBOARD
     bool TouchPadKnuckleDoubleClickHandle(std::shared_ptr<KeyEvent> event);
 #endif // OHOS_BUILD_ENABLE_KEYBOARD

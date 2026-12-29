@@ -88,6 +88,42 @@ ohos_source_set("libmmi-common") {
   subsystem_name = "multimodalinput"
 }
 
+ohos_source_set("libmmi-plugin-proxy") {
+  sources = [
+    "module_loader/src/plugin_proxy.cpp",
+    "module_loader/src/plugin_recovery_manager.cpp",
+  ]
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  configs = [
+    "${mmi_path}:coverage_flags",
+    ":libmmi_client_config",
+    "${mmi_path}/service/connect_manager:mmi_connect_manager_config",
+    "${mmi_path}/service/filter:mmi_event_filter_config",
+  ]
+  deps = [
+    "${mmi_path}/common/anco/comm:mmi_anco_channel_stub",
+    "${mmi_path}/service/connect_manager:mmi_connect_manager_proxy",
+    "${mmi_path}/service/filter:mmi_event_filter_service",
+    "${mmi_path}/util:libmmi-util",
+  ]
+  external_deps = [
+    "c_utils:utils",
+    "eventhandler:libeventhandler",
+    "hilog:libhilog",
+    "image_framework:image_native",
+    "init:libbegetutil",
+    "ipc:ipc_single",
+    "samgr:samgr_proxy",
+  ]
+  part_name = "input"
+  subsystem_name = "multimodalinput"
+}
+
 if (is_arkui_x) {
   ohos_source_set("libmmi-client-crossplatform") {
     sources = libmmi_common_sources
@@ -163,6 +199,7 @@ ohos_shared_library("libmmi-client") {
 
   deps = [
     ":libmmi-common",
+    ":libmmi-plugin-proxy",
     "${mmi_path}/service/connect_manager:mmi_connect_manager_proxy",
     "${mmi_path}/service/filter:mmi_event_filter_service",
     "${mmi_path}/util:libmmi-util",
@@ -231,6 +268,46 @@ ohos_unittest("ut-mmi-proxy-out") {
     "googletest:gtest_main",
     "hilog:libhilog",
     "ipc:ipc_single",
+  ]
+}
+
+ohos_unittest("PluginProxyTest") {
+  module_out_path = module_output_path
+  include_dirs = [ "$root_out_dir/diff_libinput_mmi/export_include" ]
+
+  sources = [ "module_loader/test/plugin_proxy_test.cpp" ]
+
+  configs = [
+    "${mmi_path}:coverage_flags",
+    ":libmmi_test_util",
+    "${mmi_path}/service/connect_manager:mmi_connect_manager_config",
+    "${mmi_path}/service/filter:mmi_event_filter_config",
+  ]
+
+  cflags = [
+    "-Dprivate=public",
+    "-Dprotected=public",
+  ]
+
+  deps = [
+    "${mmi_path}/common/anco/comm:mmi_anco_channel_stub",
+    "${mmi_path}/frameworks/proxy:libmmi-client",
+    "${mmi_path}/frameworks/proxy:libmmi-common",
+    ":libmmi-plugin-proxy",
+    "${mmi_path}/service/connect_manager:mmi_connect_manager_proxy",
+    "${mmi_path}/service/filter:mmi_event_filter_service",
+    "${mmi_path}/util:libmmi-util",
+  ]
+  external_deps = [
+    "c_utils:utils",
+    "eventhandler:libeventhandler",
+    "googletest:gmock_main",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+    "image_framework:image_native",
+    "init:libbegetutil",
+    "ipc:ipc_single",
+    "samgr:samgr_proxy",
   ]
 }
 
@@ -467,6 +544,7 @@ ohos_unittest("InputMonitorManagerTest") {
     "${mmi_path}/common/anco/comm:mmi_anco_channel_stub",
     "${mmi_path}/frameworks/proxy:libmmi-client",
     "${mmi_path}/frameworks/proxy:libmmi-common",
+    ":libmmi-plugin-proxy",
     "${mmi_path}/service:libmmi-server",
     "${mmi_path}/service/connect_manager:mmi_connect_manager_proxy",
     "${mmi_path}/service/filter:mmi_event_filter_service",
@@ -543,6 +621,7 @@ ohos_unittest("InputManagerImplTest") {
     "${mmi_path}/common/anco/comm:mmi_anco_channel_stub",
     "${mmi_path}/frameworks/proxy:libmmi-client",
     "${mmi_path}/frameworks/proxy:libmmi-common",
+    ":libmmi-plugin-proxy",
     "${mmi_path}/service:libmmi-server",
     "${mmi_path}/service/connect_manager:mmi_connect_manager_proxy",
     "${mmi_path}/service/filter:mmi_event_filter_service",
@@ -576,6 +655,7 @@ ohos_unittest("InputManagerTest") {
   include_dirs = [
     "${mmi_path}/frameworks/proxy/events/test",
     "${mmi_path}/frameworks/proxy/event_handler/include",
+    "${mmi_path}/frameworks/proxy/module_loader/include",
     "$root_out_dir/diff_libinput_mmi/export_include",
     "${mmi_path}/service/filter/include",
   ]
@@ -594,6 +674,8 @@ ohos_unittest("InputManagerTest") {
   configs = [
     "${mmi_path}:coverage_flags",
     ":libmmi_test_util",
+    "${mmi_path}/service/connect_manager:mmi_connect_manager_config",
+    "${mmi_path}/service/filter:mmi_event_filter_config",
   ]
 
   cflags = [
@@ -610,8 +692,12 @@ ohos_unittest("InputManagerTest") {
   }
 
   deps = [
+    "${mmi_path}/common/anco/comm:mmi_anco_channel_stub",
     "${mmi_path}/frameworks/proxy:libmmi-client",
     "${mmi_path}/frameworks/proxy:libmmi-common",
+    ":libmmi-plugin-proxy",
+    "${mmi_path}/service/connect_manager:mmi_connect_manager_proxy",
+    "${mmi_path}/service/filter:mmi_event_filter_service",
     "${mmi_path}/util:libmmi-util",
   ]
   external_deps = [
@@ -629,6 +715,7 @@ ohos_unittest("InputManagerTest") {
     "image_framework:image_native",
     "init:libbegetutil",
     "ipc:ipc_single",
+    "samgr:samgr_proxy",
     "window_manager:libwm",
     "window_manager:libwsutils",
   ]
@@ -686,6 +773,7 @@ ohos_unittest("PointerEventRecordTest") {
     "${mmi_path}/common/anco/comm:mmi_anco_channel_stub",
     "${mmi_path}/frameworks/proxy:libmmi-client",
     "${mmi_path}/frameworks/proxy:libmmi-common",
+    ":libmmi-plugin-proxy",
     "${mmi_path}/service:libmmi-server",
     "${mmi_path}/service/connect_manager:mmi_connect_manager_proxy",
     "${mmi_path}/service/filter:mmi_event_filter_service",
@@ -953,6 +1041,7 @@ ohos_unittest("KeyEventHookHandlerTest") {
   deps = [
     "${mmi_path}/common/anco/comm:mmi_anco_channel_stub",
     "${mmi_path}/frameworks/proxy:libmmi-common",
+    ":libmmi-plugin-proxy",
     "${mmi_path}/service:libmmi-server",
     "${mmi_path}/service/connect_manager:mmi_connect_manager_proxy",
     "${mmi_path}/service/filter:mmi_event_filter_service",

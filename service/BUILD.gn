@@ -2596,6 +2596,7 @@ ohos_unittest("AccountManagerTest") {
 
   external_deps = [
     "ability_runtime:wantagent_innerkits",
+    "libinput:libinput-third-mmi",
     "cJSON:cjson",
     "c_utils:utils",
     "common_event_service:cesfwk_innerkits",
@@ -2928,6 +2929,7 @@ ohos_unittest("ModuleLoaderTest") {
 
   include_dirs = [
     "${mmi_path}/common/event_integrity/include",
+    "${mmi_path}/interfaces/native/innerkits/event/include",
     "${mmi_path}/service/module_loader/include",
     "${mmi_path}/test/facility/libinput_interface/include",
     "${mmi_path}/util/common/include",
@@ -2968,6 +2970,7 @@ ohos_unittest("ModuleLoaderTest") {
     "module_loader/test/watchdog_task_test.cpp",
     "module_loader/test/app_debug_listener_test.cpp",
     "module_loader/test/input_screen_capture_agent_test.cpp",
+    "module_loader/test/plugin_lifecycle_interface_test.cpp",
   ]
 
   deps = [
@@ -3007,6 +3010,56 @@ ohos_unittest("ModuleLoaderTest") {
   if (security_component_enable) {
     external_deps += [ "security_component_manager:libsecurity_component_sdk" ]
   }
+}
+
+ohos_unittest("PluginFrameworkTest") {
+  module_out_path = module_output_path
+
+  include_dirs = [
+    "${mmi_path}/common/event_integrity/include",
+    "${mmi_path}/interfaces/native/innerkits/event/include",
+    "${mmi_path}/service/common/include",
+    "${mmi_path}/service/common/setting_datashare/include",
+    "${mmi_path}/service/module_loader/include",
+    "${mmi_path}/util/common/include",
+    "${mmi_service_path}/product_property_config/include",
+    "${mmi_service_path}/custom_config_parser/include",
+  ]
+
+  sources = [ "module_loader/test/plugin_framework_test.cpp" ]
+
+  configs = [
+    "${mmi_path}:coverage_flags",
+    ":libmmi_server_config",
+  ]
+
+  cflags = [
+    "-Dprivate=public",
+    "-Dprotected=public",
+  ]
+
+  deps = [
+    "${mmi_path}/frameworks/proxy:libmmi-client",
+    "${mmi_path}/frameworks/proxy:libmmi-common",
+    "${mmi_path}/service:libmmi-server",
+    "${mmi_path}/service:libmmi-server-common",
+    "${mmi_path}/util:libmmi-util",
+  ]
+
+  external_deps = [
+    "ability_runtime:wantagent_innerkits",
+    "cJSON:cjson",
+    "libinput:libinput-third-mmi",
+    "c_utils:utils",
+    "data_share:datashare_consumer",
+    "googletest:gtest_main",
+    "googletest:gmock_main",
+    "hilog:libhilog",
+    "ipc:ipc_core",
+  ]
+
+  part_name = "input"
+  subsystem_name = "multimodalinput"
 }
 
 ohos_unittest("KeyEventNormalizeTest") {
@@ -3454,6 +3507,7 @@ ohos_unittest("InterceptorTest") {
     "hilog:libhilog",
     "init:libbegetutil",
     "ipc:ipc_core",
+    "libinput:libinput-third-mmi",
   ]
 }
 

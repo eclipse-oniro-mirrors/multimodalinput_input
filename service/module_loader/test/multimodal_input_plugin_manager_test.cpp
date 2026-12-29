@@ -1877,7 +1877,8 @@ HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_Load
 
 /**
  * @tc.name: MultimodalInputPluginManagerTest_LoadDynamicPlugin_002
- * @tc.desc: Test LoadDynamicPlugin with not found config
+ * @tc.desc: Test LoadDynamicPlugin with not found config: an unauthorized caller
+ *           gets ERROR_NO_PERMISSION (caller gate precedes id validation)
  * @tc.require: test LoadDynamicPlugin
  */
 HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_LoadDynamicPlugin_002, TestSize.Level1)
@@ -1885,7 +1886,7 @@ HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_Load
     CALL_TEST_DEBUG;
     InputPluginManager* manager = InputPluginManager::GetInstance("/tmp");
     int32_t result = manager->LoadDynamicPlugin(100, "non-existent-uuid");
-    EXPECT_EQ(result, PARAM_INPUT_INVALID);
+    EXPECT_EQ(result, ERROR_NO_PERMISSION);
 }
 
 /**
@@ -1948,7 +1949,7 @@ HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_Load
     manager->pluginConfigs_[config.uuid_] = config;
 
     int32_t result = manager->LoadDynamicPlugin(100, config.uuid_);
-    EXPECT_EQ(result, PARAM_INPUT_INVALID);
+    EXPECT_EQ(result, ERR_PLUGIN_LOAD_FAILED);
 }
 
 /**
@@ -1966,7 +1967,8 @@ HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_Unlo
 
 /**
  * @tc.name: MultimodalInputPluginManagerTest_UnloadDynamicPlugin_002
- * @tc.desc: Test UnloadDynamicPlugin with not found config
+ * @tc.desc: Test UnloadDynamicPlugin with not found config: an unauthorized
+ *           caller gets ERROR_NO_PERMISSION (caller gate precedes id validation)
  * @tc.require: test UnloadDynamicPlugin
  */
 HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_UnloadDynamicPlugin_002, TestSize.Level1)
@@ -1974,7 +1976,7 @@ HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_Unlo
     CALL_TEST_DEBUG;
     InputPluginManager* manager = InputPluginManager::GetInstance("/tmp");
     int32_t result = manager->UnloadDynamicPlugin(100, "non-existent-uuid");
-    EXPECT_EQ(result, PARAM_INPUT_INVALID);
+    EXPECT_EQ(result, ERROR_NO_PERMISSION);
 }
 
 /**
@@ -2547,6 +2549,25 @@ HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_Inpu
 }
 
 /**
+ * @tc.name: MultimodalInputPluginManagerTest_InputPlugin_AddTimer_002
+ * @tc.desc: Test AddTimer and RemoveTimer timer id tracking
+ * @tc.require: test AddTimer
+ */
+HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_InputPlugin_AddTimer_002,
+    TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    std::shared_ptr<InputPlugin> inputPluginContext = std::make_shared<InputPlugin>(nullptr);
+    std::function<void()> func = []() {};
+    int32_t timerId = inputPluginContext->AddTimer(func, 1000, 1);
+    EXPECT_GE(timerId, 0);
+    EXPECT_EQ(inputPluginContext->timerIds_.size(), 1u);
+    int32_t result = inputPluginContext->RemoveTimer(timerId);
+    EXPECT_GE(result, 0);
+    EXPECT_TRUE(inputPluginContext->timerIds_.empty());
+}
+
+/**
  * @tc.name: MultimodalInputPluginManagerTest_AddPluginToStages_001
  * @tc.desc: Test AddPluginToStages with nullptr cPin
  * @tc.require: test AddPluginToStages
@@ -2832,7 +2853,7 @@ HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_Load
 {
     CALL_TEST_DEBUG;
     InputPluginManager* manager = InputPluginManager::GetInstance("/tmp");
-    EXPECT_NO_FATAL_FAILURE(manager->LoadPluginAsync(nullptr, "test-uuid", "/tmp/test.so"));
+    EXPECT_NO_FATAL_FAILURE(manager->LoadPluginAsync(nullptr, "test-uuid", "/tmp/test.so", nullptr));
 }
 
 /**
@@ -2845,7 +2866,7 @@ HWTEST_F(MultimodalInputPluginManagerTest, MultimodalInputPluginManagerTest_Load
     CALL_TEST_DEBUG;
     InputPluginManager* manager = InputPluginManager::GetInstance("/tmp");
     auto delegate = std::make_shared<MockIDelegateInterface>();
-    EXPECT_NO_FATAL_FAILURE(manager->LoadPluginAsync(delegate, "test-uuid", "/tmp/nonexistent.so"));
+    EXPECT_NO_FATAL_FAILURE(manager->LoadPluginAsync(delegate, "test-uuid", "/tmp/nonexistent.so", nullptr));
 }
 
 /**
@@ -3233,7 +3254,8 @@ HWTEST_F(MultimodalInputPluginManagerTest,
 
 /**
  * @tc.name: MultimodalInputPluginManagerTest_PluginConfig_IsValid_FileNotExist
- * @tc.desc: Test PluginConfig IsValid when plugin file does not exist on filesystem
+ * @tc.desc: Test PluginConfig IsValid when plugin file does not exist on filesystem:
+ *           deployment is runtime state, so a structurally valid config stays valid
  * @tc.require: test PluginConfig IsValid
  */
 HWTEST_F(MultimodalInputPluginManagerTest,
@@ -3244,7 +3266,7 @@ HWTEST_F(MultimodalInputPluginManagerTest,
     config.uuid_ = "test-uuid-nonexistent";
     config.name_ = "nonexistent_file.so";
     config.mode_ = "dynamic";
-    EXPECT_FALSE(config.IsValid());
+    EXPECT_TRUE(config.IsValid());
 }
 
 /**

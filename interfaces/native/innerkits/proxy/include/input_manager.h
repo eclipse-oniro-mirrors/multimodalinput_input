@@ -16,6 +16,9 @@
 #ifndef INPUT_MANAGER_H
 #define INPUT_MANAGER_H
 
+#include <memory>
+#include <string>
+
 #include "event_handler.h"
 
 #include "error_multimodal.h"
@@ -39,6 +42,7 @@
 
 namespace OHOS {
 namespace MMI {
+struct IPlugin; // defined in plugin_lifecycle.h (kept out to avoid ability_base contagion)
 class InputManager {
 public:
     /**
@@ -1044,6 +1048,18 @@ public:
 
     void AddServiceWatcher(std::shared_ptr<IInputServiceWatcher> watcher);
     void RemoveServiceWatcher(std::shared_ptr<IInputServiceWatcher> watcher);
+
+    /**
+     * @brief Get a plugin proxy for lifecycle control and message communication.
+     * @param id Plugin id declared in the multimodal input plugin config.
+     * @param pluginProxy Output proxy; stays null when id is invalid or
+     *        the caller uid is not authorized for the plugin.
+     * @return 0 if success; PARAM_INPUT_INVALID for unknown id;
+     *         ERROR_NO_PERMISSION if uid check fails;
+     *         ERR_SERVICE_EXCEPTION when the service connection is unavailable.
+     * @since 26.1.0
+     */
+    int32_t GetPlugin(const std::string& id, std::unique_ptr<IPlugin>& pluginProxy);
 
     /**
      * @brief Set the switch of touchpad rotate.

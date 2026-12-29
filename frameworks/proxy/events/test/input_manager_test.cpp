@@ -25,7 +25,10 @@
 #include "event_util_test.h"
 #include "input_manager.h"
 #include "input_manager_util.h"
+#include "message_parcel.h"
 #include "multimodal_event_handler.h"
+#include "plugin_lifecycle.h"
+#include "plugin_proxy.h"
 #include "system_info.h"
 #include "error_multimodal.h"
 #include "mouse_controller_impl.h"
@@ -6770,6 +6773,62 @@ HWTEST_F(InputManagerTest, InputManagerTest_RegisterWindowStateErrorCallback_002
 {
     CALL_TEST_DEBUG;
     EXPECT_EQ(InputManager::GetInstance()->RegisterWindowStateErrorCallback(nullptr), RET_ERR);
+}
+
+/**
+ * @tc.name: InputManagerTest_GetPlugin_001
+ * @tc.desc: An empty plugin id is rejected before any IPC.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerTest, InputManagerTest_GetPlugin_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    std::unique_ptr<IPlugin> plugin;
+    EXPECT_EQ(InputManager::GetInstance()->GetPlugin("", plugin), PARAM_INPUT_INVALID);
+    EXPECT_EQ(plugin, nullptr);
+}
+
+/**
+ * @tc.name: InputManagerTest_GetPlugin_002
+ * @tc.desc: With no mmi service connection the connect-manager sentinel is
+ *           mapped to ERR_SERVICE_EXCEPTION on the public API surface.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerTest, InputManagerTest_GetPlugin_002, TestSize.Level2)
+{
+    CALL_TEST_DEBUG;
+    std::unique_ptr<IPlugin> plugin;
+    EXPECT_EQ(InputManager::GetInstance()->GetPlugin("11111111-2222-3333-4444-555555555555", plugin),
+        ERR_SERVICE_EXCEPTION);
+    EXPECT_EQ(plugin, nullptr);
+}
+
+/**
+ * @tc.name: InputManagerTest_IPluginMethods_001
+ * @tc.desc: The five IPlugin methods obtained through the plugin surface are
+ *           invocable: id and enable policy are local getters; Enable,
+ *           SendMessage and Disable go through the shared binder channel and
+ *           report the uid-gate rejection from the service side.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InputManagerTest, InputManagerTest_IPluginMethods_001, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    // The business obtains this handle from InputManager::GetPlugin; the
+    // client implementation is constructed directly here because the unit-test
+    // process has no service connection to complete GetPlugin.
+    std::unique_ptr<IPlugin> plugin = std::make_unique<PluginProxy>(
+        "11111111-2222-3333-4444-555555555555", IPlugin::EnablePolicy::MANUAL);
+    ASSERT_NE(plugin, nullptr);
+    EXPECT_EQ(plugin->GetId(), "11111111-2222-3333-4444-555555555555");
+    EXPECT_EQ(plugin->GetEnablePolicy(), IPlugin::EnablePolicy::MANUAL);
+    EXPECT_EQ(plugin->Enable(), ERROR_NO_PERMISSION);
+    MessageParcel data;
+    EXPECT_EQ(plugin->SendMessage(data), ERROR_NO_PERMISSION);
+    EXPECT_EQ(plugin->Disable(), ERROR_NO_PERMISSION);
 }
 } // namespace MMI
 } // namespace OHOS

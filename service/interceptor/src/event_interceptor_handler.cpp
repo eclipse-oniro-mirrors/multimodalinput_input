@@ -23,6 +23,7 @@
 #include "input_device_manager.h"
 #include "input_event_data_transformation.h"
 #include "input_event_handler.h"
+#include "multimodal_input_plugin_manager.h"
 #include "net_packet.h"
 #include "proto.h"
 #include "util_ex.h"
@@ -66,6 +67,24 @@ void EventInterceptorHandler::HandleKeyEvent(const std::shared_ptr<KeyEvent> key
 void EventInterceptorHandler::HandlePointerEvent(const std::shared_ptr<PointerEvent> pointerEvent)
 {
     CHKPV(pointerEvent);
+    // INPUT_BEFORE_INTERCEPT mount point: consumed (RET_DO) ends the event here.
+    auto pluginMgr = InputPluginManager::GetInstance();
+    if (pluginMgr != nullptr && pluginMgr->HasStagePlugins(InputPluginStage::INPUT_BEFORE_INTERCEPT)) {
+        std::shared_ptr<IPluginData> data = std::make_shared<IPluginData>();
+        data->stage = InputPluginStage::INPUT_BEFORE_INTERCEPT;
+        // Re-dispatch hook: cached, not constructed per event.
+        if (!reDispatchCallback_) {
+            reDispatchCallback_ = [this](PluginEventType pluginEvent, int64_t frameTime) {
+                this->OnPluginReDispatchEvent(pluginEvent, frameTime);
+            };
+        }
+        pluginMgr->PluginAssignmentCallBack(reDispatchCallback_, InputPluginStage::INPUT_BEFORE_INTERCEPT);
+        auto snapshot = std::make_shared<PointerEvent>(*pointerEvent);
+        if (pluginMgr->HandleEvent(snapshot, data) == RET_DO) {
+            MMI_HILOGD("Plugin consumed the pointer event before intercept");
+            return;
+        }
+    }
     if (OnHandleEvent(pointerEvent)) {
         BytraceAdapter::StartBytrace(pointerEvent, BytraceAdapter::TRACE_STOP);
         MMI_HILOGD("Interception is succeeded");
@@ -80,6 +99,24 @@ void EventInterceptorHandler::HandlePointerEvent(const std::shared_ptr<PointerEv
 void EventInterceptorHandler::HandleTouchEvent(const std::shared_ptr<PointerEvent> pointerEvent)
 {
     CHKPV(pointerEvent);
+    // INPUT_BEFORE_INTERCEPT mount point: plugins consume events before the interceptor chain.
+    auto pluginMgr = InputPluginManager::GetInstance();
+    if (pluginMgr != nullptr && pluginMgr->HasStagePlugins(InputPluginStage::INPUT_BEFORE_INTERCEPT)) {
+        std::shared_ptr<IPluginData> data = std::make_shared<IPluginData>();
+        data->stage = InputPluginStage::INPUT_BEFORE_INTERCEPT;
+        // Re-dispatch hook: cached, not constructed per event.
+        if (!reDispatchCallback_) {
+            reDispatchCallback_ = [this](PluginEventType pluginEvent, int64_t frameTime) {
+                this->OnPluginReDispatchEvent(pluginEvent, frameTime);
+            };
+        }
+        pluginMgr->PluginAssignmentCallBack(reDispatchCallback_, InputPluginStage::INPUT_BEFORE_INTERCEPT);
+        auto snapshot = std::make_shared<PointerEvent>(*pointerEvent);
+        if (pluginMgr->HandleEvent(snapshot, data) == RET_DO) {
+            MMI_HILOGD("Plugin consumed the touch event before intercept");
+            return;
+        }
+    }
     if (OnHandleEvent(pointerEvent)) {
         BytraceAdapter::StartBytrace(pointerEvent, BytraceAdapter::TRACE_STOP);
         MMI_HILOGD("Interception is succeeded");
@@ -138,6 +175,34 @@ bool EventInterceptorHandler::OnHandleEvent(std::shared_ptr<PointerEvent> pointe
         return false;
     }
     return interceptors_.HandleEvent(pointerEvent);
+}
+
+void EventInterceptorHandler::OnPluginReDispatchEvent(PluginEventType pluginEvent, int64_t frameTime)
+{
+    (void)frameTime;
+    auto event = std::get_if<std::shared_ptr<PointerEvent>>(&pluginEvent);
+    if (!event || *event == nullptr) {
+        MMI_HILOGW("Re-dispatched event type not supported at this stage");
+        return;
+    }
+    // Mirror the inline continuation: interception, then nextHandler_ by source type.
+    if (OnHandleEvent(*event)) {
+        BytraceAdapter::StartBytrace(*event, BytraceAdapter::TRACE_STOP);
+        MMI_HILOGD("Interception is succeeded");
+        return;
+    }
+    if (nextHandler_ == nullptr) {
+        return;
+    }
+    if ((*event)->GetSourceType() == PointerEvent::SOURCE_TYPE_TOUCHSCREEN) {
+#ifdef OHOS_BUILD_ENABLE_TOUCH
+        nextHandler_->HandleTouchEvent(*event);
+#endif // OHOS_BUILD_ENABLE_TOUCH
+    } else {
+#ifdef OHOS_BUILD_ENABLE_POINTER
+        nextHandler_->HandlePointerEvent(*event);
+#endif // OHOS_BUILD_ENABLE_POINTER
+    }
 }
 #endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
 

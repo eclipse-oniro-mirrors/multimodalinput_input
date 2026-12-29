@@ -200,6 +200,10 @@ public:
     int32_t SetInputDeviceEnabled(int32_t deviceId, bool enable, int32_t index);
     int32_t DisableInputEventDispatch(bool disabled);
     int32_t EnableInputExtension(const std::string &uuid, bool enabled);
+    int32_t GetPluginPolicies(const std::string &uuid, int32_t &enablePolicy);
+    int32_t EnablePluginById(const std::string &uuid);
+    int32_t DisablePluginById(const std::string &uuid);
+    int32_t SendPluginMessage(const std::string &uuid, const PluginMsgParcel &msgData);
     int32_t ShiftAppPointerEvent(const ShiftWindowParam &param, bool autoGenDown);
     int32_t SetMultiWindowScreenId(uint64_t screenId, uint64_t displayNodeScreenId);
     int32_t SetKnuckleSwitch(bool knuckleSwitch);

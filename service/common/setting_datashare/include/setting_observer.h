@@ -16,6 +16,11 @@
 #ifndef SETTING_OBSERVER_H
 #define SETTING_OBSERVER_H
 
+#include <atomic>
+#include <functional>
+#include <memory>
+#include <string>
+
 #include "data_ability_observer_stub.h"
 
 namespace OHOS {
@@ -31,9 +36,18 @@ public:
 
     using UpdateFunc = std::function<void(const std::string&)>;
     void SetUpdateFunc(UpdateFunc& func);
+    // Clear the callback slot atomically (non-blocking); an in-flight
+    // OnChange keeps running on its private copy.
+    void Detach();
+    // Bounded wait for in-flight OnChange invocations (including their
+    // copies' destruction) to finish — before the owning .so is unmapped.
+    bool Drain();
 private:
     std::string key_ {};
-    UpdateFunc update_ = nullptr;
+    // Atomic slot with copy-execute semantics: the last holder to release
+    // destroys the function, so Detach never destroys under a running call.
+    std::shared_ptr<UpdateFunc> update_;
+    std::atomic<int32_t> active_ { 0 };
 };
 } // namespace MMI
 } // namespace OHOS

@@ -15,8 +15,16 @@
 
 #include "setting_observer.h"
 
+#include <chrono>
+#include <thread>
+
+#include "mmi_log.h"
+
 #undef MMI_LOG_DOMAIN
 #define MMI_LOG_DOMAIN MMI_LOG_HANDLER
+
+#undef MMI_LOG_TAG
+#define MMI_LOG_TAG "SettingObserver"
 
 namespace OHOS {
 namespace MMI {
@@ -25,8 +33,19 @@ SettingObserver::~SettingObserver() = default;
 
 void SettingObserver::OnChange()
 {
-    if (update_) {
-        update_(key_);
+    // Copy-execute: the private copy and its destruction stay inside the
+    // active_ window, so Drain returning implies all copies are gone too.
+    // RAII: active_ is always decremented, even on non-local exits.
+    struct ActiveGuard {
+        std::atomic<int32_t> &ref;
+        explicit ActiveGuard(std::atomic<int32_t> &r) : ref(r) { ref.fetch_add(1); }
+        ~ActiveGuard() { ref.fetch_sub(1); }
+        ActiveGuard(const ActiveGuard&) = delete;
+        ActiveGuard& operator=(const ActiveGuard&) = delete;
+    } guard(active_);
+    auto local = std::atomic_load(&update_);
+    if ((local != nullptr) && (*local)) {
+        (*local)(key_);
     }
 }
 
@@ -42,7 +61,28 @@ const std::string& SettingObserver::GetKey()
 
 void SettingObserver::SetUpdateFunc(UpdateFunc& func)
 {
-    update_ = func;
+    std::atomic_store(&update_, std::make_shared<UpdateFunc>(func));
+}
+
+void SettingObserver::Detach()
+{
+    std::shared_ptr<UpdateFunc> nullFunc;
+    std::atomic_store(&update_, nullFunc);
+}
+
+bool SettingObserver::Drain()
+{
+    // A stuck callback must not hang the unload path: bounded wait, then give up.
+    constexpr int32_t MAX_DRAIN_RETRY { 100 };
+    constexpr int32_t DRAIN_INTERVAL_MS { 10 };
+    for (int32_t i = 0; i < MAX_DRAIN_RETRY; ++i) {
+        if (active_.load() == 0) {
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(DRAIN_INTERVAL_MS));
+    }
+    MMI_HILOGW("SettingObserver drain timeout, active:%{public}d", active_.load());
+    return false;
 }
 }
 } // namespace OHOS

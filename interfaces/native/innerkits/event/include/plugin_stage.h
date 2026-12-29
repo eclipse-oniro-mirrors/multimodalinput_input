@@ -18,15 +18,18 @@
 
 #include <cstdint>
 
+#include "error_multimodal.h"
 #include "key_event.h"
+#include "message_parcel.h"
 #include "pointer_event.h"
 #include "axis_event.h"
 #include "input_device.h"
-#include "libinput.h"
 #include "net_packet.h"
 #include "iremote_broker.h"
 #include "i_input_device_consumer.h"
 #include "device_observer.h"
+
+struct libinput_event;
 
 namespace OHOS {
 namespace EventFwk {
@@ -141,6 +144,11 @@ struct IInputPlugin {
     virtual void HandleMonitorStatus(bool monitorStatus, const std::string &monitorType) const = 0;
     virtual bool HandleShortcutKey(const IShortcutKey &shortcutKey) { return false; }
     virtual bool HandleSequenceKeys(const std::vector<ISequenceKey> &sequenceKeys) { return false; }
+    // Business message receive entry: custom-protocol parcel, opaque to the framework; default accepts and ignores.
+    virtual int32_t OnMessage(MessageParcel &data) const
+    {
+        return RET_OK;
+    }
 };
 
 struct PluginDisplayInfo {
@@ -212,6 +220,21 @@ struct IPluginContext {
     virtual int32_t EnableInputDeviceForPlugin(int32_t deviceId) = 0;
     virtual int32_t DisableInputDeviceForPlugin(int32_t deviceId) = 0;
     virtual double ConvertVPToPX(double vp) const = 0;
+
+    /**
+     * @brief Query the WMS-assigned window type by window id and display
+     * (pure lookup; covers main windows and UIExtension sub-windows).
+     * @param windowId Window id.
+     * @param displayId Target display — REQUIRED, pass the event's
+     *        PointerEvent::GetTargetDisplayId().
+     * @param windowType Output: the WMS-assigned window type.
+     * @return 0 on success; PARAM_INPUT_INVALID when the window id is unknown.
+     * @since 26.1.0
+     */
+    virtual int32_t GetWindowTypeById(int32_t windowId, int32_t displayId, int32_t &windowType)
+    {
+        return PARAM_INPUT_INVALID;
+    }
 };
 
 inline bool checkPluginEventNull(PluginEventType &event)

@@ -240,6 +240,10 @@ public:
     ErrCode SetInputDeviceEnabled(int32_t deviceId, bool enable, int32_t index) override;
     ErrCode DisableInputEventDispatch(bool disabled) override;
     ErrCode EnableInputExtension(const std::string &uuid, bool enabled) override;
+    ErrCode GetPluginPolicies(const std::string &uuid, int32_t &enablePolicy) override;
+    ErrCode EnablePluginById(const std::string &uuid) override;
+    ErrCode DisablePluginById(const std::string &uuid) override;
+    ErrCode SendPluginMessage(const std::string &uuid, const PluginMsgParcel &msgData) override;
     ErrCode ShiftAppPointerEvent(const ShiftWindowParam &param, bool autoGenDown) override;
     ErrCode SetMultiWindowScreenId(uint64_t screenId, uint64_t displayNodeScreenId) override;
     int32_t SetMultiWindowScreenIdInner(uint64_t screenId, uint64_t displayNodeScreenId);

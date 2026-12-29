@@ -1735,5 +1735,44 @@ HWTEST_F(EventInterceptorHandlerTest, EventInterceptorHandler_RemoveInterceptor_
     interceptorHandler.RemoveInterceptor(interceptorSecond);
     EXPECT_FALSE(interceptorHandler.interceptors_.empty());
 }
+
+#if defined(OHOS_BUILD_ENABLE_POINTER) || defined(OHOS_BUILD_ENABLE_TOUCH)
+/**
+ * @tc.name: EventInterceptorHandler_OnPluginReDispatchEvent_001
+ * @tc.desc: A re-dispatched payload that is not a PointerEvent is rejected
+ *           at the type gate; the handler stays usable afterwards.
+ * @tc.require:
+ */
+HWTEST_F(EventInterceptorHandlerTest, EventInterceptorHandler_OnPluginReDispatchEvent_001,
+    TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    EventInterceptorHandler handler;
+    PluginEventType rejected = static_cast<libinput_event *>(nullptr);
+    handler.OnPluginReDispatchEvent(rejected, 0);
+    std::shared_ptr<PointerEvent> pointerEvent = PointerEvent::Create();
+    ASSERT_NE(pointerEvent, nullptr);
+    EXPECT_FALSE(handler.OnHandleEvent(pointerEvent));
+}
+
+/**
+ * @tc.name: EventInterceptorHandler_OnPluginReDispatchEvent_002
+ * @tc.desc: A re-dispatched PointerEvent with no interceptor and no next
+ *           handler is dropped cleanly; the event object is untouched.
+ * @tc.require:
+ */
+HWTEST_F(EventInterceptorHandlerTest, EventInterceptorHandler_OnPluginReDispatchEvent_002,
+    TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    EventInterceptorHandler handler;
+    std::shared_ptr<PointerEvent> pointerEvent = PointerEvent::Create();
+    ASSERT_NE(pointerEvent, nullptr);
+    int32_t idBefore = pointerEvent->GetId();
+    handler.OnPluginReDispatchEvent(pointerEvent, 0);
+    EXPECT_EQ(pointerEvent->GetId(), idBefore);
+    EXPECT_FALSE(handler.OnHandleEvent(pointerEvent));
+}
+#endif // OHOS_BUILD_ENABLE_POINTER || OHOS_BUILD_ENABLE_TOUCH
 } // namespace MMI
-} // namespace OH
+} // namespace OHOS

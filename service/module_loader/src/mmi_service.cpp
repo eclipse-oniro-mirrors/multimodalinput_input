@@ -18,6 +18,9 @@
 #include <sched.h>
 #include <sys/signalfd.h>
 #include <csignal>
+#include <chrono>
+#include <future>
+#include <memory>
 #ifdef OHOS_RSS_CLIENT
 #include <unordered_map>
 #endif // OHOS_RSS_CLIENT
@@ -5909,10 +5912,7 @@ ErrCode MMIService::EnableInputExtension(const std::string &uuid, bool enabled)
         MMI_HILOGE("Service is not running");
         return MMISERVICE_NOT_RUNNING;
     }
-    if (!PER_HELPER->VerifySystemApp()) {
-        MMI_HILOGE("Verify system APP failed");
-        return ERROR_NOT_SYSAPI;
-    }
+    // The uid whitelist is the single gate; no system-app layer check.
     auto uid = GetCallingUid();
     int32_t ret = delegateTasks_.PostSyncTask(
         [this, uid, uuid, enabled] {
@@ -5920,6 +5920,97 @@ ErrCode MMIService::EnableInputExtension(const std::string &uuid, bool enabled)
         });
     if (ret != RET_OK) {
         MMI_HILOGE("EnableInputExtension failed, return:%{public}d", ret);
+        return ret;
+    }
+    return RET_OK;
+}
+
+ErrCode MMIService::GetPluginPolicies(const std::string &uuid, int32_t &enablePolicy)
+{
+    CALL_DEBUG_ENTER;
+    if (!IsRunning()) {
+        MMI_HILOGE("Service is not running");
+        return MMISERVICE_NOT_RUNNING;
+    }
+    enablePolicy = -1;
+    int32_t callingUid = GetCallingUid();
+    // Main thread (pluginConfigs_ written post-Publish); out value via task-owned buffer.
+    auto policyOut = std::make_shared<int32_t>(-1);
+    int32_t ret = delegateTasks_.PostSyncTask([this, callingUid, uuid, policyOut]() {
+        return sMsgHandler_.GetPluginPolicies(callingUid, uuid, *policyOut);
+    });
+    if (ret == RET_OK) {
+        enablePolicy = *policyOut;
+    }
+    if (ret != RET_OK) {
+        MMI_HILOGE("GetPluginPolicies failed, uuid:%{private}s, ret:%{public}d", uuid.c_str(), ret);
+        return ret;
+    }
+    return RET_OK;
+}
+
+ErrCode MMIService::EnablePluginById(const std::string &uuid)
+{
+    CALL_DEBUG_ENTER;
+    if (!IsRunning()) {
+        MMI_HILOGE("Service is not running");
+        return MMISERVICE_NOT_RUNNING;
+    }
+    int32_t callingUid = GetCallingUid();
+    // Two-stage enable: stage 1 zero-wait on the main thread, binder waits on the promise (5s).
+    constexpr auto WAIT_TIMEOUT = std::chrono::seconds(5);
+    auto result = std::make_shared<std::promise<int32_t>>();
+    auto future = result->get_future();
+    int32_t post = delegateTasks_.PostAsyncTask([this, callingUid, uuid, result]() {
+        sMsgHandler_.EnablePluginById(callingUid, uuid, result);
+        return RET_OK;
+    });
+    if (post != RET_OK) {
+        MMI_HILOGE("PostAsyncTask EnablePluginById failed, ret:%{public}d", post);
+        return post;
+    }
+    if (future.wait_for(WAIT_TIMEOUT) == std::future_status::timeout) {
+        // Result unknown: stage 2 may still land; retry is safe (idempotent).
+        MMI_HILOGE("EnablePluginById timeout, uuid:%{private}s", uuid.c_str());
+        return ERR_SERVICE_EXCEPTION;
+    }
+    return future.get();
+}
+
+ErrCode MMIService::DisablePluginById(const std::string &uuid)
+{
+    CALL_DEBUG_ENTER;
+    if (!IsRunning()) {
+        MMI_HILOGE("Service is not running");
+        return MMISERVICE_NOT_RUNNING;
+    }
+    int32_t callingUid = GetCallingUid();
+    // Single synchronous main-thread stage for the whole unload (plugin code is main-thread-owned).
+    int32_t ret = delegateTasks_.PostSyncTask([this, callingUid, uuid]() {
+        return sMsgHandler_.DisablePluginById(callingUid, uuid);
+    });
+    if (ret != RET_OK) {
+        MMI_HILOGE("DisablePluginById failed, ret:%{public}d", ret);
+        return ret;
+    }
+    return RET_OK;
+}
+
+ErrCode MMIService::SendPluginMessage(const std::string &uuid, const PluginMsgParcel &msgData)
+{
+    CALL_DEBUG_ENTER;
+    if (!IsRunning()) {
+        MMI_HILOGE("Service is not running");
+        return MMISERVICE_NOT_RUNNING;
+    }
+    int32_t callingUid = GetCallingUid();
+    // Main-thread delivery; the task owns its message copy (timeout may outlive this frame).
+    auto msgCopy = std::make_shared<PluginMsgParcel>(msgData);
+    int32_t ret = delegateTasks_.PostSyncTask([this, callingUid, uuid, msgCopy]() {
+        return sMsgHandler_.SendPluginMessage(callingUid, uuid, *msgCopy);
+    });
+    if (ret != RET_OK) {
+        MMI_HILOGE("SendPluginMessage failed, ret:%{public}d", ret);
         return ret;
     }
     return RET_OK;

@@ -7914,5 +7914,110 @@ HWTEST_F(ServerMsgHandlerTest, ServerMsgHandlerTest_UpdateMouseLocation_012, Tes
     pointerEvent->SetPointerId(0);
     ASSERT_NO_FATAL_FAILURE(handler.UpdateMouseLocation(pointerEvent));
 }
+
+/**
+ * @tc.name: ServerMsgHandlerTest_GetPluginPolicies_001
+ * @tc.desc: The plugin policy query entry rejects an empty uuid.
+ */
+HWTEST_F(ServerMsgHandlerTest, ServerMsgHandlerTest_GetPluginPolicies_001, TestSize.Level2)
+{
+    CALL_TEST_DEBUG;
+    ServerMsgHandler handler;
+    int32_t policy = -1;
+    EXPECT_EQ(handler.GetPluginPolicies(6696, "", policy), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: ServerMsgHandlerTest_GetPluginPolicies_002
+ * @tc.desc: The policy query entry forwards to the manager gate: an
+ *           unauthorized caller gets ERROR_NO_PERMISSION.
+ */
+HWTEST_F(ServerMsgHandlerTest, ServerMsgHandlerTest_GetPluginPolicies_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    ServerMsgHandler handler;
+    int32_t policy = -1;
+    EXPECT_EQ(handler.GetPluginPolicies(6696, "11111111-2222-3333-4444-555555555555", policy),
+        ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: ServerMsgHandlerTest_EnablePluginById_001
+ * @tc.desc: The enable entry rejects an empty uuid and settles the promise
+ *           with the same code.
+ */
+HWTEST_F(ServerMsgHandlerTest, ServerMsgHandlerTest_EnablePluginById_001, TestSize.Level2)
+{
+    CALL_TEST_DEBUG;
+    ServerMsgHandler handler;
+    auto result = std::make_shared<std::promise<int32_t>>();
+    EXPECT_EQ(handler.EnablePluginById(6696, "", result), PARAM_INPUT_INVALID);
+    EXPECT_EQ(result->get_future().get(), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: ServerMsgHandlerTest_EnablePluginById_002
+ * @tc.desc: The enable entry forwards to the manager gate: an unauthorized
+ *           caller gets ERROR_NO_PERMISSION (promise settled inline).
+ */
+HWTEST_F(ServerMsgHandlerTest, ServerMsgHandlerTest_EnablePluginById_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    ServerMsgHandler handler;
+    auto result = std::make_shared<std::promise<int32_t>>();
+    EXPECT_EQ(handler.EnablePluginById(6696, "11111111-2222-3333-4444-555555555555", result),
+        ERROR_NO_PERMISSION);
+    EXPECT_EQ(result->get_future().get(), ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: ServerMsgHandlerTest_DisablePluginById_001
+ * @tc.desc: The disable entry rejects an empty uuid.
+ */
+HWTEST_F(ServerMsgHandlerTest, ServerMsgHandlerTest_DisablePluginById_001, TestSize.Level2)
+{
+    CALL_TEST_DEBUG;
+    ServerMsgHandler handler;
+    EXPECT_EQ(handler.DisablePluginById(6696, ""), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: ServerMsgHandlerTest_DisablePluginById_002
+ * @tc.desc: The disable entry forwards to the manager gate: an unauthorized
+ *           caller gets ERROR_NO_PERMISSION.
+ */
+HWTEST_F(ServerMsgHandlerTest, ServerMsgHandlerTest_DisablePluginById_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    ServerMsgHandler handler;
+    EXPECT_EQ(handler.DisablePluginById(6696, "11111111-2222-3333-4444-555555555555"),
+        ERROR_NO_PERMISSION);
+}
+
+/**
+ * @tc.name: ServerMsgHandlerTest_SendPluginMessage_001
+ * @tc.desc: The message entry rejects an empty uuid.
+ */
+HWTEST_F(ServerMsgHandlerTest, ServerMsgHandlerTest_SendPluginMessage_001, TestSize.Level2)
+{
+    CALL_TEST_DEBUG;
+    ServerMsgHandler handler;
+    PluginMsgParcel msg;
+    EXPECT_EQ(handler.SendPluginMessage(6696, "", msg), PARAM_INPUT_INVALID);
+}
+
+/**
+ * @tc.name: ServerMsgHandlerTest_SendPluginMessage_002
+ * @tc.desc: The message entry forwards to the manager gate: an unauthorized
+ *           caller gets ERROR_NO_PERMISSION.
+ */
+HWTEST_F(ServerMsgHandlerTest, ServerMsgHandlerTest_SendPluginMessage_002, TestSize.Level1)
+{
+    CALL_TEST_DEBUG;
+    ServerMsgHandler handler;
+    PluginMsgParcel msg;
+    EXPECT_EQ(handler.SendPluginMessage(6696, "11111111-2222-3333-4444-555555555555", msg),
+        ERROR_NO_PERMISSION);
+}
 } // namespace MMI
 } // namespace OHOS
