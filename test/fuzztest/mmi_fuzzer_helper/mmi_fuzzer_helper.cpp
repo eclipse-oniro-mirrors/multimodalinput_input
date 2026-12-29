@@ -15,22 +15,36 @@
 
 #include "account_manager.h"
 #include "ffrt_inner.h"
+#include <chrono>
+#include <cstdio>
 #include <cstdlib>
+#include <thread>
 
 namespace OHOS {
 namespace MMI {
-static void CleanupAccountManager()
+namespace {
+constexpr auto EXIT_GRACE_PERIOD { std::chrono::milliseconds(20) };
+}
+
+static void CleanupAtExit()
 {
     auto accountMgr = AccountManager::GetInstanceIfCreated();
     if (accountMgr != nullptr) {
         accountMgr->DetachAtExit();
     }
+    // Waiting for in-transit tasks to be cleared
+    std::this_thread::sleep_for(EXIT_GRACE_PERIOD);
+    // Avoid losing logs and operational statistics
+    std::fflush(nullptr);
+    // Terminate the process and skip the subsequent (including ffrt) exit phase destructors
+    // This avoids a race condition between the destructor and the ongoing commit
+    std::_Exit(0);
 }
 
 __attribute__((constructor)) static void RegisterCleanup()
 {
     std::make_shared<ffrt::queue>("MMI_Fuzz")->submit([] {});
-    std::atexit(CleanupAccountManager);
+    std::atexit(CleanupAtExit);
 }
 
 } // namespace MMI

@@ -48,6 +48,7 @@ ohos_fuzztest("IsWindowVisibleFuzzTest") {
     "${mmi_path}/service/common/timer_manager/include",
     "${mmi_path}/service/common/setting_datashare/include",
   ]
+  defines = input_default_defines
   cflags = [
     "-g",
     "-O0",
@@ -56,9 +57,11 @@ ohos_fuzztest("IsWindowVisibleFuzzTest") {
     "-Dprivate=public",
     "-Dprotected=public",
   ]
+  ldflags = [ "-rdynamic" ]
   sources = [
     "iswindowvisible_fuzzer.cpp",
     "${mmi_path}/test/fuzztest/mmi_fuzzer_helper/mmi_fuzzer_helper.cpp",
+    "${mmi_path}/test/fuzztest/mmi_fuzzer_helper/wms_lite_stub.cpp",
   ]
 
   configs = [
