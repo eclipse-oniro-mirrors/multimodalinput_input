@@ -519,7 +519,7 @@ HWTEST_F(KeyMonitorManagerTest, KeyMonitorManagerTest_Want_07, TestSize.Level1)
     std::shared_ptr<KeyEvent> keyEvent = KeyEvent::Create();
     keyEvent->SetKeyCode(KeyEvent::KEYCODE_VOLUME_DOWN);
     keyEvent->SetKeyAction(999);
-    
+
     bool result = monitor.Want(keyEvent);
     EXPECT_FALSE(result);
 
@@ -531,7 +531,7 @@ HWTEST_F(KeyMonitorManagerTest, KeyMonitorManagerTest_Want_07, TestSize.Level1)
     std::shared_ptr<KeyEvent> keyEvent1 = KeyEvent::Create();
     keyEvent1->SetKeyCode(KeyEvent::KEYCODE_VOLUME_DOWN);
     keyEvent1->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
-    
+
     result = monitor1.Want(keyEvent1);
     EXPECT_FALSE(result);
 }
@@ -561,7 +561,7 @@ HWTEST_F(KeyMonitorManagerTest, KeyMonitorManagerTest_Want_08, TestSize.Level1)
         keyEvent->SetKeyCode(slideKey);
         keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
         EXPECT_TRUE(monitor.Want(keyEvent));
- 
+
         keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
         EXPECT_FALSE(monitor.Want(keyEvent));
     }
@@ -593,13 +593,13 @@ HWTEST_F(KeyMonitorManagerTest, KeyMonitorManagerTest_Want_09, TestSize.Level1)
         keyEvent->SetRepeatKey(false);
         keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
         EXPECT_TRUE(monitor.Want(keyEvent));
- 
+
         keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_UP);
         EXPECT_TRUE(monitor.Want(keyEvent));
- 
+
         keyEvent->SetRepeatKey(true);
         EXPECT_TRUE(monitor.Want(keyEvent));
- 
+
         keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_CANCEL);
         EXPECT_FALSE(monitor.Want(keyEvent));
     }
@@ -625,7 +625,7 @@ HWTEST_F(KeyMonitorManagerTest, KeyMonitorManagerTest_Want_10, TestSize.Level1)
     keyEvent->SetKeyCode(KeyEvent::KEYCODE_FINGERPRINT_SLIDE_DOWN);
     keyEvent->SetKeyAction(KeyEvent::KEY_ACTION_DOWN);
     EXPECT_FALSE(monitor.Want(keyEvent));
- 
+
     KeyMonitorManager::Monitor monitor1 {
         .session_ = 1,
         .key_ = KeyEvent::KEYCODE_FINGERPRINT_SLIDE_UP,

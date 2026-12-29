@@ -66,7 +66,7 @@ bool KeyEventInputSubscribeManager::MonitorIdentity::Want(std::shared_ptr<KeyEve
     bool isSlideKey = (keyCode == KeyEvent::KEYCODE_FINGERPRINT_SLIDE_UP) ||
         (keyCode == KeyEvent::KEYCODE_FINGERPRINT_SLIDE_DOWN);
     MMI_HILOGD("[key_:%{public}d, KC:%{private}d],[action_:%{public}d, KA:%{public}d]"
-        "[isRepeat_:%{public}d, isKeyRpeat:%{public}d], isSlideKey:%{private}d",
+        "[isRepeat_:%{public}d, isKeyRpeat:%{public}d, isSlideKey:%{private}d]",
         key_, keyCode, action_, keyAction, isRepeat_, isKeyRepeat, isSlideKey);
     if (key_ != keyCode) {
         MMI_HILOGW("Invalid subscription key:%{private}d", keyCode);
