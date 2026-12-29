@@ -56,30 +56,30 @@ HWTEST_F(PluginProxyTest, PluginProxyTest_Basic_001, TestSize.Level1)
 
 /**
  * @tc.name: PluginProxyTest_OpsWithoutService_001
- * @tc.desc: With no mmi service connected, Enable/Disable/SendMessage return
- *           the service-exception code (the connect-manager sentinel
- *           INVALID_HANDLER_ID is translated at the proxy surface).
+ * @tc.desc: Enable/Disable/SendMessage go through the shared binder channel;
+ *           the server-side uid gate answers ERROR_NO_PERMISSION for a
+ *           test-process uid that owns no plugin.
  */
 HWTEST_F(PluginProxyTest, PluginProxyTest_OpsWithoutService_001, TestSize.Level1)
 {
     PluginProxy proxy(TEST_UUID, IPlugin::EnablePolicy::MANUAL);
-    EXPECT_EQ(proxy.Enable(), ERR_SERVICE_EXCEPTION);
-    EXPECT_EQ(proxy.Disable(), ERR_SERVICE_EXCEPTION);
+    EXPECT_EQ(proxy.Enable(), ERROR_NO_PERMISSION);
+    EXPECT_EQ(proxy.Disable(), ERROR_NO_PERMISSION);
     MessageParcel data;
-    EXPECT_EQ(proxy.SendMessage(data), ERR_SERVICE_EXCEPTION);
+    EXPECT_EQ(proxy.SendMessage(data), ERROR_NO_PERMISSION);
 }
 
 /**
  * @tc.name: PluginProxyTest_OpsWithoutService_002
  * @tc.desc: SendMessage with a non-empty parcel exercises the raw-byte copy
- *           path before the channel rejects with the service-exception code.
+ *           path before the server-side uid gate rejects.
  */
 HWTEST_F(PluginProxyTest, PluginProxyTest_OpsWithoutService_002, TestSize.Level1)
 {
     PluginProxy proxy(TEST_UUID, IPlugin::EnablePolicy::MANUAL);
     MessageParcel data;
     ASSERT_TRUE(data.WriteInt32(42));
-    EXPECT_EQ(proxy.SendMessage(data), ERR_SERVICE_EXCEPTION);
+    EXPECT_EQ(proxy.SendMessage(data), ERROR_NO_PERMISSION);
 }
 
 /**

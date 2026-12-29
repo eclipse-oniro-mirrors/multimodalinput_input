@@ -196,7 +196,7 @@ HWTEST_F(InputManagerDeviceControlTest, EnableInputExtension_001, TestSize.Level
     const std::string uuid = "test_extension_uuid_001";
     int32_t ret = InputManager::GetInstance()->EnableInputExtension(uuid, true);
     MMI_HILOGI("EnableInputExtension(true) ret:%{public}d", ret);
-    EXPECT_EQ(ret, PARAM_INPUT_INVALID);
+    EXPECT_EQ(ret, ERROR_NO_PERMISSION);
     InputManager::GetInstance()->EnableInputExtension(uuid, false);
 }
 
@@ -212,7 +212,7 @@ HWTEST_F(InputManagerDeviceControlTest, EnableInputExtension_002, TestSize.Level
     const std::string uuid = "test_extension_uuid_002";
     int32_t ret = InputManager::GetInstance()->EnableInputExtension(uuid, false);
     MMI_HILOGI("EnableInputExtension(false) ret:%{public}d", ret);
-    EXPECT_EQ(ret, PARAM_INPUT_INVALID);
+    EXPECT_EQ(ret, ERROR_NO_PERMISSION);
 }
 
 /**
@@ -242,10 +242,10 @@ HWTEST_F(InputManagerDeviceControlTest, EnableInputExtension_004, TestSize.Level
     CALL_TEST_DEBUG;
     const std::string uuid = "test_extension_uuid_004";
     int32_t ret1 = InputManager::GetInstance()->EnableInputExtension(uuid, true);
-    EXPECT_EQ(ret1, PARAM_INPUT_INVALID);
+    EXPECT_EQ(ret1, ERROR_NO_PERMISSION);
 
     int32_t ret2 = InputManager::GetInstance()->EnableInputExtension(uuid, false);
-    EXPECT_EQ(ret2, PARAM_INPUT_INVALID);
+    EXPECT_EQ(ret2, ERROR_NO_PERMISSION);
 }
 
 /**
@@ -259,10 +259,10 @@ HWTEST_F(InputManagerDeviceControlTest, EnableInputExtension_005, TestSize.Level
     CALL_TEST_DEBUG;
     const std::string uuid = "test_extension_uuid_005";
     int32_t ret1 = InputManager::GetInstance()->EnableInputExtension(uuid, true);
-    EXPECT_EQ(ret1, PARAM_INPUT_INVALID);
+    EXPECT_EQ(ret1, ERROR_NO_PERMISSION);
 
     int32_t ret2 = InputManager::GetInstance()->EnableInputExtension(uuid, true);
-    EXPECT_EQ(ret2, PARAM_INPUT_INVALID);
+    EXPECT_EQ(ret2, ERROR_NO_PERMISSION);
 
     InputManager::GetInstance()->EnableInputExtension(uuid, false);
 }
@@ -278,10 +278,10 @@ HWTEST_F(InputManagerDeviceControlTest, EnableInputExtension_006, TestSize.Level
     CALL_TEST_DEBUG;
     const std::string uuid = "test_extension_uuid_006";
     int32_t ret1 = InputManager::GetInstance()->EnableInputExtension(uuid, false);
-    EXPECT_EQ(ret1, PARAM_INPUT_INVALID);
+    EXPECT_EQ(ret1, ERROR_NO_PERMISSION);
 
     int32_t ret2 = InputManager::GetInstance()->EnableInputExtension(uuid, false);
-    EXPECT_EQ(ret2, PARAM_INPUT_INVALID);
+    EXPECT_EQ(ret2, ERROR_NO_PERMISSION);
 }
 
 /**
@@ -298,13 +298,13 @@ HWTEST_F(InputManagerDeviceControlTest, EnableInputExtension_007, TestSize.Level
     const std::string uuid3 = "extension_uuid_C";
 
     int32_t ret1 = InputManager::GetInstance()->EnableInputExtension(uuid1, true);
-    EXPECT_EQ(ret1, PARAM_INPUT_INVALID);
+    EXPECT_EQ(ret1, ERROR_NO_PERMISSION);
 
     int32_t ret2 = InputManager::GetInstance()->EnableInputExtension(uuid2, true);
-    EXPECT_EQ(ret2, PARAM_INPUT_INVALID);
+    EXPECT_EQ(ret2, ERROR_NO_PERMISSION);
 
     int32_t ret3 = InputManager::GetInstance()->EnableInputExtension(uuid3, true);
-    EXPECT_EQ(ret3, PARAM_INPUT_INVALID);
+    EXPECT_EQ(ret3, ERROR_NO_PERMISSION);
 
     InputManager::GetInstance()->EnableInputExtension(uuid1, false);
     InputManager::GetInstance()->EnableInputExtension(uuid2, false);
@@ -322,10 +322,10 @@ HWTEST_F(InputManagerDeviceControlTest, EnableInputExtension_008, TestSize.Level
     CALL_TEST_DEBUG;
     const std::string uuid = "test_extension_uuid_008";
     int32_t ret1 = InputManager::GetInstance()->EnableInputExtension(uuid, false);
-    EXPECT_EQ(ret1, PARAM_INPUT_INVALID);
+    EXPECT_EQ(ret1, ERROR_NO_PERMISSION);
 
     int32_t ret2 = InputManager::GetInstance()->EnableInputExtension(uuid, true);
-    EXPECT_EQ(ret2, PARAM_INPUT_INVALID);
+    EXPECT_EQ(ret2, ERROR_NO_PERMISSION);
 
     InputManager::GetInstance()->EnableInputExtension(uuid, false);
 }

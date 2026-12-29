@@ -6810,7 +6810,7 @@ HWTEST_F(InputManagerTest, InputManagerTest_GetPlugin_002, TestSize.Level2)
  * @tc.desc: The five IPlugin methods obtained through the plugin surface are
  *           invocable: id and enable policy are local getters; Enable,
  *           SendMessage and Disable go through the shared binder channel and
- *           report the service-exception code without a connection.
+ *           report the uid-gate rejection from the service side.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -6825,10 +6825,10 @@ HWTEST_F(InputManagerTest, InputManagerTest_IPluginMethods_001, TestSize.Level1)
     ASSERT_NE(plugin, nullptr);
     EXPECT_EQ(plugin->GetId(), "11111111-2222-3333-4444-555555555555");
     EXPECT_EQ(plugin->GetEnablePolicy(), IPlugin::EnablePolicy::MANUAL);
-    EXPECT_EQ(plugin->Enable(), ERR_SERVICE_EXCEPTION);
+    EXPECT_EQ(plugin->Enable(), ERROR_NO_PERMISSION);
     MessageParcel data;
-    EXPECT_EQ(plugin->SendMessage(data), ERR_SERVICE_EXCEPTION);
-    EXPECT_EQ(plugin->Disable(), ERR_SERVICE_EXCEPTION);
+    EXPECT_EQ(plugin->SendMessage(data), ERROR_NO_PERMISSION);
+    EXPECT_EQ(plugin->Disable(), ERROR_NO_PERMISSION);
 }
 } // namespace MMI
 } // namespace OHOS
