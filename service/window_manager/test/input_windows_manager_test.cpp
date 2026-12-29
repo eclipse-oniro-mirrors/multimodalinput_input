@@ -1063,7 +1063,7 @@ HWTEST_F(InputWindowsManagerTest, InputWindowsManagerTest_PrintWindowInfo_001, T
         {800, 800, 120, 120}
     };
     windowInfo2.agentWindowId = 20;
-    windowInfo2.flags = 2;
+    windowInfo2.flags = WindowInputPolicy::FLAG_HANDWRITING;
     windowInfo2.displayId = 4;
     windowInfo2.zOrder = 5.0f;
     windowInfo2.pointerChangeAreas = {40, 50, 60};
@@ -5837,7 +5837,7 @@ HWTEST_F(InputWindowsManagerTest, InputWindowsManagerTest_UpdateTouchScreenTarge
         winInfo.defaultHotAreas.push_back(rect);
     }
     winInfo.id = 0;
-    winInfo.flags = 6;
+    winInfo.flags = 32772;
     winInfo.pixelMap = nullptr;
     winGroupInfo.windowsInfo.push_back(winInfo);
     winInfo.id = 1;

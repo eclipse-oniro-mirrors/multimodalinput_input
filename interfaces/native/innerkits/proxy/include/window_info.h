@@ -227,11 +227,12 @@ enum WindowInputPolicy : uint32_t {
      */
     FLAG_UNTOUCHABLE = 1 << 0,
     /**
-     * Only handwriting
+     * Anco window. The value must be kept the same as the ANCO container
+     *side, do not chang it.
      *
-     * @since 23
+     * @since 26
      */
-    FLAG_HANDWRITING = 1 << 1,
+    FLAG_BIT_ANCO_WINDOW = 1 << 1,
     /**
      * Disable user action
      *
@@ -313,6 +314,12 @@ enum WindowInputPolicy : uint32_t {
      * @since 26
      */
     FLAG_SKIP_HOOK = 1 << 14,
+    /**
+     * Only handwriting
+     *
+     * @since 23
+     */
+    FLAG_HANDWRITING = 1 << 15,
 };
 
 struct WindowInfo {
@@ -345,13 +352,6 @@ struct WindowInfo {
      * @since 9
      */
     static constexpr uint32_t FLAG_BIT_UNTOUCHABLE = 1;
-
-    /**
-     * Only handwriting window
-     *
-     * @since 12
-     */
-    static constexpr uint32_t FLAG_BIT_HANDWRITING = 1 << 1;
 
     /**
      * Disable user action window
