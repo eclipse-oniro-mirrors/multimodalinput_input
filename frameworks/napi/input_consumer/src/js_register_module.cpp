@@ -1853,21 +1853,26 @@ void JsInputConsumer::OnSubscribeKeyMonitor(size_t keyMonitorId, std::shared_ptr
 void JsInputConsumer::NotifyKeyMonitor(uv_work_t *work, int32_t status)
 {
     CALL_DEBUG_ENTER;
-    std::lock_guard guard(mutex_);
-    auto pwIter = pendingWorks_.find(work);
-    if (pwIter == pendingWorks_.end()) {
-        return;
-    }
-    auto keyMonitorId = pwIter->second->keyMonitorId_;
-    auto keyEvent = pwIter->second->keyEvent_;
-    pendingWorks_.erase(pwIter);
+    KeyMonitor keyMonitor;
+    std::shared_ptr<KeyEvent> keyEvent;
+    {
+        std::lock_guard guard(mutex_);
+        auto pwIter = pendingWorks_.find(work);
+        if (pwIter == pendingWorks_.end()) {
+            return;
+        }
+        auto keyMonitorId = pwIter->second->keyMonitorId_;
+        keyEvent = pwIter->second->keyEvent_;
+        pendingWorks_.erase(pwIter);
 
-    auto mIter = monitors_.find(keyMonitorId);
-    if (mIter == monitors_.end()) {
-        MMI_HILOGE("No key monitor with ID(%{public}zu)", keyMonitorId);
-        return;
+        auto mIter = monitors_.find(keyMonitorId);
+        if (mIter == monitors_.end()) {
+            MMI_HILOGE("No key monitor with ID(%{public}zu)", keyMonitorId);
+            return;
+        }
+        keyMonitor = mIter->second;
     }
-    NotifyKeyMonitor(mIter->second, keyEvent);
+    NotifyKeyMonitor(keyMonitor, keyEvent);
 }
 
 void JsInputConsumer::NotifyKeyMonitor(const KeyMonitor &keyMonitor, std::shared_ptr<KeyEvent> keyEvent)
