@@ -91,12 +91,26 @@ bool KeyMonitorManager::Monitor::Want(std::shared_ptr<KeyEvent> keyEvent) const
     int32_t keyCode = keyEvent->GetKeyCode();
     int32_t keyAction = keyEvent->GetKeyAction();
     int32_t repeatCode = KeyRepeat->GetRepeatKeyCode();
+    bool isSlideKey = (keyCode == KeyEvent::KEYCODE_FINGERPRINT_SLIDE_UP) ||
+        (keyCode == KeyEvent::KEYCODE_FINGERPRINT_SLIDE_DOWN);
     MMI_HILOGD("[key_:%{public}d, KC:%{private}d], [action_:%{public}d, KA:%{public}d]"
-        "[isRepeat_:%{public}d, repeatCode:%{private}d]",
-        key_, keyCode, action_, keyAction, isRepeat_, repeatCode);
+        "[isRepeat_:%{public}d, repeatCode:%{private}d, isSlideKey:%{private}d]",
+        key_, keyCode, action_, keyAction, isRepeat_, repeatCode, isSlideKey);
 
     if (key_ != keyCode) {
         MMI_HILOGE("Invalid subscription key:%{private}d", keyCode);
+        return false;
+    }
+
+    if (isSlideKey) {
+        if (action_ == MonitorType::MONITOR_ACTION_ONLY_DOWN) {
+            return keyAction == KeyEvent::KEY_ACTION_DOWN;
+        } else if (action_ == MonitorType::MONITOR_ACTION_DOWN_AND_UP) {
+            return (keyAction == KeyEvent::KEY_ACTION_DOWN) ||
+                (keyAction == KeyEvent::KEY_ACTION_UP);
+        } else {
+            MMI_HILOGW("Invalid MonitorType");
+        }
         return false;
     }
 

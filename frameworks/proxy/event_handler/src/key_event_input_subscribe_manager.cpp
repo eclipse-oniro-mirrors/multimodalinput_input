@@ -63,11 +63,25 @@ bool KeyEventInputSubscribeManager::MonitorIdentity::Want(std::shared_ptr<KeyEve
     int32_t keyCode = keyEvent->GetKeyCode();
     int32_t keyAction = keyEvent->GetKeyAction();
     bool isKeyRepeat = keyEvent->IsRepeatKey();
+    bool isSlideKey = (keyCode == KeyEvent::KEYCODE_FINGERPRINT_SLIDE_UP) ||
+        (keyCode == KeyEvent::KEYCODE_FINGERPRINT_SLIDE_DOWN);
     MMI_HILOGD("[key_:%{public}d, KC:%{private}d],[action_:%{public}d, KA:%{public}d]"
-        "[isRepeat_:%{public}d, isKeyRpeat:%{public}d]",
-        key_, keyCode, action_, keyAction, isRepeat_, isKeyRepeat);
+        "[isRepeat_:%{public}d, isKeyRpeat:%{public}d, isSlideKey:%{private}d]",
+        key_, keyCode, action_, keyAction, isRepeat_, isKeyRepeat, isSlideKey);
     if (key_ != keyCode) {
         MMI_HILOGW("Invalid subscription key:%{private}d", keyCode);
+        return false;
+    }
+
+    if (isSlideKey) {
+        if (action_ == SubcriberType::ACTION_ONLY_DOWN) {
+            return keyAction == KeyEvent::KEY_ACTION_DOWN;
+        } else if (action_ == SubcriberType::ACTION_DOWN_AND_UP) {
+            return (keyAction == KeyEvent::KEY_ACTION_DOWN) ||
+                (keyAction == KeyEvent::KEY_ACTION_UP);
+        } else {
+            MMI_HILOGW("Invalid SubcriberType");
+        }
         return false;
     }
 
