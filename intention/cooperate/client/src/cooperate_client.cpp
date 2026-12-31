@@ -595,8 +595,8 @@ void CooperateClient::OnServiceDied()
         return;
     }
     // The server-side cooperate module state (enabled or not) is gone with
-    // the process, but isEnabled_ mirrors the app's Prepare/Unprepare
-    // intent and is deliberately kept, so RecoverListeners re-enables the
+    // the process, but isEnabled_ mirrors the app's last Prepare/Unprepare
+    // request and is deliberately kept, so RecoverListeners re-enables the
     // module after the restart.
     FI_HILOGI("Discard %{public}zu pending cooperate events on service death",
         devCooperateEvent_.size());
