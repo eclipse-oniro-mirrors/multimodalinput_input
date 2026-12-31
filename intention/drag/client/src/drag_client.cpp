@@ -524,6 +524,60 @@ int32_t DragClient::OnDragStyleChangedMessage(const StreamClient &client, NetPac
     }
     return RET_OK;
 }
+
+void DragClient::OnServiceDied()
+{
+    CALL_DEBUG_ENTER;
+    std::function<void(bool)> pixelMapCallback;
+    std::shared_ptr<IStartDragListener> dragListener;
+    {
+        std::lock_guard<std::mutex> guard(mtx_);
+        pixelMapCallback = addSelectedPixelMapCallback_;
+        addSelectedPixelMapCallback_ = nullptr;
+        dragListener = startDragListener_;
+        startDragListener_ = nullptr;
+    }
+    // Invoked outside the lock: the callbacks are free to call back into
+    // the drag client (e.g. starting a new drag round).
+    if (pixelMapCallback != nullptr) {
+        FI_HILOGI("Fail fast pending add-selected-pixelmap round");
+        pixelMapCallback(false);
+    }
+    if (dragListener != nullptr) {
+        FI_HILOGI("Fail fast in-flight drag round");
+        DragNotifyMsg notifyMsg {};
+        notifyMsg.result = DragResult::DRAG_EXCEPTION;
+        notifyMsg.dragBehavior = DragBehavior::UNKNOWN;
+        dragListener->OnDragEndMessage(notifyMsg);
+    }
+}
+
+int32_t DragClient::RecoverListeners(ITunnelClient &tunnel)
+{
+    CALL_DEBUG_ENTER;
+    std::lock_guard<std::mutex> guard(mtx_);
+    if (hasRegistered_ && !dragListeners_.empty()) {
+        DefaultParam param {};
+        DefaultReply reply {};
+        int32_t ret = tunnel.AddWatch(Intention::DRAG, DragRequestID::ADD_DRAG_LISTENER, param, reply);
+        if (ret != RET_OK) {
+            FI_HILOGE("Recover drag listener failed, ret:%{public}d", ret);
+            return ret;
+        }
+        FI_HILOGI("Recover drag listener success, count:%{public}zu", dragListeners_.size());
+    }
+    if (hasSubscriptRegistered_ && !subscriptListeners_.empty()) {
+        DefaultParam param {};
+        DefaultReply reply {};
+        int32_t ret = tunnel.AddWatch(Intention::DRAG, DragRequestID::ADD_SUBSCRIPT_LISTENER, param, reply);
+        if (ret != RET_OK) {
+            FI_HILOGE("Recover subscript listener failed, ret:%{public}d", ret);
+            return ret;
+        }
+        FI_HILOGI("Recover subscript listener success, count:%{public}zu", subscriptListeners_.size());
+    }
+    return RET_OK;
+}
 } // namespace DeviceStatus
 } // namespace Msdp
 } // namespace OHOS

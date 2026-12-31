@@ -77,6 +77,22 @@ public:
         ITunnelClient &tunnel, const std::string &networkId, MouseLocationListenerPtr listener = nullptr);
     int32_t AddHotAreaListener(ITunnelClient &tunnel, HotAreaListenerPtr listener);
     int32_t RemoveHotAreaListener(ITunnelClient &tunnel, HotAreaListenerPtr listener = nullptr);
+    // Rebuild the server-side listener registrations after the DeviceStatus
+    // service restarted: cooperate state listener, hot area listener and
+    // mouse location listeners (one watch per registered network id).
+    // Local listener containers are the source of truth; the one-shot
+    // registration flags are NOT reset, this method re-issues the watches
+    // directly so the flags keep guarding the normal register path.
+    // Returns RET_OK only when all registrations are rebuilt.
+    int32_t RecoverListeners(ITunnelClient &tunnel);
+    // Drop the pending per-request callbacks (Prepare/Activate/Stop/GetState
+    // rounds identified by userData) when the DeviceStatus service dies:
+    // the dead service can never answer them, so keeping the entries only
+    // leaks memory. The app-facing message callbacks are NOT synthesized
+    // here (the failure CoordinationMsgInfo cannot be built on the client
+    // side), pending rounds simply never complete. Runs on the tunnel
+    // recovery thread; must not issue requests.
+    void OnServiceDied();
 
     int32_t OnCoordinationListener(const StreamClient &client, NetPacket &pkt);
     int32_t OnCoordinationMessage(const StreamClient &client, NetPacket &pkt);
@@ -104,6 +120,10 @@ private:
     std::map<int32_t, CooperateEvent> devCooperateEvent_;
     mutable std::mutex mtx_;
     std::atomic_bool isListeningProcess_ { false };
+    // Mirrors the server-side cooperate module enable state (set by
+    // PrepareCoordination, cleared by UnprepareCoordination). Used to
+    // re-enable the module after the service restarted.
+    bool isEnabled_ { false };
 
 #ifdef ENABLE_PERFORMANCE_CHECK
     struct PerformanceInfo {

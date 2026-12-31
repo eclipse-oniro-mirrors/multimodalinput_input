@@ -106,6 +106,7 @@ int32_t CooperateClient::Enable(ITunnelClient &tunnel, CooperateMessageCallback 
         FI_HILOGE("Prepare cooperate failed");
         return ret;
     }
+    isEnabled_ = true;
     devCooperateEvent_.insert_or_assign(param.userData, event);
     return RET_OK;
 }
@@ -123,6 +124,7 @@ int32_t CooperateClient::Disable(ITunnelClient &tunnel, CooperateMessageCallback
         FI_HILOGE("Unprepare cooperate failed");
         return ret;
     }
+    isEnabled_ = false;
     devCooperateEvent_.insert_or_assign(param.userData, event);
 #ifdef ENABLE_PERFORMANCE_CHECK
     DumpPerformanceInfo();
@@ -584,6 +586,85 @@ void CooperateClient::DumpPerformanceInfo()
     performanceInfo_ = PerformanceInfo();
 }
 #endif // ENABLE_PERFORMANCE_CHECK
+
+void CooperateClient::OnServiceDied()
+{
+    CALL_DEBUG_ENTER;
+    std::lock_guard<std::mutex> guard(mtx_);
+    if (devCooperateEvent_.empty()) {
+        return;
+    }
+    // The server-side cooperate module state (enabled or not) is gone with
+    // the process, but isEnabled_ mirrors the app's last Prepare/Unprepare
+    // request and is deliberately kept, so RecoverListeners re-enables the
+    // module after the restart.
+    FI_HILOGI("Discard %{public}zu pending cooperate events on service death",
+        devCooperateEvent_.size());
+    devCooperateEvent_.clear();
+}
+
+int32_t CooperateClient::RecoverListeners(ITunnelClient &tunnel)
+{
+    CALL_DEBUG_ENTER;
+    std::lock_guard<std::mutex> guard(mtx_);
+    // Cooperate module enable state (PrepareCoordination): the module is
+    // disabled server-side by the restart, which would fail the next
+    // ActivateCoordination round, so re-enable it first. No event callback
+    // is registered for this round; a stale async completion for it is
+    // dropped safely by the message dispatcher.
+    if (isEnabled_) {
+        DefaultParam param { GenerateRequestID() };
+        DefaultReply reply;
+        int32_t ret = tunnel.Enable(Intention::COOPERATE, param, reply);
+        if (ret != RET_OK) {
+            FI_HILOGE("Re-enable cooperate module failed, ret:%{public}d", ret);
+            return ret;
+        }
+        FI_HILOGI("Re-enable cooperate module success");
+    }
+    // Cooperate state listener: one watch per client session on the server
+    // side, guarded by isListeningProcess_ on the normal register path.
+    // After a service restart the watch is gone while the local flag still
+    // suppresses re-registration, so re-issue the watch here explicitly.
+    if (isListeningProcess_ && !devCooperateListener_.empty()) {
+        DefaultParam param;
+        DefaultReply reply;
+        int32_t ret = tunnel.AddWatch(Intention::COOPERATE, CooperateRequestID::REGISTER_LISTENER, param, reply);
+        if (ret != RET_OK) {
+            FI_HILOGE("Recover cooperate listener failed, ret:%{public}d", ret);
+            return ret;
+        }
+        FI_HILOGI("Recover cooperate listener success, count:%{public}zu", devCooperateListener_.size());
+    }
+    // Hot area listener: single watch per client session.
+    if (!devHotAreaListener_.empty()) {
+        RegisterHotAreaListenerParam param { GenerateRequestID(), false };
+        DefaultReply reply;
+        int32_t ret = tunnel.AddWatch(Intention::COOPERATE, CooperateRequestID::REGISTER_HOTAREA_LISTENER,
+            param, reply);
+        if (ret != RET_OK) {
+            FI_HILOGE("Recover hot area listener failed, ret:%{public}d", ret);
+            return ret;
+        }
+        FI_HILOGI("Recover hot area listener success, count:%{public}zu", devHotAreaListener_.size());
+    }
+    // Mouse location listeners: one watch per registered network id.
+    for (const auto &item : eventListener_) {
+        RegisterEventListenerParam param { item.first };
+        DefaultReply reply;
+        int32_t ret = tunnel.AddWatch(Intention::COOPERATE, CooperateRequestID::REGISTER_EVENT_LISTENER,
+            param, reply);
+        if (ret != RET_OK) {
+            FI_HILOGE("Recover mouse location listener failed, networkId:%{public}s, ret:%{public}d",
+                Utility::Anonymize(item.first).c_str(), ret);
+            return ret;
+        }
+    }
+    if (!eventListener_.empty()) {
+        FI_HILOGI("Recover mouse location listeners success, count:%{public}zu", eventListener_.size());
+    }
+    return RET_OK;
+}
 } // namespace DeviceStatus
 } // namespace Msdp
 } // namespace OHOS

@@ -52,6 +52,36 @@ void IntentionManager::InitClient()
     InitMsgHandler();
     client_->Start();
     GetRotatePolicy(isScreenRotation_, foldRotatePolicys_);
+    // Registered after the socket client is up so a recovery round can rely
+    // on the message handlers being in place. Rebuilds every server-side
+    // registration lost to a DeviceStatus service restart, e.g. after msdp
+    // is killed and relaunched on either side of a cooperation session.
+    tunnel_->AddServiceRecoveryCallback([this]() { return this->OnServiceRecovered(); });
+    // Fail fast the in-flight rounds that the dead service can never
+    // answer, before the reconnect retries start.
+    tunnel_->AddServiceDeathCallback([this]() {
+        drag_.OnServiceDied();
+        cooperate_.OnServiceDied();
+    });
+}
+
+int32_t IntentionManager::OnServiceRecovered()
+{
+    CALL_DEBUG_ENTER;
+    int32_t stationaryRet = stationary_.RecoverSubscriptions(*tunnel_);
+    int32_t cooperateRet = cooperate_.RecoverListeners(*tunnel_);
+    int32_t dragRet = drag_.RecoverListeners(*tunnel_);
+    // Best effort: the rotate policy is a cached copy of server state, a
+    // transient failure here is tolerable (values are refreshed on the next
+    // successful query).
+    GetRotatePolicy(isScreenRotation_, foldRotatePolicys_);
+    if ((stationaryRet != RET_OK) || (cooperateRet != RET_OK) || (dragRet != RET_OK)) {
+        FI_HILOGE("Recover registrations incomplete, stationary:%{public}d, cooperate:%{public}d, drag:%{public}d",
+            stationaryRet, cooperateRet, dragRet);
+        return RET_ERR;
+    }
+    FI_HILOGI("DeviceStatus service recovered, all client registrations rebuilt");
+    return RET_OK;
 }
 
 void IntentionManager::InitMsgHandler()

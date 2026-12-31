@@ -35,8 +35,18 @@ int32_t StationaryClient::SubscribeCallback(ITunnelClient &tunnel, Type type, Ac
     int32_t ret = tunnel.AddWatch(Intention::STATIONARY, StationaryRequestID::SUBSCRIBE_STATIONARY, param, reply);
     if (ret != RET_OK) {
         FI_HILOGE("SubscribeStationary fail, error:%{public}d", ret);
+        return ret;
     }
-    return ret;
+    std::lock_guard<std::mutex> guard(mtx_);
+    for (auto &record : subscriptions_) {
+        if ((record.type == type) && (record.event == event) && (record.callback == callback)) {
+            // Same (type, event, callback) re-subscribed: keep the latest latency.
+            record.latency = latency;
+            return RET_OK;
+        }
+    }
+    subscriptions_.push_back(SubscriptionRecord { type, event, latency, callback });
+    return RET_OK;
 }
 
 int32_t StationaryClient::UnsubscribeCallback(ITunnelClient &tunnel, Type type, ActivityEvent event,
@@ -48,8 +58,16 @@ int32_t StationaryClient::UnsubscribeCallback(ITunnelClient &tunnel, Type type, 
     int32_t ret = tunnel.RemoveWatch(Intention::STATIONARY, StationaryRequestID::UNSUBSCRIBE_STATIONARY, param, reply);
     if (ret != RET_OK) {
         FI_HILOGE("UnsubscribeStationary fail, error:%{public}d", ret);
+        return ret;
     }
-    return ret;
+    std::lock_guard<std::mutex> guard(mtx_);
+    for (auto iter = subscriptions_.begin(); iter != subscriptions_.end(); ++iter) {
+        if ((iter->type == type) && (iter->event == event) && (iter->callback == callback)) {
+            subscriptions_.erase(iter);
+            break;
+        }
+    }
+    return RET_OK;
 }
 
 Data StationaryClient::GetDeviceStatusData(ITunnelClient &tunnel, Type type)
@@ -62,6 +80,28 @@ Data StationaryClient::GetDeviceStatusData(ITunnelClient &tunnel, Type type)
         FI_HILOGE("GetStationaryData fail, error:%{public}d", ret);
     }
     return reply.data_;
+}
+
+int32_t StationaryClient::RecoverSubscriptions(ITunnelClient &tunnel)
+{
+    CALL_DEBUG_ENTER;
+    std::lock_guard<std::mutex> guard(mtx_);
+    if (subscriptions_.empty()) {
+        FI_HILOGD("No stationary subscription to recover");
+        return RET_OK;
+    }
+    for (const auto &record : subscriptions_) {
+        SubscribeStationaryParam param { record.type, record.event, record.latency, record.callback };
+        DefaultReply reply {};
+        int32_t ret = tunnel.AddWatch(Intention::STATIONARY, StationaryRequestID::SUBSCRIBE_STATIONARY, param, reply);
+        if (ret != RET_OK) {
+            FI_HILOGE("Recover stationary subscription fail, type:%{public}d, event:%{public}d, error:%{public}d",
+                record.type, record.event, ret);
+            return ret;
+        }
+    }
+    FI_HILOGI("Recover stationary subscriptions success, count:%{public}zu", subscriptions_.size());
+    return RET_OK;
 }
 } // namespace DeviceStatus
 } // namespace Msdp

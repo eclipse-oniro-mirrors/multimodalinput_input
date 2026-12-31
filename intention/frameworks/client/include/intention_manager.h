@@ -87,6 +87,13 @@ public:
 private:
     void InitClient();
     void InitMsgHandler();
+    // Invoked from the tunnel recovery thread after the DeviceStatus service
+    // restarted and the IPC tunnel was re-established. Rebuilds every
+    // client-side registration that has a server-side counterpart (stationary
+    // subscriptions, cooperate/drag listeners) and refreshes the cached
+    // rotate policy. Returns RET_OK only when all modules were rebuilt, so
+    // the tunnel recovery loop keeps retrying otherwise.
+    int32_t OnServiceRecovered();
 
     std::mutex mutex_;
     std::shared_ptr<TunnelClient> tunnel_ { nullptr };
